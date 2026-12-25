@@ -87,6 +87,15 @@ class GymUpMappingTest {
     }
 
     @Test
+    fun `contiguous equal bind times form separate groups`() {
+        val a = 100L
+        val b = 200L
+        assertEquals(listOf(1, 1, 2, 2, 3, 3), GymUpMapping.setGroups(listOf(a, a, b, b, a, a)))
+        assertEquals(List(7) { null }, GymUpMapping.setGroups(listOf(null, null, 0L, 0L, a, b, a)))
+        assertEquals(listOf(null, 1, 1, 1, null), GymUpMapping.setGroups(listOf(b, a, a, a, null)))
+    }
+
+    @Test
     fun `factory exercises without catalog entry have a name`() {
         assertEquals("Zancada estática", GymUpMapping.exerciseName(18, Muscle.QUADRICEPS))
         assertEquals("Ejercicio de pecho (999)", GymUpMapping.exerciseName(999, Muscle.CHEST))

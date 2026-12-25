@@ -33,7 +33,9 @@ import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Records
 import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.bySeries
 import dev.appgym.domain.muscleLoad
+import dev.appgym.domain.seriesCount
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MuscleBadge
@@ -101,7 +103,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
                     val stats = buildList {
                         add(Fmt.duration(seconds) to "Duración")
                         add(Fmt.volume(volume, unit) to "Volumen")
-                        add("${work.size}" to "Series")
+                        add("${work.seriesCount()}" to "Series")
                         add(Fmt.num(work.sumOf { it.reps ?: 0.0 }, 0) to "Repeticiones")
                         val distance = work.sumOf { it.distanceM ?: 0.0 }
                         if (distance > 0) add(Fmt.distance(distance) to "Distancia")
@@ -130,7 +132,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
                     }
                 }
             }
-            val load = muscleLoad(data.exercises.flatMap { e -> e.sets.filter { it.effort != Effort.WARMUP.value }.map { e.exercise.muscle to e.exercise.secondary } })
+            val load = muscleLoad(data.exercises.flatMap { e -> e.sets.filter { it.effort != Effort.WARMUP.value }.bySeries().map { e.exercise.muscle to e.exercise.secondary } })
             if (load.isNotEmpty()) item {
                 SectionTitle("Músculos trabajados")
                 Panel { MuscleMap(load, Modifier.padding(horizontal = 24.dp)) }
@@ -138,7 +140,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
             item { SectionTitle("Ejercicios") }
             items(data.exercises.filter { it.sets.isNotEmpty() }, key = { it.entry.id }) { e ->
                 ListRow(
-                    e.exercise.name, detail = e.sets.joinToString("   ") { Fmt.set(it, unit) },
+                    e.exercise.name, detail = Fmt.sets(e.sets, unit),
                     leading = { MuscleBadge(e.exercise.muscle) },
                     onClick = { nav.navigate(ExerciseStatsRoute(e.exercise.id)) },
                 )
@@ -158,6 +160,6 @@ internal fun shareText(data: WorkoutFull, unit: WeightUnit): String = buildStrin
     data.exercises.filter { it.sets.isNotEmpty() }.forEach { e ->
         appendLine()
         appendLine(e.exercise.name)
-        e.sets.forEachIndexed { i, s -> appendLine("${i + 1}. ${Fmt.set(s, unit)}") }
+        e.sets.bySeries().forEachIndexed { i, s -> appendLine("${i + 1}. ${Fmt.group(s, unit)}") }
     }
 }.trim()

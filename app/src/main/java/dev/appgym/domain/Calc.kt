@@ -42,6 +42,8 @@ data class Records(
 
 /** Lo que comparten las series guardadas y las filas de estadísticas. */
 interface SetValues {
+    val workoutExerciseId: Long get() = 0
+    val setGroup: Int? get() = null
     val weightKg: Double?
     val reps: Double?
     val timeSec: Int?

@@ -43,10 +43,17 @@ data class Session(
 
 val SetValues.isWork: Boolean get() = effort != Effort.WARMUP.value
 
+/** Cada grupo junto, y cada serie sin grupo sola, en el orden en que empiezan. */
+fun <T : SetValues> List<T>.bySeries(): List<List<T>> =
+    groupBy { s -> s.setGroup?.let { s.workoutExerciseId to it } ?: Any() }.values.toList()
+
+/** Series efectivas: un grupo cuenta una vez. */
+fun List<SetValues>.seriesCount(): Int = filter { it.isWork }.bySeries().size
+
 fun sessionOf(id: Long, date: LocalDate, durationSec: Long, sets: List<SetValues>): Session {
     val work = sets.filter { it.isWork }
     val efforts = work.mapNotNull { it.effort }
-    return Session(id, date, durationSec, work.size, work.sumOf { Calc.volume(it.weightKg, it.reps) }, efforts.sum(), efforts.size)
+    return Session(id, date, durationSec, sets.seriesCount(), work.sumOf { Calc.volume(it.weightKg, it.reps) }, efforts.sum(), efforts.size)
 }
 
 data class Totals(

@@ -51,6 +51,8 @@ data class ImportSummary(
     val newExercises: Int,
     /** Elementos distintos repetidos o importados antes: no se han duplicado. */
     val existing: Int,
+    /** Entrenos que ya estaban y a los que se han añadido sus grupos de series. */
+    val grouped: Int,
     val skipped: Int,
     val reasons: List<String>,
     /** Ficheros importados. */
@@ -264,6 +266,7 @@ class GymUpImporter(private val app: App) {
         var notes = 0
         var goals = 0
         var newExercises = 0
+        var grouped = 0
 
         /** "tipo:id" de la fila nuestra. */
         val existing = mutableSetOf<String>()
@@ -283,12 +286,13 @@ class GymUpImporter(private val app: App) {
             notes += other.notes
             goals += other.goals
             newExercises += other.newExercises
+            grouped += other.grouped
             existing += other.existing
             other.skipped.forEach { (reason, items) -> skipped.getOrPut(reason) { mutableSetOf() }.addAll(items) }
         }
 
         fun summary(files: Int, failed: List<String>, cancelled: Boolean) = ImportSummary(
-            programs, workouts, sets, measures, notes, goals, newExercises, existing.size,
+            programs, workouts, sets, measures, notes, goals, newExercises, existing.size, grouped,
             skipped.values.sumOf { it.size }, skipped.map { (reason, items) -> "$reason: ${items.size}" },
             files, failed, cancelled,
         )
@@ -375,14 +379,20 @@ class GymUpImporter(private val app: App) {
             }
         }
 
-        /** Nuestro ejercicio para un th_exercise_id; lo crea si hace falta. Los propios ya están resueltos. */
-        private suspend fun exerciseId(thId: Long?): Long? {
+        /** Nuestro ejercicio para un th_exercise_id, si ya existe. Los propios ya están resueltos. */
+        private fun knownExerciseId(thId: Long?): Long? {
             if (thId == null || thId <= 0 || thId > Int.MAX_VALUE) return null
             exerciseIds[thId]?.let { return it }
             val factoryId = thId.toInt()
             val found = byFactoryId[factoryId] ?: byGymupId[factoryId]
                 ?: GymUpMapping.catalogKeys[factoryId]?.let { byCatalogKey[it] }
-            val id = found?.id
+            return found?.id
+        }
+
+        /** Como [knownExerciseId], pero lo crea si hace falta. */
+        private suspend fun exerciseId(thId: Long?): Long? {
+            if (thId == null || thId <= 0 || thId > Int.MAX_VALUE) return null
+            val id = knownExerciseId(thId)
                 ?: thExercises[thId]?.let {
                     create(it, GymUpIdentity.unique(GymUpIdentity.factoryKey(thId), exerciseKeys), custom = false)
                 }
@@ -550,6 +560,7 @@ class GymUpImporter(private val app: App) {
                     val pending = if (match.planned && !incoming.planned) db.workouts().get(match.rowId) else null
                     if (pending == null || pending.exercises.any { it.sets.isNotEmpty() }) {
                         tally.existing.add("workout:${match.rowId}")
+                        completeGroups(match.rowId, incoming.start, entries[training.id].orEmpty(), setsByEntry)
                         return@forEach
                     }
                     db.workouts().delete(pending.workout)
@@ -608,7 +619,9 @@ class GymUpImporter(private val app: App) {
                         finishedAt = row.long("finishDateTime")?.takeIf { it > 0 },
                     )
                 )
-                val converted = sourceSets.sortedBy { it.id }.mapIndexed { index, set ->
+                val sorted = sourceSets.sortedBy { it.id }
+                val groups = setGroups(sorted)
+                val converted = sorted.mapIndexed { index, set ->
                     WorkoutSet(
                         workoutExerciseId = entryId,
                         weightKg = GymUpMapping.weightKg(set.double("weight"), set.double("koef1"), set.double("koef2")),
@@ -617,12 +630,51 @@ class GymUpImporter(private val app: App) {
                         distanceM = set.double("distance")?.takeIf { it > 0 },
                         effort = GymUpMapping.effort(set.int("hard_sense")),
                         note = set.text("comment").orEmpty(),
-                        completedAt = set.long("finishDateTime")?.takeIf { it > 0 } ?: (start + index),
+                        completedAt = completedAt(set, start, index),
+                        setGroup = groups[index],
                     )
                 }
                 db.workouts().insertSets(converted)
                 tally.sets += converted.size
             }
+        }
+
+        private fun setGroups(sorted: List<Row>) = GymUpMapping.setGroups(sorted.map { it.long("bindTime") })
+
+        private fun completedAt(set: Row, start: Long, index: Int): Long =
+            set.long("finishDateTime")?.takeIf { it > 0 } ?: (start + index)
+
+        /**
+         * Pone los grupos a un entreno que ya estaba. Las series se reconocen por su hora; un ejercicio que no case
+         * entero o que ya tenga algún grupo se deja como está.
+         */
+        private suspend fun completeGroups(workoutId: Long, start: Long, entries: List<Row>, setsByEntry: Map<Long?, List<Row>>) {
+            val incoming = flatten(entries).mapNotNull { (row, _) ->
+                val sorted = setsByEntry[row.id].orEmpty().sortedBy { it.id }
+                val times = setGroups(sorted).mapIndexedNotNull { index, group ->
+                    group?.let { completedAt(sorted[index], start, index) to it }
+                }
+                if (times.isEmpty()) null else row to times
+            }
+            if (incoming.isEmpty()) return
+            val ours = db.workouts().get(workoutId)?.exercises ?: return
+            val used = mutableSetOf<Long>()
+            val changed = mutableListOf<WorkoutSet>()
+            incoming.forEach { (row, times) ->
+                val exerciseId = knownExerciseId(row.long("th_exercise_id")) ?: return@forEach
+                for (entry in ours) {
+                    if (entry.entry.exerciseId != exerciseId || entry.entry.id in used) continue
+                    val byTime = entry.sets.groupBy { it.completedAt }
+                    val matched = times.mapNotNull { (at, group) -> byTime[at]?.singleOrNull()?.copy(setGroup = group) }
+                    if (matched.size != times.size || matched.distinctBy { it.id }.size != times.size) continue
+                    used += entry.entry.id
+                    if (entry.sets.none { it.setGroup != null }) changed += matched
+                    break
+                }
+            }
+            if (changed.isEmpty()) return
+            db.workouts().updateSets(changed)
+            tally.grouped++
         }
 
         private suspend fun importMeasures(old: List<BodyMeasure>) {
@@ -764,7 +816,7 @@ class GymUpImporter(private val app: App) {
             "workout" to ENTRY + listOf("training_id", "comment", "finishDateTime"),
             "set_" to listOf(
                 "_id", "workout_id", "weight", "reps", "time", "distance", "hard_sense", "finishDateTime", "comment",
-                "koef1", "koef2",
+                "koef1", "koef2", "bindTime",
             ),
             "bparam" to listOf("_id", "fixDateTime", "th_bparam_id", "size", "comment", "fixday_id"),
             "fixday" to listOf("_id", "fixDateTime"),

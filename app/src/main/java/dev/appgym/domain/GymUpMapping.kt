@@ -103,6 +103,26 @@ object GymUpMapping {
     /** Descanso en segundos; sin valor o no positivo = el de Ajustes. */
     fun rest(seconds: Long?): Int? = seconds?.takeIf { it in 1..3600 }?.toInt()
 
+    /**
+     * Número de grupo de cada serie a partir de su bindTime: cada tramo seguido de dos o más iguales es un grupo.
+     * GymUp repite el mismo valor en tramos separados, que son grupos distintos.
+     */
+    fun setGroups(binds: List<Long?>): List<Int?> {
+        val groups = MutableList<Int?>(binds.size) { null }
+        var number = 0
+        var from = 0
+        while (from < binds.size) {
+            var to = from + 1
+            while (to < binds.size && binds[to] == binds[from]) to++
+            if (to - from > 1 && (binds[from] ?: 0) > 0) {
+                number++
+                for (i in from until to) groups[i] = number
+            }
+            from = to
+        }
+        return groups
+    }
+
     /** Nunca devuelve ACTIVE. */
     fun status(finishedAt: Long, startedAt: Long, plannedFrom: Long?, now: Long): WorkoutStatus = when {
         finishedAt > 0 -> WorkoutStatus.DONE

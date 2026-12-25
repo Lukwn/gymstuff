@@ -14,11 +14,13 @@ import dev.appgym.domain.Totals
 import dev.appgym.domain.bestForReps
 import dev.appgym.domain.bestSet
 import dev.appgym.domain.bucketFor
+import dev.appgym.domain.bySeries
 import dev.appgym.domain.grouped
 import dev.appgym.domain.matches
 import dev.appgym.domain.missingGroups
 import dev.appgym.domain.monthGrid
 import dev.appgym.domain.plannedSets
+import dev.appgym.domain.seriesCount
 import dev.appgym.domain.sessionOf
 import dev.appgym.domain.suggestedDay
 import dev.appgym.domain.totals
@@ -39,6 +41,8 @@ private data class TestSet(
     override val timeSec: Int? = null,
     override val distanceM: Double? = null,
     override val effort: Int? = null,
+    override val workoutExerciseId: Long = 1,
+    override val setGroup: Int? = null,
 ) : SetValues
 
 class StatsTest {
@@ -61,6 +65,33 @@ class StatsTest {
         assertEquals(Totals(), totals(emptyList()))
         assertNull(Metric.WEIGHT.ofSession(emptyList()))
         assertNull(bestSet(emptyList<TestSet>(), Metric.WEIGHT))
+    }
+
+    @Test
+    fun equalSetsWithoutGroupStayApart() {
+        val set = TestSet(40.0, 9.0)
+        assertEquals(listOf(listOf(set), listOf(set)), listOf(set, set).bySeries())
+    }
+
+    @Test
+    fun groupsAreLocalToTheirExercise() {
+        val sets = listOf(
+            TestSet(40.0, 9.0, setGroup = 1), TestSet(40.0, 8.0, setGroup = 1),
+            TestSet(20.0, 9.0, workoutExerciseId = 2, setGroup = 1),
+        )
+        assertEquals(listOf(2, 1), sets.bySeries().map { it.size })
+    }
+
+    @Test
+    fun aGroupCountsAsOneSeriesButAddsAllItsVolume() {
+        val sets = arrayOf(
+            warmup.copy(setGroup = 2), warmup.copy(setGroup = 2),
+            TestSet(40.0, 9.0, setGroup = 1), TestSet(40.0, 9.0, setGroup = 1), TestSet(40.0, 5.0),
+        )
+        assertEquals(2, sets.toList().seriesCount())
+        val s = session(day, *sets)
+        assertEquals(2, s.sets)
+        assertEquals(920.0, s.volumeKg, 1e-9)
     }
 
     @Test

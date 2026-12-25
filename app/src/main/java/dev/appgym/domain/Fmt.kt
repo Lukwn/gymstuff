@@ -87,4 +87,10 @@ object Fmt {
         }
         return parts.joinToString(" · ").ifEmpty { "—" }
     }
+
+    /** Una serie o un grupo: "40 kg × 9 + 40 kg × 9". */
+    fun group(sets: List<SetValues>, unit: WeightUnit): String = sets.joinToString(" + ") { set(it, unit) }
+
+    /** Las series de un ejercicio, con los grupos unidos. */
+    fun sets(sets: List<SetValues>, unit: WeightUnit): String = sets.bySeries().joinToString("   ") { group(it, unit) }
 }
