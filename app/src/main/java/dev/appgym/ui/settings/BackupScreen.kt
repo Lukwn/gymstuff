@@ -234,7 +234,7 @@ private fun Action(icon: ImageVector, title: String, detail: String, enabled: Bo
     )
 }
 
-private fun Context.share(request: ShareRequest): Boolean {
+internal fun Context.share(request: ShareRequest): Boolean {
     val uri = FileProvider.getUriForFile(this, "$packageName.files", request.file)
     val send = Intent(Intent.ACTION_SEND)
         .setType(request.mime)

@@ -1,5 +1,6 @@
 package dev.appgym.ui.programs
 
+import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -13,10 +14,13 @@ import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +54,9 @@ import dev.appgym.ui.nav.DayRoute
 import dev.appgym.ui.nav.MuscleAnalysisRoute
 import dev.appgym.ui.nav.ProgramEditRoute
 import dev.appgym.ui.nav.ProgramRoute
+import dev.appgym.ui.settings.ShareRequest
+import dev.appgym.ui.settings.share
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -65,6 +73,8 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
     val scope = rememberCoroutineScope()
     var addingDay by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var shareError by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
 
     val data = full ?: return Screen("Rutina", onBack = { nav.popBackStack() }) { Loading() }
     val program = data.program
@@ -80,6 +90,22 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
                     MenuItem("Duplicar", Icons.Outlined.ContentCopy) {
                         scope.launch {
                             vm.repo.duplicate(id)?.let { nav.navigate(ProgramRoute(it)) { popUpTo<ProgramRoute> { inclusive = true } } }
+                        }
+                    },
+                    MenuItem("Compartir", Icons.Outlined.Share) {
+                        scope.launch {
+                            try {
+                                val file = vm.repo.export(id)
+                                if (file == null) shareError = "No se ha podido crear el fichero."
+                                else if (!context.share(ShareRequest(file, "application/json"))) {
+                                    shareError = "No hay ninguna app que acepte este fichero."
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.w("ProgramScreen", "No se pudo exportar la rutina", e)
+                                shareError = "No se ha podido crear el fichero."
+                            }
                         }
                     },
                     MenuItem("Analizar músculos", Icons.Outlined.Insights) { nav.navigate(MuscleAnalysisRoute(programId = id)) },
@@ -133,6 +159,14 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
         }
     }
 
+    shareError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { shareError = null },
+            title = { Text("No se puede compartir") },
+            text = { Text(message) },
+            confirmButton = { TextButton({ shareError = null }) { Text("Entendido") } },
+        )
+    }
     if (addingDay) NameDialog("Nuevo día", "Día ${data.days.size + 1}", "Añadir", { addingDay = false }) { name ->
         scope.launch { nav.navigate(DayRoute(vm.repo.addDay(id, name))) }
     }

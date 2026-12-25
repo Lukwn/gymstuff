@@ -17,11 +17,13 @@ import dev.appgym.domain.Muscle
 import dev.appgym.domain.ProgramGoal
 import dev.appgym.domain.SetValues
 import dev.appgym.domain.WorkoutStatus
+import kotlinx.serialization.Serializable
 
 // Unidades: kg, m, cm, segundos. Fechas: epoch en milisegundos.
 // importKey identifica filas traídas de otra app para no duplicarlas al reimportar.
 
 /** Qué se registra en cada serie. */
+@Serializable
 data class Tracks(
     val weight: Boolean = true,
     val reps: Boolean = true,
@@ -30,6 +32,7 @@ data class Tracks(
 )
 
 /** Descansos en segundos; null = valor global de Ajustes. */
+@Serializable
 data class Rests(
     val work: Int? = null,
     val warmup: Int? = null,

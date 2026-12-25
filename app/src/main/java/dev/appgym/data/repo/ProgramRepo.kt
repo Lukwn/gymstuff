@@ -1,28 +1,30 @@
 package dev.appgym.data.repo
 
+import android.net.Uri
 import androidx.room.withTransaction
 import dev.appgym.App
 import dev.appgym.data.db.DayFull
+import dev.appgym.data.db.Exercise
 import dev.appgym.data.db.PlanExercise
 import dev.appgym.data.db.Program
 import dev.appgym.data.db.ProgramDay
+import dev.appgym.data.db.Rests
+import dev.appgym.data.db.Tracks
+import dev.appgym.domain.Equipment
+import dev.appgym.domain.GymUpIdentity
+import dev.appgym.domain.Muscle
 import dev.appgym.domain.ProgramGoal
 import dev.appgym.domain.enumOrNull
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Rutina de ejemplo de assets/programs.json. */
-@Serializable
-data class Template(val name: String, val description: String, val goal: String, val days: List<TemplateDay>)
-
-@Serializable
-data class TemplateDay(val name: String, val note: String = "", val exercises: List<TemplateExercise>)
-
-@Serializable
-data class TemplateExercise(val key: String, val target: String, val superset: Int? = null, val note: String = "")
+/** Resultado de importar un fichero: nombres de los ejercicios creados y de los que no se han podido añadir. */
+data class ImportedRoutines(val ids: List<Long>, val created: List<String>, val skipped: List<String>)
 
 /** Cambios en las rutinas que tocan varias filas a la vez. */
 class ProgramRepo(private val app: App) {
@@ -81,25 +83,128 @@ class ProgramRepo(private val app: App) {
 
     /** Copia una plantilla como rutina propia y devuelve su id. */
     suspend fun add(template: Template): Long {
-        // En el primer arranque el catálogo puede no estar volcado todavía.
-        if (db.exercises().catalog().isEmpty()) app.catalog.sync()
+        ensureCatalog()
         return db.withTransaction {
             val catalog = db.exercises().catalog().associateBy { it.catalogKey }
-            val goal = enumOrNull<ProgramGoal>(template.goal) ?: ProgramGoal.GENERAL
-            val programId = create(template.name, template.description, goal)
-            template.days.forEachIndexed { d, day ->
-                val dayId = dao.upsertDay(ProgramDay(programId = programId, name = day.name, note = day.note, position = d))
-                day.exercises.forEachIndexed { i, item ->
-                    val e = catalog[item.key] ?: return@forEachIndexed
-                    dao.upsertPlan(
-                        PlanExercise(
-                            dayId = dayId, exerciseId = e.id, position = i, superset = item.superset,
-                            target = item.target, note = item.note, tracks = e.tracks,
-                        )
-                    )
+            insert(template, nextPosition()) { item -> item.key?.let { catalog[it] } }
+        }
+    }
+
+    /** Crea las rutinas de un fichero, todas o ninguna. */
+    suspend fun import(uri: Uri): ImportedRoutines = withContext(Dispatchers.IO) {
+        val routines = RoutineFile.decode(read(uri))
+        ensureCatalog()
+        val index = ExerciseIndex(db.exercises().all().first())
+        val created = mutableListOf<String>()
+        val skipped = linkedSetOf<String>()
+        val ids = db.withTransaction {
+            val first = nextPosition()
+            routines.mapIndexed { i, routine ->
+                insert(routine, first + i) { item ->
+                    index.find(item) ?: newExercise(item)?.also {
+                        index.add(it)
+                        created.add(it.name)
+                    } ?: run {
+                        skipped.add(item.name.ifBlank { item.key.orEmpty() }.ifBlank { "ejercicio sin nombre" })
+                        null
+                    }
                 }
             }
-            programId
+        }
+        ImportedRoutines(ids, created, skipped.toList())
+    }
+
+    /** Fichero para compartir la rutina; null si ya no existe. */
+    suspend fun export(programId: Long): File? {
+        val full = dao.get(programId) ?: return null
+        return withContext(Dispatchers.IO) {
+            val slug = GymUpIdentity.normalize(full.program.name)
+                .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
+                .trim('-').take(40).trim('-')
+                .ifEmpty { "rutina" }
+            File(BackupRepo.shareDirectory(app), "gymstuff-rutina-$slug.json")
+                .apply { writeText(RoutineFile.encode(listOf(full.toTemplate()))) }
+        }
+    }
+
+    /** En el primer arranque el catálogo puede no estar volcado todavía. */
+    private suspend fun ensureCatalog() {
+        if (db.exercises().catalog().isEmpty()) app.catalog.sync()
+    }
+
+    private fun read(uri: Uri): String {
+        val unreadable = "No se puede leer ese fichero."
+        return try {
+            val input = app.contentResolver.openInputStream(uri) ?: throw UserError(unreadable)
+            val bytes = ByteArrayOutputStream()
+            input.use { it.copyLimited(bytes, MAX_FILE_BYTES) }
+            bytes.toString("UTF-8")
+        } catch (e: IOException) {
+            throw UserError(unreadable, e)
+        } catch (e: SecurityException) {
+            throw UserError(unreadable, e)
+        }
+    }
+
+    /** Guarda la rutina; [resolve] da el ejercicio de cada entrada, o null para omitirla. Va dentro de una transacción. */
+    private suspend fun insert(template: Template, position: Int, resolve: suspend (TemplateExercise) -> Exercise?): Long {
+        val goal = enumOrNull<ProgramGoal>(template.goal) ?: ProgramGoal.GENERAL
+        val name = template.name.ifBlank { "Rutina importada" }
+        val programId = dao.upsert(Program(name = name, description = template.description, goal = goal, position = position))
+        template.days.forEachIndexed { d, day ->
+            val dayName = day.name.ifBlank { "Día ${d + 1}" }
+            val dayId = dao.upsertDay(ProgramDay(programId = programId, name = dayName, note = day.note, position = d))
+            val plans = day.exercises.mapNotNull { item ->
+                val e = resolve(item) ?: return@mapNotNull null
+                PlanExercise(
+                    dayId = dayId, exerciseId = e.id, superset = item.superset, target = item.target, note = item.note,
+                    tracks = item.tracks ?: e.tracks, rests = valid(item.rests),
+                )
+            }
+            normalized(plans).forEach { dao.upsertPlan(it) }
+        }
+        return programId
+    }
+
+    private fun valid(rests: Rests?): Rests {
+        fun Int?.inRange() = this?.takeIf { it in 1..3600 }
+        return Rests(rests?.work.inRange(), rests?.warmup.inRange(), rests?.afterExercise.inRange())
+    }
+
+    /** Ejercicio propio para una entrada sin equivalente; null si le faltan el nombre o el músculo. */
+    private suspend fun newExercise(item: TemplateExercise): Exercise? {
+        val name = item.name.trim().ifEmpty { return null }
+        val muscle = enumOrNull<Muscle>(item.muscle) ?: return null
+        val exercise = Exercise(
+            name = name,
+            muscle = muscle,
+            secondary = item.secondary.mapNotNull { enumOrNull<Muscle>(it) }.distinct() - muscle,
+            equipment = enumOrNull<Equipment>(item.equipment) ?: Equipment.OTHER,
+            tracks = item.tracks ?: Tracks(),
+        )
+        return exercise.copy(id = db.exercises().insert(exercise))
+    }
+
+    /** Busca por clave del catálogo y, si no, por nombre; a igualdad, los no archivados y luego los propios. */
+    private class ExerciseIndex(exercises: List<Exercise>) {
+        private val byKey = mutableMapOf<String, Exercise>()
+        private val byName = mutableMapOf<String, Exercise>()
+        private val byNameEn = mutableMapOf<String, Exercise>()
+
+        init {
+            exercises.sortedWith(compareBy({ it.isArchived }, { !it.isCustom })).forEach(::add)
+        }
+
+        fun add(e: Exercise) {
+            e.catalogKey?.let { byKey[it] = e }
+            byName.putIfAbsent(GymUpIdentity.normalize(e.name), e)
+            e.nameEn?.let { byNameEn.putIfAbsent(GymUpIdentity.normalize(it), e) }
+        }
+
+        fun find(item: TemplateExercise): Exercise? {
+            item.key?.let { byKey[it] }?.let { return it }
+            val name = GymUpIdentity.normalize(item.name).ifEmpty { return null }
+            return byName[name] ?: byNameEn[name]
         }
     }
 
@@ -138,5 +243,9 @@ class ProgramRepo(private val app: App) {
             start = end
         }
         return result
+    }
+
+    private companion object {
+        const val MAX_FILE_BYTES = 1L * 1024 * 1024
     }
 }

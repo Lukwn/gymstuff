@@ -9,7 +9,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager y notificación |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
@@ -23,6 +23,27 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 - Unidades guardadas: kg, cm, metros, segundos, epoch ms. Se convierten solo al mostrar o leer, con `Fmt`.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
+
+## Fichero de rutina
+
+JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json` son la lista de `routines` sin envoltorio.
+
+    {"format": "gymstuff-rutina", "version": 1, "routines": [{
+      "name": "Torso", "goal": "HYPERTROPHY",
+      "days": [{"name": "Día A", "exercises": [
+        {"key": "Pushups", "name": "Flexiones", "target": "3x8-12", "superset": 1},
+        {"name": "Remo en mi máquina", "muscle": "LATS", "secondary": ["BICEPS"], "equipment": "MACHINE",
+         "target": "3x10", "superset": 1, "rests": {"work": 120}}
+      ]}]
+    }]}
+
+- Rutina: `name`, `description`, `goal`, `days`. Día: `name`, `note`, `exercises`.
+- Ejercicio: `key` (clave del catálogo), `name`, `muscle`, `secondary`, `equipment`, `target`, `superset`, `note`,
+  `tracks` (`weight`, `reps`, `time`, `distance`) y `rests` (`work`, `warmup`, `afterExercise`).
+- `muscle`, `secondary`, `equipment` y `goal` son nombres de los enums de `domain/Enums.kt`.
+- `target` es texto como el del plan: "NxA-B". Los descansos van en segundos (1 a 3600); sin ellos, los de Ajustes.
+- Cada ejercicio se busca por `key` y luego por nombre (sin mayúsculas ni tildes). Si no existe y trae `name` y
+  `muscle`, se crea como propio; si no, se omite y se avisa.
 
 ## Reglas de código
 

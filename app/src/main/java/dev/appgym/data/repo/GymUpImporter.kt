@@ -346,9 +346,10 @@ class GymUpImporter(private val app: App) {
             val (custom, factory) = thExercises.values.partition { it.flag("isAddedByUser") }
 
             val valid = custom.filter { it.id in 1..Int.MAX_VALUE }
-            val known = exercises.values
-                .filter { it.gymupId == null && it.catalogKey == null }
-                .mapNotNull { GymUpIdentity.knownExercise(it.importKey, it.id, it.name) }
+            val own = exercises.values.filter { it.catalogKey == null }
+            val known = own.filter { it.gymupId == null }
+                .mapNotNull { GymUpIdentity.knownExercise(it.importKey, it.id, it.name) } +
+                own.filter { it.importKey == null }.map { GymUpIdentity.unkeyedExercise(it.id, it.name) }
             val matches = GymUpIdentity.matchExercises(
                 valid.map { GymUpIdentity.CustomExercise(it.id, exerciseName(it, custom = true)) },
                 known,
