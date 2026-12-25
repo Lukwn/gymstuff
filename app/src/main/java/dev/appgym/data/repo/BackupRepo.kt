@@ -95,9 +95,9 @@ class BackupRepo(private val app: App) {
 
     private fun createLocked(prefix: String): File {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
-        var target = File(directory, "${prefix}appgym-$stamp.zip")
+        var target = File(directory, "${prefix}gymstuff-$stamp.zip")
         var n = 2
-        while (target.exists()) target = File(directory, "${prefix}appgym-$stamp-${n++}.zip")
+        while (target.exists()) target = File(directory, "${prefix}gymstuff-$stamp-${n++}.zip")
         val partial = File(directory, target.name + ".tmp")
         try {
             partial.outputStream().use { write(it) }
@@ -209,7 +209,7 @@ class BackupRepo(private val app: App) {
         } catch (e: Exception) {
             throw UserError("El fichero no es una copia válida o está dañado.", e)
         }
-        if (!db.isFile) throw UserError("El fichero no es una copia de AppGym: falta la base de datos.")
+        if (!db.isFile) throw UserError("El fichero no es una copia de gymstuff: falta la base de datos.")
     }
 
     /** Comprueba la base extraída y ajusta las rutas de las fotos a este móvil. */
@@ -224,7 +224,7 @@ class BackupRepo(private val app: App) {
                 if (db.version > AppDatabase.VERSION) throw UserError("La copia es de una versión más nueva de la app. Actualízala primero.")
                 val theirs = db.rawQuery(IDENTITY, null).use { if (it.moveToFirst()) it.getString(0) else null }
                 if (db.version < 1 || theirs == null || (db.version == AppDatabase.VERSION && theirs != identity)) {
-                    throw UserError("La base de datos no es de AppGym.")
+                    throw UserError("La base de datos no es de gymstuff.")
                 }
                 relocatePhotos(db)
             }

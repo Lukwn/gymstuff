@@ -1,4 +1,4 @@
-# AppGym: arquitectura y convenciones
+# gymstuff: arquitectura y convenciones
 
 App Android de registro de entrenos. Kotlin, Jetpack Compose (Material 3), Room, DataStore, Navigation con rutas
 tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el móvil. Interfaz en español.

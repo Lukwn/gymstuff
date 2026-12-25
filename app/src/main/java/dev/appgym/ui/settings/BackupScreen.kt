@@ -112,7 +112,7 @@ internal fun BackupScreen(onBack: () -> Unit) {
                         enabled = free,
                     ) { Text("Crear copia") }
                     Action(Icons.Outlined.SaveAs, "Guardar en un fichero", "En la carpeta o la nube que elijas", free) {
-                        save.launch("appgym-${LocalDate.now()}.zip")
+                        save.launch("gymstuff-${LocalDate.now()}.zip")
                     }
                     Action(Icons.Outlined.FileOpen, "Restaurar desde un fichero", "Sustituye todos los datos", free) {
                         open.launch(arrayOf("*/*"))

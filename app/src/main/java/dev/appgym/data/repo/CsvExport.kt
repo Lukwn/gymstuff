@@ -19,7 +19,7 @@ class CsvExport(private val app: App) {
         if (workouts.all { full -> full.unsorted.all { it.unsorted.isEmpty() } }) {
             throw UserError("Todavía no hay series que exportar.")
         }
-        val file = File(BackupRepo.shareDirectory(app), "appgym-entrenos-${LocalDate.now()}.csv")
+        val file = File(BackupRepo.shareDirectory(app), "gymstuff-entrenos-${LocalDate.now()}.csv")
         file.bufferedWriter(Charsets.UTF_8).use { out ->
             out.write("\uFEFF")
             out.write(line(HEADER))
