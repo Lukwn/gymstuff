@@ -1,7 +1,6 @@
 package dev.appgym.ui.tools
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -56,6 +55,7 @@ import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Stat
+import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import kotlinx.coroutines.flow.map
@@ -85,8 +85,27 @@ fun CalculatorsScreen(nav: NavController) {
     val settings by vm.app.settings.state.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf<Calculator?>(null) }
 
-    val calculator = open
-    if (calculator == null) {
+    val close = { open = null }
+    Subscreen(
+        open,
+        onClose = close,
+        content = { calculator ->
+            Screen(calculator.label, onBack = close) { padding ->
+                val values = latest ?: return@Screen Loading(Modifier.padding(padding))
+                val weight = settings.weightUnit
+                when (calculator) {
+                    Calculator.ONE_REP_MAX -> OneRepMax(padding, weight)
+                    Calculator.PLATES -> Plates(padding, weight)
+                    Calculator.BMI -> Bmi(padding, values, weight)
+                    Calculator.ENERGY -> Energy(padding, values, weight)
+                    Calculator.BODY_FAT -> BodyFat(padding, values)
+                    Calculator.HEART -> Heart(padding)
+                    Calculator.CALORIES -> Calories(padding, values, weight)
+                    Calculator.PROPORTIONS -> Proportions(padding, values)
+                }
+            }
+        },
+    ) {
         Screen("Calculadoras", onBack = { nav.popBackStack() }) { padding ->
             LazyColumn(contentPadding = padding) {
                 items(Calculator.entries.size) { i ->
@@ -94,24 +113,6 @@ fun CalculatorsScreen(nav: NavController) {
                     ListRow(item.label, detail = item.detail, leading = { Icon(item.icon, null) }, onClick = { open = item })
                 }
             }
-        }
-        return
-    }
-
-    val close = { open = null }
-    BackHandler(onBack = close)
-    Screen(calculator.label, onBack = close) { padding ->
-        val values = latest ?: return@Screen Loading(Modifier.padding(padding))
-        val weight = settings.weightUnit
-        when (calculator) {
-            Calculator.ONE_REP_MAX -> OneRepMax(padding, weight)
-            Calculator.PLATES -> Plates(padding, weight)
-            Calculator.BMI -> Bmi(padding, values, weight)
-            Calculator.ENERGY -> Energy(padding, values, weight)
-            Calculator.BODY_FAT -> BodyFat(padding, values)
-            Calculator.HEART -> Heart(padding)
-            Calculator.CALORIES -> Calories(padding, values, weight)
-            Calculator.PROPORTIONS -> Proportions(padding, values)
         }
     }
 }

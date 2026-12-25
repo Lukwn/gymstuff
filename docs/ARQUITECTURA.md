@@ -87,9 +87,11 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 - Toda pantalla usa `Screen(title, onBack, ...)` y aplica el `PaddingValues` recibido como `contentPadding` de su `LazyColumn`.
 - Navegar: `nav.navigate(ProgramRoute(id))`; leer: `composable<ProgramRoute> { it.toRoute<ProgramRoute>() }`.
   Tras borrar o guardar, `nav.popBackStack()`.
+- Gesto atrás: rutas con `composable` de `ui/nav` (no el de androidx) y pantallas sin ruta con `Subscreen`.
+  `BackHandler` solo si de verdad retiene.
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
-  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`.
+  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`, `Subscreen`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.

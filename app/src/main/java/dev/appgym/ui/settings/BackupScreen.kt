@@ -61,6 +61,7 @@ import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.workout.KeepScreenOn
 import java.time.LocalDate
@@ -75,13 +76,6 @@ private sealed interface Pending {
 @Composable
 internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit) {
     val vm = appViewModel { BackupVm(it) }
-    val summary = vm.summary
-    if (summary != null) {
-        BackHandler { vm.summary = null }
-        ImportSummaryScreen(summary) { vm.summary = null }
-        return
-    }
-
     val context = LocalContext.current
     val free = vm.busy == null
     var pending by remember { mutableStateOf<Pending?>(null) }
@@ -103,66 +97,72 @@ internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit) {
     BackHandler(enabled = !free) {}
     KeepScreenOn(vm.gymUp != null)
 
-    Screen("Copias e importación", onBack = { if (free) onBack() }) { padding ->
-        Column(Modifier.padding(padding)) {
-            val importing = vm.gymUp
-            if (importing != null) {
-                ImportBar(importing, vm.cancelling, vm::cancelImport)
-            } else vm.busy?.let {
-                Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                    Text("$it…", style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+    Subscreen(
+        vm.summary,
+        onClose = { vm.summary = null },
+        content = { summary -> ImportSummaryScreen(summary) { vm.summary = null } },
+    ) {
+        Screen("Copias e importación", onBack = { if (free) onBack() }) { padding ->
+            Column(Modifier.padding(padding)) {
+                val importing = vm.gymUp
+                if (importing != null) {
+                    ImportBar(importing, vm.cancelling, vm::cancelImport)
+                } else vm.busy?.let {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Text("$it…", style = MaterialTheme.typography.bodyMedium)
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    }
                 }
-            }
-            LazyColumn {
-                item {
-                    Button(
-                        vm::create,
-                        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
-                        enabled = free,
-                    ) { Text("Crear copia") }
-                    Action(Icons.Outlined.SaveAs, "Guardar en un fichero", "En la carpeta o la nube que elijas", free) {
-                        save.launch("gymstuff-${LocalDate.now()}.zip")
+                LazyColumn {
+                    item {
+                        Button(
+                            vm::create,
+                            Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
+                            enabled = free,
+                        ) { Text("Crear copia") }
+                        Action(Icons.Outlined.SaveAs, "Guardar en un fichero", "En la carpeta o la nube que elijas", free) {
+                            save.launch("gymstuff-${LocalDate.now()}.zip")
+                        }
+                        Action(Icons.Outlined.FileOpen, "Restaurar desde un fichero", "Sustituye todos los datos", free) {
+                            open.launch(arrayOf("*/*"))
+                        }
+                        SectionTitle("Copias en este móvil")
                     }
-                    Action(Icons.Outlined.FileOpen, "Restaurar desde un fichero", "Sustituye todos los datos", free) {
-                        open.launch(arrayOf("*/*"))
-                    }
-                    SectionTitle("Copias en este móvil")
-                }
-                val backups = vm.backups
-                when {
-                    backups == null -> item { Loading(Modifier.padding(32.dp)) }
-                    backups.isEmpty() -> item {
-                        EmptyState(Icons.Outlined.Inventory2, "Aún no hay copias", "Crea una y guárdala también fuera del móvil.")
-                    }
-                    else -> items(backups, key = { it.file.name }) { backup ->
-                        val date = "${Fmt.day(backup.date)} · ${Fmt.time(backup.date)}"
-                        ListRow(
-                            date,
-                            Modifier.alpha(if (free) 1f else 0.5f),
-                            detail = Formatter.formatShortFileSize(context, backup.size) + if (backup.isAuto) " · Automática" else "",
-                            trailing = {
-                                if (free) OverflowMenu(
-                                    listOf(
-                                        MenuItem("Restaurar", Icons.Outlined.Restore) { pending = Pending.Restore(backup) },
-                                        MenuItem("Compartir", Icons.Outlined.Share) { vm.share(backup) },
-                                        MenuItem("Borrar", Icons.Outlined.Delete, danger = true) { pending = Pending.Delete(backup) },
+                    val backups = vm.backups
+                    when {
+                        backups == null -> item { Loading(Modifier.padding(32.dp)) }
+                        backups.isEmpty() -> item {
+                            EmptyState(Icons.Outlined.Inventory2, "Aún no hay copias", "Crea una y guárdala también fuera del móvil.")
+                        }
+                        else -> items(backups, key = { it.file.name }) { backup ->
+                            val date = "${Fmt.day(backup.date)} · ${Fmt.time(backup.date)}"
+                            ListRow(
+                                date,
+                                Modifier.alpha(if (free) 1f else 0.5f),
+                                detail = Formatter.formatShortFileSize(context, backup.size) + if (backup.isAuto) " · Automática" else "",
+                                trailing = {
+                                    if (free) OverflowMenu(
+                                        listOf(
+                                            MenuItem("Restaurar", Icons.Outlined.Restore) { pending = Pending.Restore(backup) },
+                                            MenuItem("Compartir", Icons.Outlined.Share) { vm.share(backup) },
+                                            MenuItem("Borrar", Icons.Outlined.Delete, danger = true) { pending = Pending.Delete(backup) },
+                                        )
                                     )
-                                )
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
-                }
-                item {
-                    SectionTitle("Exportar e importar")
-                    Action(Icons.Outlined.TableChart, "Exportar historial", "Excel, CSV, JSON, página web o Markdown", free) {
-                        onExport(false)
-                    }
-                    Action(Icons.Outlined.AutoAwesome, "Compartir con IA", "Un resumen para el chat que uses", free) {
-                        onExport(true)
-                    }
-                    Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Cada copia lleva todo tu historial: suele bastar la más reciente", free) {
-                        gymUp.launch(arrayOf("*/*"))
+                    item {
+                        SectionTitle("Exportar e importar")
+                        Action(Icons.Outlined.TableChart, "Exportar historial", "Excel, CSV, JSON, página web o Markdown", free) {
+                            onExport(false)
+                        }
+                        Action(Icons.Outlined.AutoAwesome, "Compartir con IA", "Un resumen para el chat que uses", free) {
+                            onExport(true)
+                        }
+                        Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Cada copia lleva todo tu historial: suele bastar la más reciente", free) {
+                            gymUp.launch(arrayOf("*/*"))
+                        }
                     }
                 }
             }

@@ -1,6 +1,5 @@
 package dev.appgym.ui.body
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +62,7 @@ import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.Stat
+import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
@@ -125,44 +125,46 @@ fun GoalsScreen(nav: NavController) {
     var deleting by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val all = data
-    val id = editing
-    if (id != null && all != null) {
-        GoalEditor(all.goals.firstOrNull { it.id == id }, all, weight, onClose = { editing = null }) { goal ->
-            vm.app.scope.launch { vm.app.db.body().upsertGoal(goal) }
-            editing = null
-        }
-        return
-    }
-
-    Screen(
-        "Objetivos",
-        onBack = { nav.popBackStack() },
-        fab = {
-            if (!all?.goals.isNullOrEmpty()) ExtendedFloatingActionButton(
-                text = { Text("Nuevo objetivo") },
-                icon = { Icon(Icons.Outlined.Add, "Nuevo objetivo") },
-                onClick = { editing = 0 },
-            )
+    Subscreen(
+        editing.takeIf { all != null },
+        onClose = { editing = null },
+        content = { id ->
+            if (all != null) GoalEditor(all.goals.firstOrNull { it.id == id }, all, weight, onClose = { editing = null }) { goal ->
+                vm.app.scope.launch { vm.app.db.body().upsertGoal(goal) }
+                editing = null
+            }
         },
-    ) { padding ->
-        if (all == null) return@Screen Loading(Modifier.padding(padding))
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (all.goals.isEmpty()) item {
-                EmptyState(
-                    Icons.Outlined.Flag, "Sin objetivos",
-                    "Fija una marca o una medida y sigue cuánto te falta.",
-                    action = "Nuevo objetivo", onAction = { editing = 0 },
+    ) {
+        Screen(
+            "Objetivos",
+            onBack = { nav.popBackStack() },
+            fab = {
+                if (!all?.goals.isNullOrEmpty()) ExtendedFloatingActionButton(
+                    text = { Text("Nuevo objetivo") },
+                    icon = { Icon(Icons.Outlined.Add, "Nuevo objetivo") },
+                    onClick = { editing = 0 },
                 )
+            },
+        ) { padding ->
+            if (all == null) return@Screen Loading(Modifier.padding(padding))
+            LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (all.goals.isEmpty()) item {
+                    EmptyState(
+                        Icons.Outlined.Flag, "Sin objetivos",
+                        "Fija una marca o una medida y sigue cuánto te falta.",
+                        action = "Nuevo objetivo", onAction = { editing = 0 },
+                    )
+                }
+                items(all.goals, key = { it.id }) { goal ->
+                    GoalPanel(goal, all, weight, onEdit = { editing = goal.id }, onDelete = { deleting = goal.id })
+                }
+                item { Spacer(Modifier.height(88.dp)) }
             }
-            items(all.goals, key = { it.id }) { goal ->
-                GoalPanel(goal, all, weight, onEdit = { editing = goal.id }, onDelete = { deleting = goal.id })
-            }
-            item { Spacer(Modifier.height(88.dp)) }
         }
-    }
-    all?.goals?.firstOrNull { it.id == deleting }?.let { goal ->
-        ConfirmDialog("Eliminar objetivo", "El historial de entrenos y medidas no se toca.", "Eliminar", { deleting = null }) {
-            vm.app.scope.launch { vm.app.db.body().deleteGoal(goal) }
+        all?.goals?.firstOrNull { it.id == deleting }?.let { goal ->
+            ConfirmDialog("Eliminar objetivo", "El historial de entrenos y medidas no se toca.", "Eliminar", { deleting = null }) {
+                vm.app.scope.launch { vm.app.db.body().deleteGoal(goal) }
+            }
         }
     }
 }
@@ -247,21 +249,6 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
         startText = value?.let { field(type, measure, it) }.orEmpty()
     }
 
-    if (picking != Picking.NONE) {
-        val exercises = picking == Picking.EXERCISE
-        SearchPicker(
-            title = if (exercises) "Elegir ejercicio" else "Elegir medida",
-            options = if (exercises) data.exercises.filter { !it.isArchived }.map { Option(it.id.toString(), it.name, it.muscle.label) }
-            else MeasureType.entries.map { Option(it.name, it.label) },
-            onClose = { picking = Picking.NONE },
-        ) { key ->
-            if (exercises) exerciseId = key.toLong() else measure = MeasureType.valueOf(key)
-            suggest()
-            picking = Picking.NONE
-        }
-        return
-    }
-
     val isMeasure = type == GoalType.MEASURE
     // Sin cambios en el texto se conserva el valor exacto guardado.
     val same = goal != null && goal.type == type && goal.measure == measure
@@ -280,75 +267,92 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
         else -> weight.label
     }
 
-    BackHandler(onBack = onClose)
-    Screen(
-        if (goal == null) "Nuevo objetivo" else "Editar objetivo",
-        onBack = onClose,
-        bottomBar = {
-            Button(
-                onClick = {
-                    if (start == null || target == null) return@Button
-                    val base = goal ?: Goal(type = type, startValue = start, targetValue = target)
-                    onSave(
-                        base.copy(
-                            type = type,
-                            exerciseId = exerciseId.takeUnless { isMeasure },
-                            measure = measure.takeIf { isMeasure },
-                            startValue = start,
-                            targetValue = target,
-                            deadline = deadline,
-                        )
-                    )
-                },
-                enabled = chosen && start != null && target != null && problem == null,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Gutter, vertical = 12.dp),
-            ) { Text("Guardar objetivo") }
+    Subscreen(
+        picking.takeIf { it != Picking.NONE },
+        onClose = { picking = Picking.NONE },
+        content = { current ->
+            val exercises = current == Picking.EXERCISE
+            SearchPicker(
+                title = if (exercises) "Elegir ejercicio" else "Elegir medida",
+                options = if (exercises) data.exercises.filter { !it.isArchived }.map { Option(it.id.toString(), it.name, it.muscle.label) }
+                else MeasureType.entries.map { Option(it.name, it.label) },
+                onClose = { picking = Picking.NONE },
+            ) { key ->
+                if (exercises) exerciseId = key.toLong() else measure = MeasureType.valueOf(key)
+                suggest()
+                picking = Picking.NONE
+            }
         },
-    ) { padding ->
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                ChipRow(GoalType.entries, { it == type }, { it.label }, {
-                    if (it != type) {
-                        type = it
-                        targetText = ""
-                        suggest()
-                    }
-                })
-            }
-            item {
-                val name = if (isMeasure) measure?.label else data.exercises.firstOrNull { it.id == exerciseId }?.name
-                ListRow(
-                    if (isMeasure) "Medida" else "Ejercicio",
-                    detail = name ?: "Toca para elegir",
-                    leading = { Icon(Icons.Outlined.Search, null) },
-                    onClick = { picking = if (isMeasure) Picking.MEASURE else Picking.EXERCISE },
-                )
-            }
-            if (chosen) {
-                item {
-                    DecimalField("Valor inicial", startText, { startText = it }, Modifier.padding(horizontal = Gutter), suffix = symbol)
-                }
-                item {
-                    DecimalField(
-                        "Meta", targetText, { targetText = it }, Modifier.padding(horizontal = Gutter),
-                        suffix = symbol, isError = problem != null,
-                    )
-                    if (problem != null) Text(
-                        problem, Modifier.padding(horizontal = Gutter, vertical = 4.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                    )
-                }
-            }
-            item {
-                ListRow(
-                    "Fecha límite",
-                    detail = deadline?.let { Fmt.day(it) } ?: "Sin fecha",
-                    leading = { Icon(Icons.Outlined.Event, null) },
-                    trailing = {
-                        if (deadline != null) IconButton({ deadline = null }) { Icon(Icons.Outlined.Close, "Quitar fecha límite") }
+    ) {
+        Screen(
+            if (goal == null) "Nuevo objetivo" else "Editar objetivo",
+            onBack = onClose,
+            bottomBar = {
+                Button(
+                    onClick = {
+                        if (start == null || target == null) return@Button
+                        val base = goal ?: Goal(type = type, startValue = start, targetValue = target)
+                        onSave(
+                            base.copy(
+                                type = type,
+                                exerciseId = exerciseId.takeUnless { isMeasure },
+                                measure = measure.takeIf { isMeasure },
+                                startValue = start,
+                                targetValue = target,
+                                deadline = deadline,
+                            )
+                        )
                     },
-                    onClick = { pickingDate = true },
-                )
+                    enabled = chosen && start != null && target != null && problem == null,
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Gutter, vertical = 12.dp),
+                ) { Text("Guardar objetivo") }
+            },
+        ) { padding ->
+            LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    ChipRow(GoalType.entries, { it == type }, { it.label }, {
+                        if (it != type) {
+                            type = it
+                            targetText = ""
+                            suggest()
+                        }
+                    })
+                }
+                item {
+                    val name = if (isMeasure) measure?.label else data.exercises.firstOrNull { it.id == exerciseId }?.name
+                    ListRow(
+                        if (isMeasure) "Medida" else "Ejercicio",
+                        detail = name ?: "Toca para elegir",
+                        leading = { Icon(Icons.Outlined.Search, null) },
+                        onClick = { picking = if (isMeasure) Picking.MEASURE else Picking.EXERCISE },
+                    )
+                }
+                if (chosen) {
+                    item {
+                        DecimalField("Valor inicial", startText, { startText = it }, Modifier.padding(horizontal = Gutter), suffix = symbol)
+                    }
+                    item {
+                        DecimalField(
+                            "Meta", targetText, { targetText = it }, Modifier.padding(horizontal = Gutter),
+                            suffix = symbol, isError = problem != null,
+                        )
+                        if (problem != null) Text(
+                            problem, Modifier.padding(horizontal = Gutter, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                item {
+                    ListRow(
+                        "Fecha límite",
+                        detail = deadline?.let { Fmt.day(it) } ?: "Sin fecha",
+                        leading = { Icon(Icons.Outlined.Event, null) },
+                        trailing = {
+                            if (deadline != null) IconButton({ deadline = null }) { Icon(Icons.Outlined.Close, "Quitar fecha límite") }
+                        },
+                        onClick = { pickingDate = true },
+                    )
+                }
             }
         }
     }
@@ -366,7 +370,6 @@ private fun SearchPicker(title: String, options: List<Option>, onClose: () -> Un
     var query by rememberSaveable { mutableStateOf("") }
     val words = plain(query).split(' ').filter { it.isNotBlank() }
     val shown = options.filter { option -> words.all { it in plain(option.title) } }
-    BackHandler(onBack = onClose)
     Screen(title, onBack = onClose) { padding ->
         LazyColumn(contentPadding = padding) {
             item {
