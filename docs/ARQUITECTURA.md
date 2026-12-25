@@ -10,6 +10,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
+| `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
@@ -48,6 +49,29 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
 - `target` es texto como el del plan: "NxA-B". Los descansos van en segundos (1 a 3600); sin ellos, los de Ajustes.
 - Cada ejercicio se busca por `key` y luego por nombre (sin mayúsculas ni tildes). Si no existe y trae `name` y
   `muscle`, se crea como propio; si no, se omite y se avisa.
+
+## Exportar el historial
+
+Excel, CSV (una fila por serie), JSON, página web y Markdown (resumen para un chat de IA). Los resúmenes solo cuentan
+entrenos `DONE`; uno en curso con series se lista marcado. Notas, medidas y notas personales van apagadas por defecto
+y no se recuerda la elección.
+
+El JSON es el formato `gymstuff-historial`, versión 1:
+
+    {"format": "gymstuff-historial", "version": 1, "exportedAt", "period": {"from", "to"},
+     "units": {"weight": "kg", "distance": "m", "time": "s", "length": "cm"},
+     "included": {"workoutNotes", "measures", "personalNotes"},
+     "exercises": [{"id", "key", "name", "nameEn", "muscle", "secondary", "equipment", "category", "note"}],
+     "workouts": [{"id", "name", "routine", "status", "startedAt", "finishedAt", "durationSec", "workSets", "volumeKg",
+       "note", "exercises": [{"exerciseId", "name", "target", "superset", "note",
+         "sets": [{"weightKg", "reps", "timeSec", "distanceM", "effort", "warmup", "group", "completedAt", "note"}]}]}],
+     "measures": [{"type", "value", "unit", "measuredAt", "note"}],
+     "personalNotes": [{"title", "text", "updatedAt"}]}
+
+- Todas las claves están siempre; `null` = sin dato o no incluido (`measures`, `personalNotes` y las notas).
+- Unidades fijas, sin depender de Ajustes. Fechas ISO-8601 con desfase; `from` y `to`, `yyyy-MM-dd`.
+- `status`, `effort`, `muscle`, `secondary`, `equipment`, `category` y `type` son nombres de enum. `effort` es `null` en un calentamiento.
+- Un cambio incompatible sube `version`.
 
 ## Reglas de código
 
