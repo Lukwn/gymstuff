@@ -7,7 +7,9 @@ import dev.appgym.domain.Calc
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.bySeries
+import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
+import dev.appgym.domain.matchSets
 import dev.appgym.domain.seriesCount
 
 /** Ejercicio y serie en curso, y el que viene después. */
@@ -37,6 +39,14 @@ fun placeOf(exercises: List<WorkoutExerciseFull>, viewedId: Long): Place? {
     )
 }
 
+/** El segundo brazo se agrupará al guardarlo: hasta entonces se sigue en la misma serie. */
+private fun Place.withGroup(last: List<WorkoutSet>): Place {
+    val matched = matchSets(current.sets, last)
+    val pending = matched.pending.firstOrNull()
+    val same = matched.continuesGroup(pending) && pending?.isWork == true && current.sets.last().isWork
+    return if (same) copy(set = set - 1) else this
+}
+
 /** [RESTED]: el descanso ya acabó pero sigue a la vista. */
 enum class Phase { TRAINING, RESTING, RESTED }
 
@@ -50,16 +60,17 @@ data class Notice(
     val phase: Phase,
 )
 
-/** [last] son las series de la última vez que se hizo el ejercicio, en orden. */
+/** [at] es de [placeOf]. [last] son las series de la última vez que se hizo el ejercicio, en orden. */
 fun noticeOf(
     workout: Workout,
     hasExercises: Boolean,
-    place: Place?,
+    at: Place?,
     last: List<WorkoutSet>,
     rest: Rest?,
     now: Long,
     unit: WeightUnit,
 ): Notice {
+    val place = at?.withGroup(last)
     val phase = when {
         rest == null -> Phase.TRAINING
         // La alarma puede saltar unos milisegundos antes de la hora de fin: eso ya no es descanso.
