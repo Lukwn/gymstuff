@@ -128,6 +128,26 @@ class WorkoutNoticeTest {
     }
 
     @Test
+    fun `the second arm is still the same series`() {
+        val last = listOf(set(0, group = 1), set(1, reps = 9, group = 1), set(2, group = 2), set(3, reps = 8, group = 2))
+        fun text(vararg today: WorkoutSet) = notice(listOf(exercise(1, "Curl", sets = today.toList(), target = "2x10")), last).text
+        val first = arrayOf(set(0, group = 5), set(1, group = 5))
+        assertEquals("Serie 1 de 2 · última vez 40 kg × 10 + 40 kg × 9", text(set(0)))
+        assertEquals("Serie 2 de 2 · última vez 40 kg × 10 + 40 kg × 8", text(*first))
+    }
+
+    @Test
+    fun `an exercise is not complete until its last arm`() {
+        val last = listOf(set(0, group = 1), set(1, group = 1))
+        fun text(vararg today: WorkoutSet) = noticeOf(
+            workout, true, placeOf(listOf(exercise(1, "Curl", sets = today.toList(), target = "1x10"), exercise(2, "Press")), 1),
+            last, null, 2000, WeightUnit.KG,
+        ).text
+        assertEquals("Serie 1 de 1 · última vez 40 kg × 10 + 40 kg × 10", text(set(0)))
+        assertEquals("Series completas · sigue Press", text(set(0, group = 1), set(1, group = 1)))
+    }
+
+    @Test
     fun `resting counts down to the end of the rest`() {
         val list = listOf(exercise(1, "Remo", sets = sets(2)))
         assertEquals(
