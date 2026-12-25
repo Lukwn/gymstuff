@@ -172,6 +172,21 @@ class GymUpIdentityTest {
         assertEquals(listOf(1L, 2L), rowsOf(listOf(CustomExercise(9, "Press: banca"), CustomExercise(3, "Press: banca")), other, same))
     }
 
+    @Test
+    fun `custom exercise without a key is recognised by name`() {
+        val unkeyed = GymUpIdentity.unkeyedExercise(1, "Jalón al pecho")
+        assertEquals(listOf(1L), rowsOf(listOf(CustomExercise(3, "jalon al  pecho")), unkeyed))
+        assertEquals(listOf(null), rowsOf(listOf(CustomExercise(3, "Remo")), unkeyed))
+    }
+
+    @Test
+    fun `keyed exercise is preferred over one without a key`() {
+        val keyed = exercise("gymup:exercise:8:remo", "Remo", rowId = 1)
+        val unkeyed = GymUpIdentity.unkeyedExercise(2, "Remo")
+        assertEquals(listOf(1L), rowsOf(listOf(CustomExercise(3, "Remo")), keyed, unkeyed))
+        assertEquals(listOf(1L, 2L), rowsOf(listOf(CustomExercise(3, "Remo"), CustomExercise(4, "Remo")), keyed, unkeyed))
+    }
+
     private fun measure(key: String, date: Long = 100, value: Double = 80.0) =
         GymUpIdentity.knownMeasure(key, 1, MeasureType.WAIST, date, value)!!
 

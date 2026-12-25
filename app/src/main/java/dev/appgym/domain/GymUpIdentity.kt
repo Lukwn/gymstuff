@@ -140,6 +140,12 @@ object GymUpIdentity {
         return KnownExercise(rowId, parts[2].toLong(), parts.getOrNull(3) ?: normalize(currentName))
     }
 
+    /**
+     * Ejercicio propio sin clave (creado a mano o por una rutina importada): solo se reconoce por nombre. Debe ir
+     * detrás de los que tienen clave.
+     */
+    fun unkeyedExercise(rowId: Long, name: String) = KnownExercise(rowId, 0, normalize(name))
+
     fun matchExercises(incoming: List<CustomExercise>, known: List<KnownExercise>): List<KnownExercise?> {
         val byName = known.groupBy { it.name }
         return pair(

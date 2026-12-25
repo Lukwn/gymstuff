@@ -88,7 +88,7 @@ private class ExerciseStatsVm(app: App, id: Long) : ViewModel() {
         ExerciseData(
             name = exercise?.name.orEmpty(),
             history = sessions.asReversed().map { sets ->
-                PastSession(sets.first().workoutId, sets.first().startedAt, sets.joinToString("   ") { Fmt.set(it, unit) })
+                PastSession(sets.first().workoutId, sets.first().startedAt, Fmt.sets(sets, unit))
             },
             progress = Metric.entries.associateWith { metric ->
                 sessions.mapNotNull { sets -> metric.ofSession(sets)?.let { ChartPoint(sets.first().startedAt, it) } }

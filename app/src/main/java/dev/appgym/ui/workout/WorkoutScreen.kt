@@ -61,6 +61,7 @@ import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.domain.seriesCount
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.DatePickerSheet
 import dev.appgym.ui.components.EmptyState
@@ -194,7 +195,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
                     ) {
                         ExerciseRow(
                             row,
-                            summary = row.sets.joinToString("   ") { Fmt.set(it, settings.weightUnit) },
+                            summary = Fmt.sets(row.sets, settings.weightUnit),
                             handle = {
                                 IconButton(
                                     {},
@@ -269,7 +270,7 @@ private fun Summary(data: WorkoutFull, unit: String, volume: (Double) -> String)
             WorkoutStatus.PLANNED -> Stat(data.exercises.size.toString(), "Ejercicios")
         }
         if (data.workout.status != WorkoutStatus.PLANNED) {
-            Stat(sets.size.toString(), "Series")
+            Stat(sets.seriesCount().toString(), "Series")
             Stat(volume(sets.filter { it.effort != Effort.WARMUP.value }.sumOf { Calc.volume(it.weightKg, it.reps) }), "Volumen, $unit")
         }
     }
@@ -278,7 +279,8 @@ private fun Summary(data: WorkoutFull, unit: String, volume: (Double) -> String)
 @Composable
 private fun ExerciseRow(row: WorkoutExerciseFull, summary: String, handle: @Composable () -> Unit, onClick: () -> Unit) {
     val planned = Calc.targetSets(row.entry.target)
-    val done = row.entry.finishedAt != null || (planned != null && row.sets.size >= planned)
+    val work = row.sets.seriesCount()
+    val done = row.entry.finishedAt != null || (planned != null && work >= planned)
     ListRow(
         row.exercise.name,
         detail = summary.ifEmpty { row.entry.target.ifEmpty { "Sin series" } },
@@ -293,8 +295,8 @@ private fun ExerciseRow(row: WorkoutExerciseFull, summary: String, handle: @Comp
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
                 if (done) Icon(Icons.Outlined.CheckCircle, "Hecho", tint = MaterialTheme.colorScheme.tertiary)
-                else if (planned != null) Tag("${row.sets.size}/$planned")
-                else if (row.sets.isNotEmpty()) Tag("${row.sets.size}")
+                else if (planned != null) Tag("$work/$planned")
+                else if (row.sets.isNotEmpty()) Tag("$work")
             }
             handle()
         },

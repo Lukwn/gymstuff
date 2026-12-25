@@ -29,6 +29,7 @@ import dev.appgym.domain.Totals
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.bucketFor
 import dev.appgym.domain.grouped
+import dev.appgym.domain.bySeries
 import dev.appgym.domain.isWork
 import dev.appgym.domain.muscleSets
 import dev.appgym.domain.totals
@@ -98,7 +99,7 @@ private class StatisticsVm(app: App) : ViewModel() {
                 chart("Duración", " min") { it.durationSec / 60.0 },
                 chart("Series", "") { it.sets.toDouble() },
             ),
-            muscles = muscleSets(rows.filter { it.isWork && it.workoutId in ids }.map { it.muscle to it.secondary }),
+            muscles = muscleSets(rows.filter { it.isWork && it.workoutId in ids }.bySeries().map { it.first().muscle to it.first().secondary }),
             unit = unit,
         )
     }.flowOn(Dispatchers.Default).state(null)

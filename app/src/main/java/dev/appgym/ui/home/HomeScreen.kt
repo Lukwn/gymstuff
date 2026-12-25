@@ -41,6 +41,7 @@ import dev.appgym.domain.PlanRef
 import dev.appgym.domain.Totals
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.domain.bySeries
 import dev.appgym.domain.isWork
 import dev.appgym.domain.muscleSets
 import dev.appgym.domain.suggestedDay
@@ -124,7 +125,7 @@ private class HomeVm(app: App) : ViewModel() {
             period = period,
             now = totals(sessions.filter { it.id in ids }),
             before = previous?.let { r -> totals(sessions.filter { it.date in r }) },
-            muscles = muscleSets(rows.filter { it.isWork && it.workoutId in ids }.map { it.muscle to it.secondary }),
+            muscles = muscleSets(rows.filter { it.isWork && it.workoutId in ids }.bySeries().map { it.first().muscle to it.first().secondary }),
         )
     }.flowOn(Dispatchers.Default).state(null)
 }

@@ -80,4 +80,26 @@ class WorkoutRepo(private val db: AppDatabase) {
     }
 }
 
+/**
+ * Las series que cambian al juntar [set] (y su grupo) con la anterior. [sets] son las de un ejercicio de entreno, en orden.
+ */
+fun joinWithPrevious(sets: List<WorkoutSet>, set: WorkoutSet): List<WorkoutSet> {
+    val i = sets.indexOfFirst { it.id == set.id }
+    if (i <= 0) return emptyList()
+    val previous = sets[i - 1]
+    val own = sets[i].setGroup
+    if (own != null && own == previous.setGroup) return emptyList()
+    val number = previous.setGroup ?: ((sets.maxOf { it.setGroup ?: 0 }) + 1)
+    return sets
+        .filter { it.id == previous.id || it.id == set.id || (own != null && it.setGroup == own) }
+        .filter { it.setGroup != number }
+        .map { it.copy(setGroup = number) }
+}
+
+/** Las series que cambian al deshacer el grupo de [set]. */
+fun splitGroup(sets: List<WorkoutSet>, set: WorkoutSet): List<WorkoutSet> {
+    val number = sets.firstOrNull { it.id == set.id }?.setGroup ?: return emptyList()
+    return sets.filter { it.setGroup == number }.map { it.copy(setGroup = null) }
+}
+
 val WorkoutFull.allSets: List<WorkoutSet> get() = unsorted.flatMap { it.unsorted }

@@ -49,7 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,11 +71,16 @@ import dev.appgym.data.db.WorkoutExercise
 import dev.appgym.data.db.WorkoutExerciseFull
 import dev.appgym.data.db.WorkoutSet
 import dev.appgym.data.repo.AppSettings
+import dev.appgym.data.repo.joinWithPrevious
+import dev.appgym.data.repo.splitGroup
 import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Records
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.domain.bySeries
+import dev.appgym.domain.isWork
+import dev.appgym.domain.seriesCount
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Loading
@@ -250,7 +258,7 @@ private fun EntryPage(
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) { last.sets.forEach { s -> SuggestionChip({}, { Text(Fmt.set(s, settings.weightUnit)) }) } }
+                ) { last.sets.bySeries().forEach { s -> SuggestionChip({}, { Text(Fmt.group(s, settings.weightUnit)) }) } }
                 if (last.entry.note.isNotBlank()) Text(
                     last.entry.note, Modifier.padding(horizontal = Gutter, vertical = 4.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -265,8 +273,10 @@ private fun EntryPage(
                 )
             }
             val best = row.sets.filter { it.beats(history) }.maxByOrNull { it.weightKg?.let { w -> Calc.oneRepMax(w, it.reps ?: 0.0) } ?: 0.0 }
+            val grouped = row.sets.bySeries().filter { it.size > 1 }.flatten().mapTo(HashSet()) { it.id }
             itemsIndexed(row.sets, key = { _, s -> s.id }) { i, set ->
-                SetRowView(i + 1, set, Fmt.set(set, settings.weightUnit), set.id == best?.id, set.id == editing?.id) {
+                val number = if (set.isWork) row.sets.take(i + 1).seriesCount() else null
+                SetRowView(number, set, Fmt.set(set, settings.weightUnit), set.id in grouped, set.id == best?.id, set.id == editing?.id) {
                     editing = if (editing?.id == set.id) null else set
                 }
             }
@@ -283,6 +293,7 @@ private fun EntryPage(
             planned = Calc.targetSets(row.entry.target),
             onCancel = { editing = null },
             onDelete = { app.scope.launch { dao.deleteSet(it) }; editing = null },
+            onGroup = { app.scope.launch { dao.updateSets(it) }; editing = null },
             onSave = { values ->
                 val edited = editing
                 if (edited != null) {
@@ -313,15 +324,19 @@ private fun WorkoutSet.beats(old: Records?): Boolean {
 }
 
 @Composable
-private fun SetRowView(number: Int, set: WorkoutSet, value: String, record: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun SetRowView(
+    number: Int?, set: WorkoutSet, value: String, grouped: Boolean, record: Boolean, selected: Boolean, onClick: () -> Unit,
+) {
     val effort = Effort.of(set.effort)
+    val bar = MaterialTheme.colorScheme.tertiary
     Row(
         Modifier.fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .drawBehind { if (grouped) drawRect(bar, size = Size(4.dp.toPx(), size.height)) }
             .clickable(onClickLabel = "Editar serie", onClick = onClick).heightIn(min = 48.dp).padding(horizontal = Gutter),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("$number", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(number?.toString() ?: "C", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(value, style = MaterialTheme.typography.headlineSmall)
             if (set.note.isNotBlank()) Text(set.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -337,7 +352,7 @@ private fun SetRowView(number: Int, set: WorkoutSet, value: String, record: Bool
 @Composable
 private fun SetEditor(
     row: WorkoutExerciseFull, seed: WorkoutSet?, editing: WorkoutSet?, settings: AppSettings, planned: Int?,
-    onCancel: () -> Unit, onDelete: (WorkoutSet) -> Unit, onSave: (WorkoutSet) -> Unit,
+    onCancel: () -> Unit, onDelete: (WorkoutSet) -> Unit, onGroup: (List<WorkoutSet>) -> Unit, onSave: (WorkoutSet) -> Unit,
 ) {
     val unit = settings.weightUnit
     val tracks = row.entry.tracks
@@ -359,6 +374,7 @@ private fun SetEditor(
         distanceM = distance?.takeIf { tracks.distance },
         effort = effort,
         note = editing?.note.orEmpty(),
+        setGroup = editing?.setGroup,
     )
     val ready = (values.reps ?: 0.0) > 0 || (values.timeSec ?: 0) > 0 || (values.distanceM ?: 0.0) > 0 ||
         (!tracks.reps && !tracks.time && !tracks.distance && values.weightKg != null)
@@ -370,6 +386,17 @@ private fun SetEditor(
             if (tracks.time) NumberStepper("Tiempo, min", minutes, settings.timeStepSec / 60.0, { minutes = it })
             if (tracks.distance) NumberStepper("Distancia, m", distance, settings.distanceStepM, { distance = it })
             EffortPicker(effort) { effort = if (effort == it) null else it }
+            // La versión guardada, no la copia que se tomó al abrir la edición.
+            val saved = row.sets.indexOfFirst { it.id == editing?.id }
+            if (saved >= 0) {
+                val set = row.sets[saved]
+                val join = if (saved > 0 && row.sets[saved - 1].isWork == set.isWork) joinWithPrevious(row.sets, set) else emptyList()
+                val split = splitGroup(row.sets, set)
+                if (join.isNotEmpty() || split.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (join.isNotEmpty()) GroupButton("Agrupar con la anterior", Icons.Outlined.Link) { onGroup(join) }
+                    if (split.size > 1) GroupButton("Separar grupo", Icons.Outlined.LinkOff) { onGroup(split) }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (editing != null) {
                     IconButton({ onDelete(editing) }) { Icon(Icons.Outlined.Delete, "Borrar serie", tint = MaterialTheme.colorScheme.error) }
@@ -383,10 +410,11 @@ private fun SetEditor(
                     },
                     Modifier.weight(1f).heightIn(min = 52.dp), enabled = ready,
                 ) {
-                    val n = row.sets.size + 1
+                    val n = row.sets.seriesCount() + 1
                     Text(
                         when {
                             editing != null -> "Guardar cambios"
+                            !values.isWork -> "Guardar calentamiento"
                             planned != null && n <= planned -> "Guardar serie $n de $planned"
                             else -> "Guardar serie $n"
                         }
@@ -394,6 +422,14 @@ private fun SetEditor(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GroupButton(label: String, icon: ImageVector, onClick: () -> Unit) {
+    TextButton(onClick) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Text(label, Modifier.padding(start = 8.dp))
     }
 }
 

@@ -135,6 +135,7 @@ interface WorkoutDao {
     @Update suspend fun updateExercise(e: WorkoutExercise)
     @Update suspend fun updateExercises(e: List<WorkoutExercise>)
     @Update suspend fun updateSet(s: WorkoutSet)
+    @Update suspend fun updateSets(s: List<WorkoutSet>)
     @Delete suspend fun delete(w: Workout)
     @Delete suspend fun deleteExercise(e: WorkoutExercise)
     @Delete suspend fun deleteSet(s: WorkoutSet)
@@ -142,7 +143,7 @@ interface WorkoutDao {
     companion object {
         const val SET_ROWS = """SELECT s.id AS setId, w.id AS workoutId, we.id AS workoutExerciseId, e.id AS exerciseId,
             w.startedAt AS startedAt, e.muscle AS muscle, e.secondary AS secondary, s.weightKg AS weightKg, s.reps AS reps,
-            s.timeSec AS timeSec, s.distanceM AS distanceM, s.effort AS effort
+            s.timeSec AS timeSec, s.distanceM AS distanceM, s.effort AS effort, s.setGroup AS setGroup
             FROM workout_set s JOIN workout_exercise we ON we.id = s.workoutExerciseId
             JOIN workout w ON w.id = we.workoutId JOIN exercise e ON e.id = we.exerciseId
             WHERE w.status = 'DONE'"""

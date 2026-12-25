@@ -44,6 +44,7 @@ class CsvExport(private val app: App) {
                     number(set.distanceM),
                     Effort.of(set.effort)?.label.orEmpty(),
                     text(set.note),
+                    set.setGroup?.toString().orEmpty(),
                 )
             }
         }
@@ -63,7 +64,7 @@ class CsvExport(private val app: App) {
     private companion object {
         val FORMULA_STARTS = setOf('=', '+', '-', '@', '\t', '\r')
         val HEADER = listOf(
-            "fecha", "entreno", "ejercicio", "nº serie", "peso kg", "reps", "tiempo s", "distancia m", "esfuerzo", "nota",
+            "fecha", "entreno", "ejercicio", "nº serie", "peso kg", "reps", "tiempo s", "distancia m", "esfuerzo", "nota", "grupo",
         )
     }
 }

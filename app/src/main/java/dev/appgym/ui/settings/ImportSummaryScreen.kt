@@ -64,6 +64,13 @@ internal fun ImportSummaryScreen(summary: ImportSummary, onDone: () -> Unit) {
                     trailing = { Text(summary.existing.toString(), style = MaterialTheme.typography.headlineSmall) },
                 )
             }
+            if (summary.grouped > 0) item {
+                ListRow(
+                    "Series agrupadas",
+                    detail = "Entrenos que ya estaban y ahora tienen sus grupos",
+                    trailing = { Text(summary.grouped.toString(), style = MaterialTheme.typography.headlineSmall) },
+                )
+            }
             if (summary.skipped > 0) item {
                 SectionTitle("Omitido (${summary.skipped})")
                 summary.reasons.forEach { Line(it) }

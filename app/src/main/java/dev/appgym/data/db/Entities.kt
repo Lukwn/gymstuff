@@ -17,11 +17,13 @@ import dev.appgym.domain.Muscle
 import dev.appgym.domain.ProgramGoal
 import dev.appgym.domain.SetValues
 import dev.appgym.domain.WorkoutStatus
+import kotlinx.serialization.Serializable
 
 // Unidades: kg, m, cm, segundos. Fechas: epoch en milisegundos.
 // importKey identifica filas traídas de otra app para no duplicarlas al reimportar.
 
 /** Qué se registra en cada serie. */
+@Serializable
 data class Tracks(
     val weight: Boolean = true,
     val reps: Boolean = true,
@@ -30,6 +32,7 @@ data class Tracks(
 )
 
 /** Descansos en segundos; null = valor global de Ajustes. */
+@Serializable
 data class Rests(
     val work: Int? = null,
     val warmup: Int? = null,
@@ -167,7 +170,7 @@ data class WorkoutExercise(
 )
 data class WorkoutSet(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val workoutExerciseId: Long,
+    override val workoutExerciseId: Long,
     override val weightKg: Double? = null,
     override val reps: Double? = null,
     override val timeSec: Int? = null,
@@ -176,6 +179,8 @@ data class WorkoutSet(
     override val effort: Int? = null,
     val note: String = "",
     val completedAt: Long = System.currentTimeMillis(),
+    /** Series del mismo ejercicio con igual número cuentan como una sola: un brazo y luego el otro. */
+    override val setGroup: Int? = null,
 ) : SetValues
 
 @Entity(tableName = "body_measure", indices = [Index("type"), Index("importKey", unique = true)])
@@ -270,7 +275,7 @@ data class WorkoutFull(
 data class SetRow(
     val setId: Long,
     val workoutId: Long,
-    val workoutExerciseId: Long,
+    override val workoutExerciseId: Long,
     val exerciseId: Long,
     val startedAt: Long,
     val muscle: Muscle,
@@ -280,4 +285,5 @@ data class SetRow(
     override val timeSec: Int?,
     override val distanceM: Double?,
     override val effort: Int?,
+    override val setGroup: Int?,
 ) : SetValues
