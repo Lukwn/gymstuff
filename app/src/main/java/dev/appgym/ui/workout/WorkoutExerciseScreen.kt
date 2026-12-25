@@ -73,6 +73,7 @@ import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Records
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.domain.isWork
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Loading
@@ -266,7 +267,8 @@ private fun EntryPage(
             }
             val best = row.sets.filter { it.beats(history) }.maxByOrNull { it.weightKg?.let { w -> Calc.oneRepMax(w, it.reps ?: 0.0) } ?: 0.0 }
             itemsIndexed(row.sets, key = { _, s -> s.id }) { i, set ->
-                SetRowView(i + 1, set, Fmt.set(set, settings.weightUnit), set.id == best?.id, set.id == editing?.id) {
+                val number = if (set.isWork) row.sets.take(i + 1).count { it.isWork } else null
+                SetRowView(number, set, Fmt.set(set, settings.weightUnit), set.id == best?.id, set.id == editing?.id) {
                     editing = if (editing?.id == set.id) null else set
                 }
             }
@@ -313,7 +315,7 @@ private fun WorkoutSet.beats(old: Records?): Boolean {
 }
 
 @Composable
-private fun SetRowView(number: Int, set: WorkoutSet, value: String, record: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun SetRowView(number: Int?, set: WorkoutSet, value: String, record: Boolean, selected: Boolean, onClick: () -> Unit) {
     val effort = Effort.of(set.effort)
     Row(
         Modifier.fillMaxWidth()
@@ -321,7 +323,7 @@ private fun SetRowView(number: Int, set: WorkoutSet, value: String, record: Bool
             .clickable(onClickLabel = "Editar serie", onClick = onClick).heightIn(min = 48.dp).padding(horizontal = Gutter),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("$number", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(number?.toString() ?: "C", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(value, style = MaterialTheme.typography.headlineSmall)
             if (set.note.isNotBlank()) Text(set.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -383,10 +385,11 @@ private fun SetEditor(
                     },
                     Modifier.weight(1f).heightIn(min = 52.dp), enabled = ready,
                 ) {
-                    val n = row.sets.size + 1
+                    val n = row.sets.count { it.isWork } + 1
                     Text(
                         when {
                             editing != null -> "Guardar cambios"
+                            !values.isWork -> "Guardar calentamiento"
                             planned != null && n <= planned -> "Guardar serie $n de $planned"
                             else -> "Guardar serie $n"
                         }
