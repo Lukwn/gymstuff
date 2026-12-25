@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_app">#0B0B0B</color>
+    <color name="ink_light">#FAFAFA</color>
+    <color name="obi_yellow">#FFD21F</color>
+    <color name="obi_orange">#FF9226</color>
+    <color name="obi_red">#FF5747</color>
+    <color name="obi_pink">#FF7AB8</color>
+    <color name="obi_purple">#B794FF</color>
+    <color name="obi_blue">#5AB4FF</color>
+    <color name="obi_teal">#2FE0C8</color>
+    <color name="obi_green">#93E24B</color>
+</resources>

@@ -122,11 +122,12 @@ fun <T> ChipRow(
     onClick: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val rail = LocalRailInset.current
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
+        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter + rail),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEach { FilterChip(isSelected(it), { onClick(it) }, { Text(label(it)) }) }
+        options.forEach { FilterChip(isSelected(it), { onClick(it) }, { Text(label(it)) }, shape = MaterialTheme.shapes.small) }
     }
 }
 
@@ -139,9 +140,10 @@ fun SwitchRow(title: String, checked: Boolean, detail: String? = null, onChange:
 @Composable
 fun RestPickerDialog(title: String, value: Int?, defaultLabel: String?, onDismiss: () -> Unit, onPick: (Int?) -> Unit) {
     var custom by remember { mutableStateOf(value ?: 90) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            shape = MaterialTheme.shapes.medium,
+            title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

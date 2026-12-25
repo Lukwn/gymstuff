@@ -5,13 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -37,8 +37,10 @@ import dev.appgym.domain.Fmt
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.monthGrid
 import dev.appgym.domain.weekDays
+import dev.appgym.domain.weekStart
 import dev.appgym.ui.components.Panel
-import dev.appgym.ui.workout.noPadding
+import dev.appgym.ui.theme.SlantParallelogramShape
+import dev.appgym.ui.theme.gym
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -48,6 +50,33 @@ private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", Fmt.locale)
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Fmt.locale)
 
 internal fun monthTitle(month: YearMonth): String = month.format(monthFormat).replaceFirstChar { it.uppercase(Fmt.locale) }
+
+/** Tira semanal compacta para ver de un vistazo la semana en curso. */
+@Composable
+internal fun WeekStrip(
+    selected: LocalDate,
+    firstDay: Int,
+    days: Map<LocalDate, List<WorkoutItem>>,
+    onDay: (LocalDate) -> Unit,
+) {
+    val today = LocalDate.now()
+    val start = weekStart(today, firstDay)
+    val week = List(7) { start.plusDays(it.toLong()) }
+    Panel(padding = PaddingValues(start = 8.dp, top = 10.dp, end = 8.dp, bottom = 10.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            week.forEach { date ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        date.dayOfWeek.getDisplayName(TextStyle.NARROW, Fmt.locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DayCell(date, date == selected, date == today, days[date].orEmpty(), Modifier.fillMaxWidth()) { onDay(date) }
+                }
+            }
+        }
+    }
+}
 
 /** Mes con los entrenos marcados; se cambia con las flechas o deslizando. */
 @Composable
@@ -62,9 +91,9 @@ internal fun Calendar(
     val current by rememberUpdatedState(month)
     val change by rememberUpdatedState(onMonth)
     val today = LocalDate.now()
-    Panel(padding = noPadding) {
+    Panel(padding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 10.dp)) {
         Column(
-            Modifier.padding(bottom = 8.dp).pointerInput(Unit) {
+            Modifier.pointerInput(Unit) {
                 var drag = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { drag = 0f },
@@ -75,9 +104,9 @@ internal fun Calendar(
                 ) { _, amount -> drag += amount }
             }
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(monthTitle(month), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                 IconButton({ onMonth(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Mes anterior") }
-                Text(monthTitle(month), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 IconButton({ onMonth(month.plusMonths(1)) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Mes siguiente") }
             }
             Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
@@ -113,6 +142,8 @@ private fun DayCell(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val gym = MaterialTheme.gym
+    val badgeShape = SlantParallelogramShape(0.20f)
     val done = items.any { it.workout.status != WorkoutStatus.PLANNED }
     val planned = items.any { it.workout.status == WorkoutStatus.PLANNED }
     val description = listOfNotNull(
@@ -122,31 +153,31 @@ private fun DayCell(
         "con entreno planificado".takeIf { planned },
     ).joinToString()
     Box(
-        modifier.height(48.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (selected) colors.secondaryContainer else Color.Transparent)
+        modifier
+            .height(48.dp)
+            .background(if (selected) colors.surfaceContainerHigh else Color.Transparent)
             .selectable(selected, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         val mark = when {
-            done -> Modifier.background(colors.primary, CircleShape)
-            planned -> Modifier.border(2.dp, colors.primary, CircleShape)
+            today -> Modifier.clip(badgeShape).background(gym.ink)
+            done -> Modifier.clip(badgeShape).background(gym.obi)
+            planned -> Modifier.border(2.dp, colors.primary, badgeShape)
             else -> Modifier
         }
-        Box(Modifier.size(36.dp).then(mark), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(width = 34.dp, height = 30.dp).then(mark), contentAlignment = Alignment.Center) {
             Text(
                 "${date.dayOfMonth}",
                 Modifier.clearAndSetSemantics {},
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (today) FontWeight.Bold else FontWeight.Normal,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (today || done) FontWeight.Bold else FontWeight.Medium,
                 color = when {
-                    done -> colors.onPrimary
-                    today -> colors.primary
+                    today -> gym.onInk
+                    done -> gym.onObi
                     else -> colors.onSurface
                 },
             )
         }
-        if (today) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).size(width = 14.dp, height = 3.dp).background(colors.primary, CircleShape))
     }
 }

@@ -16,7 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import dev.appgym.App
-import dev.appgym.MainActivity
+import dev.appgym.AppActivity
 import dev.appgym.R
 import dev.appgym.data.repo.AppSettings
 import kotlinx.coroutines.Job
@@ -138,8 +138,8 @@ class WorkoutNotifier(private val app: App) {
         .setContentIntent(
             PendingIntent.getActivity(
                 app, 0,
-                Intent(app, MainActivity::class.java)
-                    .setAction(MainActivity.ACTION_OPEN_WORKOUT)
+                Intent(app, AppActivity::class.java)
+                    .setAction(AppActivity.ACTION_OPEN_WORKOUT)
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

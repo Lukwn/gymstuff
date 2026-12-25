@@ -1,20 +1,33 @@
 package dev.appgym.ui.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +39,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +54,8 @@ import dev.appgym.data.db.Exercise
 import dev.appgym.data.db.SetRow
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.Metric
+import dev.appgym.domain.WeightUnit
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
@@ -45,36 +66,51 @@ import dev.appgym.ui.components.NoteField
 import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
+import dev.appgym.ui.theme.SlantLeftShape
+import dev.appgym.ui.theme.SlantParallelogramShape
+import dev.appgym.ui.theme.SlantRightShape
+import dev.appgym.ui.theme.gym
 import dev.appgym.ui.workout.noPadding
 import dev.appgym.ui.workout.pastSessions
 import dev.appgym.ui.workout.weightStepKg
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+private class ExerciseDetail(
+    val exercise: Exercise,
+    val sessions: List<List<SetRow>>,
+    val bestOneRm: Double?,
+)
+
 private class ExerciseVm(val app: App, id: Long) : ViewModel() {
-    val exercise = app.db.exercises().observe(id).state(null)
-    val sessions = app.db.workouts().setRowsOf(id).map(::pastSessions).flowOn(Dispatchers.Default).state(null)
+    val detail = combine(
+        app.db.exercises().observe(id),
+        app.db.workouts().setRowsOf(id),
+    ) { exercise, rows ->
+        exercise?.let { ExerciseDetail(it, pastSessions(rows), Metric.ONE_REP_MAX.ofSession(rows)) }
+    }.flowOn(Dispatchers.Default).state(null)
 }
 
 @Composable
 internal fun ExerciseScreen(nav: NavController, id: Long) {
     val vm = appViewModel { ExerciseVm(it, id) }
-    val current by vm.exercise.collectAsStateWithLifecycle()
-    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val current by vm.detail.collectAsStateWithLifecycle()
     val settings by vm.app.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     /** Veces usado; distinto de null = pidiendo confirmación para eliminar. */
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    val exercise = current ?: return Screen("Ejercicio", onBack = { nav.popBackStack() }) { Loading() }
+    val detail = current ?: return Screen("Ejercicio", onBack = { nav.popBackStack() }) { Loading() }
+    val exercise = detail.exercise
     val app = vm.app
     val dao = app.db.exercises()
     fun update(updated: Exercise) = app.scope.launch { dao.update(updated) }
@@ -99,26 +135,30 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             })
         },
         bottomBar = {
-            Button(
-                { nav.navigate(ExerciseStatsRoute(id)) },
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
-            ) { Text("Resultados") }
+            ResultsBar(detail.bestOneRm, settings.weightUnit) { nav.navigate(ExerciseStatsRoute(id)) }
         },
     ) { padding ->
         val steps = remember(exercise.instructions) { exercise.instructions.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Seam)) {
             if (exercise.isArchived) item { Tag("Archivado", modifier = Modifier.padding(horizontal = Gutter)) }
             exercise.photoPath?.let { item { ExercisePhoto(it, exercise.name) } }
             item { Muscles(exercise) }
-            item { SectionTitle("Ficha") }
             item { Facts(exercise) }
             if (exercise.tracks.weight) item {
-                WeightStepPanel(exercise.weightStepKg, sessions, settings) { app.scope.launch { dao.setWeightStep(id, it) } }
+                WeightStepPanel(exercise.weightStepKg, detail.sessions, settings) { app.scope.launch { dao.setWeightStep(id, it) } }
             }
             if (steps.isNotEmpty()) item { SectionTitle("Técnica") }
             itemsIndexed(steps) { i, step ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("${i + 1}", Modifier.widthIn(min = 20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "${i + 1}",
+                        Modifier.widthIn(min = 20.dp),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                     Text(step, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -158,15 +198,11 @@ private val weightSteps = listOf(0.5, 1.0, 1.25, 2.0, 2.5, 4.0, 5.0, 10.0, 20.0)
 
 /** [onPick] recibe kg; null = automático. */
 @Composable
-private fun WeightStepPanel(own: Double?, sessions: List<List<SetRow>>?, settings: AppSettings, onPick: (Double?) -> Unit) {
+private fun WeightStepPanel(own: Double?, sessions: List<List<SetRow>>, settings: AppSettings, onPick: (Double?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val unit = settings.weightUnit
-    val automatic = remember(sessions, settings) { sessions?.let { weightStepKg(null, it, settings) } }
-    val value = when {
-        own != null -> Fmt.weight(own, unit)
-        automatic != null -> "Automático (${Fmt.weight(automatic, unit)})"
-        else -> "Automático"
-    }
+    val automatic = remember(sessions, settings) { weightStepKg(null, sessions, settings) }
+    val value = if (own != null) Fmt.weight(own, unit) else "Automático (${Fmt.weight(automatic, unit)})"
     Panel(padding = noPadding) {
         ListRow(
             "Salto de peso",
@@ -186,13 +222,47 @@ private fun WeightStepPanel(own: Double?, sessions: List<List<SetRow>>?, setting
 }
 
 @Composable
+private fun ResultsBar(bestOneRm: Double?, unit: WeightUnit, onClick: () -> Unit) {
+    val gym = MaterialTheme.gym
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.background)
+            .padding(top = Seam)
+            .background(gym.ink)
+            .navigationBarsPadding()
+            .height(60.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.Insights, null, Modifier.size(20.dp), tint = gym.onInk)
+            Text("Resultados", style = MaterialTheme.typography.headlineMedium, color = gym.onInk)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (bestOneRm != null) {
+                Text(
+                    "1RM ${Fmt.num(bestOneRm * unit.perKg, 1)} ${unit.label}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = gym.onInk.copy(alpha = 0.88f),
+                )
+            }
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp), tint = gym.onInk)
+        }
+    }
+}
+
+@Composable
 private fun Muscles(exercise: Exercise) {
     val load = remember(exercise.muscle, exercise.secondary) {
         exercise.secondary.associateWith { 0.45f } + (exercise.muscle to 1f)
     }
     Panel {
         MuscleMap(load, Modifier.widthIn(max = 320.dp).align(Alignment.CenterHorizontally))
-        Text(exercise.muscle.label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
+        Text(exercise.muscle.label, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineLarge)
         if (exercise.secondary.isNotEmpty()) Text(
             "También ${exercise.secondary.joinToString(", ") { it.label.lowercase() }}",
             style = MaterialTheme.typography.bodySmall,
@@ -201,20 +271,53 @@ private fun Muscles(exercise: Exercise) {
     }
 }
 
+private class FactItem(val icon: ImageVector, val label: String, val value: String)
+
+/** Metadatos en celdas diagonales con icono de categoría en lugar de etiquetas repetitivas. */
 @Composable
 private fun Facts(exercise: Exercise) {
-    val facts = listOfNotNull(
-        "Equipo" to exercise.equipment.label,
-        "Categoría" to exercise.category.label,
-        exercise.mechanic?.let { "Mecánica" to it.label },
-        exercise.force?.let { "Fuerza" to it.label },
-        exercise.level?.let { "Nivel" to it.label },
+    val items = listOfNotNull(
+        FactItem(Icons.Outlined.FitnessCenter, "Equipo", exercise.equipment.label),
+        exercise.mechanic?.let { FactItem(Icons.Outlined.Hub, "Mecánica", it.label) },
+        exercise.force?.let { FactItem(Icons.Outlined.SwapHoriz, "Fuerza", it.label) },
+        FactItem(Icons.Outlined.Adjust, "Categoría", exercise.category.label),
+        exercise.level?.let { FactItem(Icons.Outlined.SignalCellularAlt, "Nivel", it.label) },
     )
-    Panel {
-        facts.forEach { (label, value) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, style = MaterialTheme.typography.titleSmall)
+    val rows = remember(items) {
+        if (items.size > 3) listOf(items.take(3), items.drop(3)) else listOf(items)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Seam)) {
+        rows.forEach { row ->
+            Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(Seam)) {
+                row.forEachIndexed { i, item ->
+                    val shape = when {
+                        row.size == 1 -> MaterialTheme.shapes.small
+                        i == 0 -> SlantRightShape(0.20f)
+                        i == row.lastIndex -> SlantLeftShape(0.20f)
+                        else -> SlantParallelogramShape(0.20f)
+                    }
+                    val weight = if (row.size == 3 && i == 1) 1.2f else 1f
+                    Box(
+                        Modifier
+                            .weight(weight)
+                            .fillMaxHeight()
+                            .clip(shape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 12.dp)
+                            .semantics { contentDescription = "${item.label}: ${item.value}" },
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(item.icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                item.value,
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -99,12 +99,25 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 
 ## Diseño
 
-Moderno y sobrio. Cifras grandes en Barlow Condensed (`display*`, `headline*`), texto en Barlow. Un azul cobalto para la
-acción principal; el resto, neutro. Los colores de esfuerzo son datos, no decoración. El muñeco
-pinta las series por músculo en cuatro pasos de brasa (`gym.load`). Una acción principal por pantalla.
-Listas sin líneas divisorias: agrupa con `Panel` y espacio. Zonas táctiles de 48 dp o más. Sin tarjetas dentro de tarjetas.
-Textos en tuteo, con mayúscula solo inicial, verbos concretos ("Guardar serie") y sin signos de exclamación.
-Los estados vacíos dicen qué hacer. Borrar datos pide confirmación.
+Estética de **viñetas** hermana de mangastuff: superficies neutras puras de tinta y papel (`#0B0B0B` / `#171717` / `#232323`
+en oscuro; `#FAFAFA` / `#EFEFEF` / `#E2E2E2` en claro), esquinas rectas (`0 dp`) y cortes en diagonal separados por surcos
+de 5 dp (`Seam`), sin sombras ni cristal. Titulares y cifras grandes en Barlow Condensed (`display*`, `headline*`), texto
+en Barlow.
+
+- **Un papel por color:** la tinta (`MaterialTheme.gym.ink`, blanco en oscuro y negro en claro) actúa en botones
+  principales (`Empezar`, `Guardar serie`, `Resultados`). El acento **obi** (`MaterialTheme.gym.obi`, amarillo `#FFD21F`
+  por defecto; 8 colores de mangastuff más *Fondo de pantalla* en Ajustes) marca portada, días hechos, pestaña activa y
+  el icono del lanzador (`LauncherIcon` con un `activity-alias` por color, kanji 力 blanco arriba y negro en la faja).
+- **Navegación:** muesca lateral derecha integrada (`SideRail` en `AppNav`) con cinco iconos geométricos derechos, tallada
+  en diagonal a la altura del pulgar; `LocalRailInset` reserva margen interior en las viñetas de las secciones principales
+  sin cortar las superficies a sangre. Desaparece en pantallas de detalle.
+- **Iconos antes que texto redundante:** donde un icono sea inequívoco (navegación lateral, cambiar de entreno, reloj de
+  duración/descanso, añadir en calendario, categorías de ficha, filtro), sustituye etiquetas repetitivas; las acciones
+  principales y contadores ambiguos mantienen su verbo o unidad.
+- **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más, colores de esfuerzo
+  reconocibles (`MaterialTheme.gym.effort`), carga por músculo en cuatro pasos de brasa (`MaterialTheme.gym.load`) y sin
+  tarjetas dentro de tarjetas. Textos en tuteo, mayúscula solo inicial, sin signos de exclamación. Los estados vacíos
+  dicen qué hacer. Borrar datos pide confirmación.
 
 ## Propiedad intelectual
 

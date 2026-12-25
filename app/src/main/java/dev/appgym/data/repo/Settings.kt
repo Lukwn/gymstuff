@@ -16,11 +16,23 @@ import kotlinx.serialization.json.Json
 
 enum class ThemeMode(val label: String) { SYSTEM("Sistema"), LIGHT("Claro"), DARK("Oscuro") }
 
+/** Paleta de acento (mismos 8 colores obi de mangastuff) más el color del fondo de pantalla en Android 12+. */
+enum class AppAccent(val label: String, val alias: String) {
+    YELLOW("Amarillo", "MainActivity"),
+    ORANGE("Naranja", "MainActivityOrange"),
+    RED("Rojo", "MainActivityRed"),
+    PINK("Rosa", "MainActivityPink"),
+    PURPLE("Morado", "MainActivityPurple"),
+    BLUE("Azul", "MainActivityBlue"),
+    TEAL("Turquesa", "MainActivityTeal"),
+    GREEN("Verde", "MainActivityGreen"),
+    DYNAMIC("Fondo de pantalla", "MainActivity"),
+}
+
 @Serializable
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    /** Colores del fondo de pantalla (Android 12+). */
-    val dynamicColor: Boolean = false,
+    val accent: AppAccent = AppAccent.YELLOW,
     val weightUnit: WeightUnit = WeightUnit.KG,
     /** ISO: 1 = lunes, 7 = domingo. */
     val firstDayOfWeek: Int = 1,
