@@ -1,9 +1,16 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
+
+// Clave de publicación, fuera del repositorio. Sin ella, la release sale sin firmar y no se puede instalar.
+val releaseKey = providers.fileContents(
+    layout.projectDirectory.file("${System.getProperty("user.home")}/.android/gymstuff-release.properties")
+).asText.orNull?.let { Properties().apply { load(it.reader()) } }
 
 android {
     namespace = "dev.appgym"
@@ -15,8 +22,19 @@ android {
         applicationId = "dev.appgym"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
+    }
+
+    signingConfigs {
+        releaseKey?.let { key ->
+            create("release") {
+                storeFile = file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("password")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("password")
+            }
+        }
     }
 
     buildTypes {
@@ -24,8 +42,7 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            // Uso personal: firmada con la clave de depuración de este PC. Para publicarla hace falta una clave propia.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

@@ -57,4 +57,15 @@ free-exercise-db (Unlicense, solo datos) y los dibujos son propios.
     ./gradlew :app:compileDebugKotlin      # comprobación rápida
     ./gradlew :app:testDebugUnitTest
     ./gradlew :app:assembleDebug
-    ./gradlew :app:assembleRelease   # minimizada, firmada con la clave de depuración de este PC
+    ./gradlew :app:assembleRelease   # minimizada y firmada con la clave de publicación
+
+## Publicar
+
+Obtainium lee las versiones publicadas en GitHub. El repositorio es privado: en el móvil hace falta un token de solo lectura.
+
+1. Sube `versionCode` y `versionName` en `app/build.gradle.kts`. La etiqueta debe ser `v` + `versionName`.
+2. Pasa los tests, compila la release y copia el APK como `gymstuff-<versión>.apk`.
+3. Con el commit ya en `master`: `gh release create v<versión> gymstuff-<versión>.apk --target master --title "gymstuff <versión>" --notes "..."`.
+
+La clave está en `~/.android/gymstuff-release.jks` y sus datos en `gymstuff-release.properties`, junto a ella. Si se pierde
+o cambia, Android no deja actualizar: hay que desinstalar. La 0.1.2 y anteriores iban firmadas con la clave de depuración.
