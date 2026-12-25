@@ -55,9 +55,11 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
 - Toda pantalla usa `Screen(title, onBack, ...)` y aplica el `PaddingValues` recibido como `contentPadding` de su `LazyColumn`.
 - Navegar: `nav.navigate(ProgramRoute(id))`; leer: `composable<ProgramRoute> { it.toRoute<ProgramRoute>() }`.
   Tras borrar o guardar, `nav.popBackStack()`.
+- Gesto atrás: rutas con `composable` de `ui/nav` (no el de androidx) y pantallas sin ruta con `Subscreen`.
+  `BackHandler` solo si de verdad retiene.
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
-  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`.
+  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`, `Subscreen`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo y récords). Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.
 - Código y ficheros pequeños, sin capas ni abstracciones de más. Comentarios solo para lo que no se ve en el código.

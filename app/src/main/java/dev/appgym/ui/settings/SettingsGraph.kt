@@ -2,10 +2,10 @@ package dev.appgym.ui.settings
 
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import dev.appgym.ui.nav.BackupRoute
 import dev.appgym.ui.nav.MoreRoute
 import dev.appgym.ui.nav.SettingsRoute
+import dev.appgym.ui.nav.composable
 
 fun NavGraphBuilder.settingsGraph(nav: NavController) {
     composable<MoreRoute> { MoreScreen(nav) }

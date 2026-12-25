@@ -2,13 +2,13 @@ package dev.appgym.ui.programs
 
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import dev.appgym.ui.nav.DayRoute
 import dev.appgym.ui.nav.PlanExerciseRoute
 import dev.appgym.ui.nav.ProgramEditRoute
 import dev.appgym.ui.nav.ProgramRoute
 import dev.appgym.ui.nav.ProgramsRoute
+import dev.appgym.ui.nav.composable
 
 fun NavGraphBuilder.programsGraph(nav: NavController) {
     composable<ProgramsRoute> { ProgramsScreen(nav) }

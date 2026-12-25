@@ -1,6 +1,5 @@
 package dev.appgym.ui.body
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,6 +50,7 @@ import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.MeasureRoute
@@ -70,58 +70,61 @@ fun MeasuresScreen(nav: NavController) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var showEmpty by rememberSaveable { mutableStateOf(false) }
 
-    if (adding) {
-        AddMeasures(settings.weightUnit, onClose = { adding = false }) { rows ->
-            vm.app.scope.launch { rows.forEach { vm.app.db.body().upsertMeasure(it) } }
-            adding = false
-        }
-        return
-    }
-
     val all = measures
-    Screen(
-        "Medidas",
-        onBack = { nav.popBackStack() },
-        fab = {
-            if (!all.isNullOrEmpty()) ExtendedFloatingActionButton(
-                text = { Text("Añadir medidas") },
-                icon = { Icon(Icons.Outlined.Add, "Añadir medidas") },
-                onClick = { adding = true },
-            )
+    Subscreen(
+        Unit.takeIf { adding },
+        onClose = { adding = false },
+        content = {
+            AddMeasures(settings.weightUnit, onClose = { adding = false }) { rows ->
+                vm.app.scope.launch { rows.forEach { vm.app.db.body().upsertMeasure(it) } }
+                adding = false
+            }
         },
-    ) { padding ->
-        if (all == null) return@Screen Loading(Modifier.padding(padding))
-        val byType = all.groupBy { it.type }
-        val empty = MeasureType.entries.filter { it !in byType }
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (byType.isEmpty()) item {
-                EmptyState(
-                    Icons.Outlined.Straighten, "Sin medidas todavía",
-                    "Apunta tu peso o tus perímetros para ver cómo cambian.",
-                    action = "Añadir medidas", onAction = { adding = true },
+    ) {
+        Screen(
+            "Medidas",
+            onBack = { nav.popBackStack() },
+            fab = {
+                if (!all.isNullOrEmpty()) ExtendedFloatingActionButton(
+                    text = { Text("Añadir medidas") },
+                    icon = { Icon(Icons.Outlined.Add, "Añadir medidas") },
+                    onClick = { adding = true },
                 )
-            }
-            items(MeasureType.entries.filter { it in byType }, key = { it.name }) { type ->
-                LatestPanel(type, byType.getValue(type), settings.weightUnit) { nav.navigate(MeasureRoute(type.name)) }
-            }
-            if (empty.isNotEmpty()) {
-                item {
-                    ListRow(
-                        "Sin datos (${empty.size})",
-                        trailing = {
-                            Icon(
-                                if (showEmpty) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                if (showEmpty) "Plegar" else "Desplegar",
-                            )
-                        },
-                        onClick = { showEmpty = !showEmpty },
+            },
+        ) { padding ->
+            if (all == null) return@Screen Loading(Modifier.padding(padding))
+            val byType = all.groupBy { it.type }
+            val empty = MeasureType.entries.filter { it !in byType }
+            LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (byType.isEmpty()) item {
+                    EmptyState(
+                        Icons.Outlined.Straighten, "Sin medidas todavía",
+                        "Apunta tu peso o tus perímetros para ver cómo cambian.",
+                        action = "Añadir medidas", onAction = { adding = true },
                     )
                 }
-                if (showEmpty) items(empty, key = { it.name }) { type ->
-                    ListRow(type.label, onClick = { nav.navigate(MeasureRoute(type.name)) })
+                items(MeasureType.entries.filter { it in byType }, key = { it.name }) { type ->
+                    LatestPanel(type, byType.getValue(type), settings.weightUnit) { nav.navigate(MeasureRoute(type.name)) }
                 }
+                if (empty.isNotEmpty()) {
+                    item {
+                        ListRow(
+                            "Sin datos (${empty.size})",
+                            trailing = {
+                                Icon(
+                                    if (showEmpty) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    if (showEmpty) "Plegar" else "Desplegar",
+                                )
+                            },
+                            onClick = { showEmpty = !showEmpty },
+                        )
+                    }
+                    if (showEmpty) items(empty, key = { it.name }) { type ->
+                        ListRow(type.label, onClick = { nav.navigate(MeasureRoute(type.name)) })
+                    }
+                }
+                item { Spacer(Modifier.height(88.dp)) }
             }
-            item { Spacer(Modifier.height(88.dp)) }
         }
     }
 }
@@ -174,7 +177,6 @@ private fun AddMeasures(weight: WeightUnit, onClose: () -> Unit, onSave: (List<B
     var texts by rememberSaveable { mutableStateOf(mapOf<MeasureType, String>()) }
     val filled = texts.filterValues { it.isNotBlank() }
     val values = filled.mapValues { (type, text) -> type.unit.stored(text, weight) }
-    BackHandler(onBack = onClose)
     Screen(
         "Añadir medidas",
         onBack = onClose,

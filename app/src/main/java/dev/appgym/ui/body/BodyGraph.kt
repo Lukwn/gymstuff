@@ -2,7 +2,6 @@ package dev.appgym.ui.body
 
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import dev.appgym.domain.MeasureType
 import dev.appgym.domain.enumOrNull
@@ -12,6 +11,7 @@ import dev.appgym.ui.nav.MeasuresRoute
 import dev.appgym.ui.nav.NoteRoute
 import dev.appgym.ui.nav.NotesRoute
 import dev.appgym.ui.nav.PhotosRoute
+import dev.appgym.ui.nav.composable
 
 fun NavGraphBuilder.bodyGraph(nav: NavController) {
     composable<MeasuresRoute> { MeasuresScreen(nav) }

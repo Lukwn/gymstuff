@@ -2,12 +2,12 @@ package dev.appgym.ui.library
 
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
-import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExercisePickerRoute
 import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.nav.LibraryRoute
+import dev.appgym.ui.nav.composable
 
 fun NavGraphBuilder.libraryGraph(nav: NavController) {
     composable<LibraryRoute> { LibraryScreen(nav) }

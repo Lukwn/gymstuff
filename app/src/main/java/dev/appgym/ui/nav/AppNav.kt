@@ -1,8 +1,12 @@
 package dev.appgym.ui.nav
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -34,6 +39,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.appgym.app
 import dev.appgym.ui.body.bodyGraph
+import dev.appgym.ui.components.BackMillis
 import dev.appgym.ui.home.homeGraph
 import dev.appgym.ui.library.libraryGraph
 import dev.appgym.ui.programs.programsGraph
@@ -52,12 +58,14 @@ private val tabs = listOf(
     Tab(MoreRoute, "Más", Icons.Outlined.MoreHoriz),
 )
 
+private fun tabOf(destination: NavDestination?) = tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
+
 /** La barra inferior y el descanso son comunes; cada pantalla pone su propio Scaffold (ver [dev.appgym.ui.components.Screen]). */
 @Composable
 fun AppNav() {
     val nav = rememberNavController()
     val destination = nav.currentBackStackEntryAsState().value?.destination
-    val current = tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
+    val current = tabOf(destination)
 
     val rest by LocalContext.current.app.restTimer.state.collectAsStateWithLifecycle()
     // Quien quede abajo del todo (pestañas, descanso o la propia pantalla) respeta la barra del sistema.
@@ -70,6 +78,14 @@ fun AppNav() {
             modifier = if (covered) Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars) else Modifier.weight(1f),
             enterTransition = { fadeIn() },
             exitTransition = { fadeOut() },
+            // Tocar una pestaña también es un pop: se funde; volver de una pantalla la saca por la derecha.
+            popEnterTransition = { if (tabOf(initialState.destination) != null) fadeIn() else EnterTransition.None },
+            popExitTransition = {
+                if (tabOf(initialState.destination) != null) fadeOut() else slideOutHorizontally(tween(BackMillis)) { it }
+            },
+            // Con gesto lo pinta BackLayer.
+            predictivePopEnterTransition = { EnterTransition.None },
+            predictivePopExitTransition = { ExitTransition.KeepUntilTransitionsFinished },
         ) {
             homeGraph(nav)
             programsGraph(nav)

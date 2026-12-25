@@ -74,6 +74,7 @@ import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +102,12 @@ private suspend fun import(context: Context, uri: Uri): String? = withContext(Di
         file.delete()
         null
     }
+}
+
+/** Lo que se abre sobre la cuadrícula, con los datos que pinta: así los conserva mientras sale. */
+private sealed interface Layer {
+    data class Viewing(val photos: List<BodyPhoto>, val index: Int) : Layer
+    data class Comparing(val before: BodyPhoto, val after: BodyPhoto) : Layer
 }
 
 @Composable
@@ -166,83 +173,92 @@ fun PhotosScreen(nav: NavController) {
 
     val all = photos
     val viewed = all?.indexOfFirst { it.id == viewing } ?: -1
-    if (all != null && viewed >= 0) {
-        Viewer(
-            all, viewed,
-            onClose = { viewing = null },
-            onShow = { viewing = it },
-            onEdit = { editing = it },
-            onDelete = { photo ->
-                viewing = null
-                vm.app.scope.launch {
-                    vm.app.db.body().deletePhoto(photo)
-                    withContext(Dispatchers.IO) { photoFile(context, photo.fileName).delete() }
-                }
-            },
-        )
-        all.firstOrNull { it.id == editing }?.let { photo ->
-            PhotoDialog(photo, onDismiss = { editing = null }) { takenAt, pose, note ->
-                vm.app.scope.launch { vm.app.db.body().upsertPhoto(photo.copy(takenAt = takenAt, pose = pose, note = note)) }
-                editing = null
-            }
-        }
-        return
-    }
-
     val pair = all.orEmpty().filter { it.id in picked }.sortedBy { it.takenAt }
-    if (comparing && pair.size == 2) {
-        Comparison(pair[0], pair[1]) {
-            comparing = false
-            picked = emptyList()
-        }
-        return
+    val layer = when {
+        all != null && viewed >= 0 -> Layer.Viewing(all, viewed)
+        comparing && pair.size == 2 -> Layer.Comparing(pair[0], pair[1])
+        else -> null
     }
 
     fun stopComparing() {
         comparing = false
         picked = emptyList()
     }
-    BackHandler(comparing, ::stopComparing)
+    fun close() {
+        if (layer is Layer.Viewing) viewing = null else stopComparing()
+    }
+    BackHandler(comparing && layer == null, ::stopComparing)
 
-    Screen(
-        "Fotos",
-        onBack = { nav.popBackStack() },
-        subtitle = if (comparing) "Elige dos fotos para comparar" else null,
-        actions = {
-            if (comparing) IconButton(::stopComparing) { Icon(Icons.Outlined.Close, "Cancelar comparación") }
-            else if ((all?.size ?: 0) > 1) IconButton({ comparing = true }) { Icon(Icons.Outlined.Compare, "Comparar fotos") }
+    Subscreen(
+        layer,
+        onClose = ::close,
+        content = { shown ->
+            when (shown) {
+                is Layer.Viewing -> Viewer(
+                    shown.photos, shown.index,
+                    onClose = { viewing = null },
+                    onShow = { viewing = it },
+                    onEdit = { editing = it },
+                    onDelete = { photo ->
+                        viewing = null
+                        vm.app.scope.launch {
+                            vm.app.db.body().deletePhoto(photo)
+                            withContext(Dispatchers.IO) { photoFile(context, photo.fileName).delete() }
+                        }
+                    },
+                )
+                is Layer.Comparing -> Comparison(shown.before, shown.after, ::stopComparing)
+            }
         },
-        fab = { if (all != null && !comparing) AddPhotoButton(::takePicture, ::pickFromGallery) },
-    ) { padding ->
-        if (all == null) return@Screen Loading(Modifier.padding(padding))
-        if (all.isEmpty()) {
-            EmptyState(
-                Icons.Outlined.PhotoLibrary, "Aún no hay fotos",
-                "Haz una foto o elige una de la galería. Repite la misma pose cada pocas semanas.",
-                Modifier.padding(padding),
-            )
-            return@Screen
-        }
-        LazyVerticalGrid(
-            GridCells.Adaptive(108.dp),
-            Modifier.fillMaxSize().padding(horizontal = Gutter),
-            contentPadding = padding,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            all.groupBy { Fmt.localDate(it.takenAt) }.forEach { (date, group) ->
-                item(key = "day-$date", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(Fmt.day(group.first().takenAt), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-                }
-                items(group, key = { it.id }) { photo ->
-                    Thumbnail(photo, selected = photo.id in picked) {
-                        if (!comparing) viewing = photo.id
-                        else {
-                            picked = if (photo.id in picked) picked - photo.id else picked + photo.id
+        // Deslizar en el visor cambia el valor, no la pantalla.
+        key = { it.javaClass },
+    ) {
+        Screen(
+            "Fotos",
+            onBack = { nav.popBackStack() },
+            subtitle = if (comparing) "Elige dos fotos para comparar" else null,
+            actions = {
+                if (comparing) IconButton(::stopComparing) { Icon(Icons.Outlined.Close, "Cancelar comparación") }
+                else if ((all?.size ?: 0) > 1) IconButton({ comparing = true }) { Icon(Icons.Outlined.Compare, "Comparar fotos") }
+            },
+            fab = { if (all != null && !comparing) AddPhotoButton(::takePicture, ::pickFromGallery) },
+        ) { padding ->
+            if (all == null) return@Screen Loading(Modifier.padding(padding))
+            if (all.isEmpty()) {
+                EmptyState(
+                    Icons.Outlined.PhotoLibrary, "Aún no hay fotos",
+                    "Haz una foto o elige una de la galería. Repite la misma pose cada pocas semanas.",
+                    Modifier.padding(padding),
+                )
+                return@Screen
+            }
+            LazyVerticalGrid(
+                GridCells.Adaptive(108.dp),
+                Modifier.fillMaxSize().padding(horizontal = Gutter),
+                contentPadding = padding,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                all.groupBy { Fmt.localDate(it.takenAt) }.forEach { (date, group) ->
+                    item(key = "day-$date", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(Fmt.day(group.first().takenAt), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                    }
+                    items(group, key = { it.id }) { photo ->
+                        Thumbnail(photo, selected = photo.id in picked) {
+                            if (!comparing) viewing = photo.id
+                            else {
+                                picked = if (photo.id in picked) picked - photo.id else picked + photo.id
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+    if (layer is Layer.Viewing) all?.firstOrNull { it.id == editing }?.let { photo ->
+        PhotoDialog(photo, onDismiss = { editing = null }) { takenAt, pose, note ->
+            vm.app.scope.launch { vm.app.db.body().upsertPhoto(photo.copy(takenAt = takenAt, pose = pose, note = note)) }
+            editing = null
         }
     }
 }
@@ -305,7 +321,6 @@ private fun Viewer(
     var confirm by rememberSaveable { mutableStateOf(false) }
     val photo = photos[pager.currentPage.coerceIn(photos.indices)]
     LaunchedEffect(pager.settledPage) { photos.getOrNull(pager.settledPage)?.let { onShow(it.id) } }
-    BackHandler(onBack = onClose)
 
     Screen(
         Fmt.day(photo.takenAt),
@@ -334,7 +349,6 @@ private fun Viewer(
 @Composable
 private fun Comparison(before: BodyPhoto, after: BodyPhoto, onClose: () -> Unit) {
     val context = LocalContext.current
-    BackHandler(onBack = onClose)
     Screen("Comparación", onBack = onClose) { padding ->
         Row(Modifier.fillMaxSize().padding(padding).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(before, after).forEach { photo ->
