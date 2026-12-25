@@ -10,7 +10,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager y notificación |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
