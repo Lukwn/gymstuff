@@ -9,7 +9,6 @@ import androidx.lifecycle.ViewModel
 import dev.appgym.App
 import dev.appgym.data.repo.Backup
 import dev.appgym.data.repo.BackupRepo
-import dev.appgym.data.repo.CsvExport
 import dev.appgym.data.repo.GymUpImporter
 import dev.appgym.data.repo.ImportPhase
 import dev.appgym.data.repo.ImportProgress
@@ -78,10 +77,6 @@ internal class BackupVm(private val app: App) : ViewModel() {
             "No se pudo restaurar",
             "Tus datos no han cambiado. La app se va a reiniciar.",
         ) { BackupRepo.restart(app) }
-    }
-
-    fun exportCsv() = run("Exportando entrenos") {
-        share = ShareRequest(CsvExport(app).export(), "text/csv")
     }
 
     fun importGymUp(uris: List<Uri>) = run("Importando de GymUp") {

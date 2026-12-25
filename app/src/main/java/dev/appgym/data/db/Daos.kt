@@ -120,6 +120,11 @@ interface WorkoutDao {
     @Query("SELECT * FROM workout WHERE id = :id")
     suspend fun get(id: Long): WorkoutFull?
 
+    /** Para exportar el historial. */
+    @Transaction
+    @Query("SELECT * FROM workout WHERE startedAt >= :from AND status != 'PLANNED' ORDER BY startedAt, id")
+    suspend fun since(from: Long): List<WorkoutFull>
+
     /** Veces anteriores (con series) de un ejercicio en entrenos terminados, la más reciente primero. */
     @Transaction
     @Query(

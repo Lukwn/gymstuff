@@ -22,6 +22,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,7 +41,9 @@ import dev.appgym.ui.programs.programsGraph
 import dev.appgym.ui.settings.settingsGraph
 import dev.appgym.ui.tools.toolsGraph
 import dev.appgym.ui.workout.RestBar
+import dev.appgym.ui.workout.openWorkout
 import dev.appgym.ui.workout.workoutGraph
+import kotlinx.coroutines.channels.ReceiveChannel
 
 private class Tab(val route: Any, val label: String, val icon: ImageVector)
 
@@ -54,12 +57,13 @@ private val tabs = listOf(
 
 /** La barra inferior y el descanso son comunes; cada pantalla pone su propio Scaffold (ver [dev.appgym.ui.components.Screen]). */
 @Composable
-fun AppNav() {
+fun AppNav(openWorkout: ReceiveChannel<Unit>) {
     val nav = rememberNavController()
     val destination = nav.currentBackStackEntryAsState().value?.destination
     val current = tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
 
-    val rest by LocalContext.current.app.restTimer.state.collectAsStateWithLifecycle()
+    val app = LocalContext.current.app
+    val rest by app.restTimer.state.collectAsStateWithLifecycle()
     // Quien quede abajo del todo (pestañas, descanso o la propia pantalla) respeta la barra del sistema.
     val covered = current != null || rest != null
 
@@ -99,4 +103,6 @@ fun AppNav() {
             }
         }
     }
+
+    LaunchedEffect(Unit) { for (tap in openWorkout) app.notifier.target()?.let(nav::openWorkout) }
 }
