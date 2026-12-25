@@ -1,0 +1,83 @@
+package dev.appgym.data.repo
+
+import androidx.room.withTransaction
+import dev.appgym.data.db.AppDatabase
+import dev.appgym.data.db.Workout
+import dev.appgym.data.db.WorkoutExercise
+import dev.appgym.data.db.WorkoutFull
+import dev.appgym.data.db.WorkoutSet
+import dev.appgym.domain.WorkoutStatus
+
+/** Ciclo de vida de los entrenos: planificar, empezar, repetir y terminar. */
+class WorkoutRepo(private val db: AppDatabase) {
+    private val dao = db.workouts()
+
+    /**
+     * Crea un entreno a partir de un día de rutina ([dayId]) o vacío.
+     * ACTIVE = se hace ahora, DONE = se apunta uno pasado, PLANNED = queda en el calendario.
+     */
+    suspend fun create(
+        dayId: Long?,
+        status: WorkoutStatus = WorkoutStatus.ACTIVE,
+        startedAt: Long = System.currentTimeMillis(),
+        name: String = "",
+    ): Long = db.withTransaction {
+        val day = dayId?.let { db.programs().getDay(it) }
+        val id = dao.insert(
+            Workout(
+                programId = day?.day?.programId,
+                dayId = day?.day?.id,
+                name = name.ifBlank { day?.day?.name ?: "Entreno libre" },
+                status = status,
+                startedAt = startedAt,
+                finishedAt = if (status == WorkoutStatus.DONE) startedAt + DEFAULT_LENGTH_MS else null,
+            )
+        )
+        day?.exercises?.forEach { (plan, _) ->
+            dao.insertExercise(
+                WorkoutExercise(
+                    workoutId = id, exerciseId = plan.exerciseId, position = plan.position, superset = plan.superset,
+                    target = plan.target, note = plan.note, tracks = plan.tracks, rests = plan.rests,
+                )
+            )
+        }
+        id
+    }
+
+    /** Copia los ejercicios de otro entreno, sin sus series. */
+    suspend fun repeat(workoutId: Long, status: WorkoutStatus = WorkoutStatus.ACTIVE, startedAt: Long = System.currentTimeMillis()): Long? =
+        db.withTransaction {
+            val source = dao.get(workoutId) ?: return@withTransaction null
+            val id = dao.insert(
+                source.workout.copy(id = 0, status = status, startedAt = startedAt, finishedAt = null, note = "", importKey = null)
+            )
+            source.exercises.forEach { dao.insertExercise(it.entry.copy(id = 0, workoutId = id, finishedAt = null)) }
+            id
+        }
+
+    suspend fun startPlanned(workout: Workout) =
+        dao.update(workout.copy(status = WorkoutStatus.ACTIVE, startedAt = System.currentTimeMillis()))
+
+    suspend fun finish(workout: Workout, at: Long = System.currentTimeMillis()) =
+        dao.update(workout.copy(status = WorkoutStatus.DONE, finishedAt = maxOf(at, workout.startedAt)))
+
+    suspend fun reopen(workout: Workout) =
+        dao.update(workout.copy(status = WorkoutStatus.ACTIVE, finishedAt = null))
+
+    /** Añade ejercicios al final con los valores por defecto de cada uno. */
+    suspend fun addExercises(workoutId: Long, exerciseIds: List<Long>) = db.withTransaction {
+        var position = (dao.get(workoutId)?.exercises?.maxOfOrNull { it.entry.position } ?: -1) + 1
+        exerciseIds.forEach { id ->
+            val e = db.exercises().get(id) ?: return@forEach
+            dao.insertExercise(WorkoutExercise(workoutId = workoutId, exerciseId = id, position = position++, tracks = e.tracks))
+        }
+    }
+
+    suspend fun addSet(set: WorkoutSet): Long = dao.insertSet(set)
+
+    private companion object {
+        const val DEFAULT_LENGTH_MS = 60 * 60 * 1000L
+    }
+}
+
+val WorkoutFull.allSets: List<WorkoutSet> get() = unsorted.flatMap { it.unsorted }

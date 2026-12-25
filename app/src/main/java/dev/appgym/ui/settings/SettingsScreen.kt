@@ -1,0 +1,180 @@
+package dev.appgym.ui.settings
+
+import android.app.AlarmManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.appgym.app
+import dev.appgym.data.repo.AppSettings
+import dev.appgym.data.repo.ThemeMode
+import dev.appgym.domain.Fmt
+import dev.appgym.domain.WeightUnit
+import dev.appgym.ui.components.ChipRow
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ListRow
+import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.RestPickerDialog
+import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.SwitchRow
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import kotlinx.coroutines.launch
+
+private enum class RestKind(val label: String) {
+    WORK("Entre series"),
+    WARMUP("Tras calentamiento"),
+    AFTER("Al cambiar de ejercicio");
+
+    fun read(s: AppSettings) = when (this) {
+        WORK -> s.restWorkSec
+        WARMUP -> s.restWarmupSec
+        AFTER -> s.restAfterExerciseSec
+    }
+
+    fun write(s: AppSettings, seconds: Int) = when (this) {
+        WORK -> s.copy(restWorkSec = seconds)
+        WARMUP -> s.copy(restWarmupSec = seconds)
+        AFTER -> s.copy(restAfterExerciseSec = seconds)
+    }
+}
+
+@Composable
+internal fun SettingsScreen(onBack: () -> Unit) {
+    val app = LocalContext.current.app
+    val s by app.settings.state.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<RestKind?>(null) }
+    fun change(transform: (AppSettings) -> AppSettings) {
+        app.scope.launch { app.settings.update(transform) }
+    }
+
+    Screen("Ajustes", onBack = onBack) { padding ->
+        LazyColumn(contentPadding = padding) {
+            item {
+                SectionTitle("Apariencia")
+                Choice("Tema", ThemeMode.entries, s.theme, { it.label }) { v -> change { it.copy(theme = v) } }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    SwitchRow("Color dinámico", s.dynamicColor, "Toma los colores del fondo de pantalla") { v ->
+                        change { it.copy(dynamicColor = v) }
+                    }
+                }
+            }
+            item {
+                SectionTitle("Unidades y calendario")
+                Choice("Peso", WeightUnit.entries, s.weightUnit, { it.label }) { v -> change { it.copy(weightUnit = v) } }
+                Choice(
+                    "Primer día de la semana",
+                    (1..7).toList(),
+                    s.firstDayOfWeek,
+                    { DayOfWeek.of(it).getDisplayName(TextStyle.FULL, Fmt.locale).replaceFirstChar(Char::uppercase) },
+                ) { v -> change { it.copy(firstDayOfWeek = v) } }
+            }
+            item {
+                SectionTitle("Entreno")
+                SwitchRow("Mantener la pantalla encendida", s.keepScreenOn) { v -> change { it.copy(keepScreenOn = v) } }
+                Choice("Paso de peso", listOf(0.5, 1.0, 1.25, 2.5, 5.0, 10.0), s.weightStep, { "${Fmt.num(it)} ${s.weightUnit.label}" }) { v ->
+                    change { it.copy(weightStep = v) }
+                }
+                Choice("Paso de repeticiones", listOf(1.0, 2.0, 5.0), s.repsStep, { Fmt.num(it) }) { v -> change { it.copy(repsStep = v) } }
+                Choice("Paso de tiempo", listOf(5, 10, 15, 30, 60), s.timeStepSec, { "$it s" }) { v -> change { it.copy(timeStepSec = v) } }
+                Choice("Paso de distancia", listOf(10.0, 50.0, 100.0, 500.0, 1000.0), s.distanceStepM, { Fmt.distance(it) }) { v ->
+                    change { it.copy(distanceStepM = v) }
+                }
+                SwitchRow("Saltar al siguiente ejercicio", s.autoNextExercise, "Al terminar el actual") { v ->
+                    change { it.copy(autoNextExercise = v) }
+                }
+                SwitchRow("Saltar en superserie", s.autoNextInSuperset, "Tras cada serie, pasa al siguiente del grupo") { v ->
+                    change { it.copy(autoNextInSuperset = v) }
+                }
+            }
+            item {
+                SectionTitle("Descanso")
+                PermissionWarnings()
+                SwitchRow("Empezar automáticamente", s.restAuto, "Al guardar una serie") { v -> change { it.copy(restAuto = v) } }
+                RestKind.entries.forEach { kind ->
+                    ListRow(
+                        kind.label,
+                        trailing = { Text(Fmt.clock(kind.read(s).toLong()), style = MaterialTheme.typography.headlineSmall) },
+                        onClick = { editing = kind },
+                    )
+                }
+                SwitchRow("Sonido", s.restSound) { v -> change { it.copy(restSound = v) } }
+                SwitchRow("Vibración", s.restVibrate) { v -> change { it.copy(restVibrate = v) } }
+            }
+            item {
+                SectionTitle("Copias")
+                SwitchRow("Copia automática", s.autoBackup, "Al terminar cada entreno; se guardan las 5 últimas") { v ->
+                    change { it.copy(autoBackup = v) }
+                }
+            }
+        }
+    }
+
+    editing?.let { kind ->
+        RestPickerDialog(kind.label, kind.read(s), defaultLabel = null, onDismiss = { editing = null }) { seconds ->
+            if (seconds != null) change { kind.write(it, seconds) }
+        }
+    }
+}
+
+/** Opciones excluyentes. Si el valor guardado no está entre las habituales, se muestra igualmente. */
+@Composable
+private fun <T : Any> Choice(title: String, options: List<T>, value: T, label: (T) -> String, onPick: (T) -> Unit) {
+    Column(Modifier.padding(vertical = 6.dp)) {
+        Text(title, Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
+        ChipRow(if (value in options) options else options + value, { it == value }, label, onPick)
+    }
+}
+
+/** Avisa de lo que impide que suene el fin del descanso. Se vuelve a comprobar al regresar de los ajustes. */
+@Composable
+private fun PermissionWarnings() {
+    val context = LocalContext.current
+    var notifications by remember { mutableStateOf(true) }
+    var exactAlarms by remember { mutableStateOf(true) }
+    LifecycleResumeEffect(Unit) {
+        notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        exactAlarms = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        onPauseOrDispose {}
+    }
+    if (!notifications) {
+        Warning("Las notificaciones están desactivadas, así que no habrá aviso al terminar el descanso.", "Activar notificaciones") {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            )
+        }
+    }
+    if (!exactAlarms && Build.VERSION.SDK_INT >= 31) {
+        Warning("Sin permiso de alarmas exactas el aviso puede llegar tarde.", "Permitir alarmas exactas") {
+            context.startActivity(
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", context.packageName, null))
+            )
+        }
+    }
+}
+
+@Composable
+private fun Warning(text: String, action: String, onClick: () -> Unit) {
+    Panel(Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.errorContainer) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+        TextButton(onClick) { Text(action, color = MaterialTheme.colorScheme.onErrorContainer) }
+    }
+}

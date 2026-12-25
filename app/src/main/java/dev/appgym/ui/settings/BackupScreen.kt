@@ -1,0 +1,215 @@
+package dev.appgym.ui.settings
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.SaveAs
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import dev.appgym.data.repo.Backup
+import dev.appgym.domain.Fmt
+import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ListRow
+import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MenuItem
+import dev.appgym.ui.components.OverflowMenu
+import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.appViewModel
+import java.time.LocalDate
+
+/** Lo que espera confirmación antes de tocar datos. */
+private sealed interface Pending {
+    data class Restore(val backup: Backup) : Pending
+    data class RestoreFile(val uri: Uri) : Pending
+    data class Delete(val backup: Backup) : Pending
+}
+
+@Composable
+internal fun BackupScreen(onBack: () -> Unit) {
+    val vm = appViewModel { BackupVm(it) }
+    val summary = vm.summary
+    if (summary != null) {
+        BackHandler { vm.summary = null }
+        ImportSummaryScreen(summary) { vm.summary = null }
+        return
+    }
+
+    val context = LocalContext.current
+    val free = vm.busy == null
+    var pending by remember { mutableStateOf<Pending?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let(vm::saveTo)
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { pending = Pending.RestoreFile(it) }
+    }
+    val gymUp = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(vm::importGymUp)
+    }
+
+    LaunchedEffect(vm.share) {
+        val request = vm.share ?: return@LaunchedEffect
+        vm.share = null
+        if (!context.share(request)) vm.message = Message("No se puede compartir", "No hay ninguna app que acepte este fichero.")
+    }
+    BackHandler(enabled = !free) {}
+
+    Screen("Copias e importación", onBack = { if (free) onBack() }) { padding ->
+        Column(Modifier.padding(padding)) {
+            vm.busy?.let {
+                Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Text("$it…", style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
+            }
+            LazyColumn {
+                item {
+                    Button(
+                        vm::create,
+                        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
+                        enabled = free,
+                    ) { Text("Crear copia") }
+                    Action(Icons.Outlined.SaveAs, "Guardar en un fichero", "En la carpeta o la nube que elijas", free) {
+                        save.launch("appgym-${LocalDate.now()}.zip")
+                    }
+                    Action(Icons.Outlined.FileOpen, "Restaurar desde un fichero", "Sustituye todos los datos", free) {
+                        open.launch(arrayOf("*/*"))
+                    }
+                    SectionTitle("Copias en este móvil")
+                }
+                val backups = vm.backups
+                when {
+                    backups == null -> item { Loading(Modifier.padding(32.dp)) }
+                    backups.isEmpty() -> item {
+                        EmptyState(Icons.Outlined.Inventory2, "Aún no hay copias", "Crea una y guárdala también fuera del móvil.")
+                    }
+                    else -> items(backups, key = { it.file.name }) { backup ->
+                        val date = "${Fmt.day(backup.date)} · ${Fmt.time(backup.date)}"
+                        ListRow(
+                            date,
+                            Modifier.alpha(if (free) 1f else 0.5f),
+                            detail = Formatter.formatShortFileSize(context, backup.size) + if (backup.isAuto) " · Automática" else "",
+                            trailing = {
+                                if (free) OverflowMenu(
+                                    listOf(
+                                        MenuItem("Restaurar", Icons.Outlined.Restore) { pending = Pending.Restore(backup) },
+                                        MenuItem("Compartir", Icons.Outlined.Share) { vm.share(backup) },
+                                        MenuItem("Borrar", Icons.Outlined.Delete, danger = true) { pending = Pending.Delete(backup) },
+                                    )
+                                )
+                            },
+                        )
+                    }
+                }
+                item {
+                    SectionTitle("Exportar e importar")
+                    Action(Icons.Outlined.TableChart, "Exportar entrenos a CSV", "Una fila por serie, para una hoja de cálculo", free) {
+                        vm.exportCsv()
+                    }
+                    Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Elige su fichero de copia. Repetirlo no duplica datos", free) {
+                        gymUp.launch(arrayOf("*/*"))
+                    }
+                }
+            }
+        }
+    }
+
+    val close = { pending = null }
+    when (val p = pending) {
+        null -> Unit
+        is Pending.Restore -> RestoreDialog(close) { vm.restore(p.backup) }
+        is Pending.RestoreFile -> RestoreDialog(close) { vm.restore(p.uri) }
+        is Pending.Delete -> ConfirmDialog("Borrar copia", "Se eliminará del móvil y no se puede deshacer.", "Borrar", close) {
+            vm.delete(p.backup)
+        }
+    }
+    vm.message?.let { message ->
+        val dismiss = { vm.message = null; message.onDismiss() }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text(message.title) },
+            text = { Text(message.text) },
+            confirmButton = { TextButton(dismiss) { Text("Entendido") } },
+        )
+    }
+}
+
+@Composable
+private fun RestoreDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    ConfirmDialog(
+        "Restaurar copia",
+        "Se sustituirán todos tus datos (entrenos, rutinas, medidas, notas y fotos) por los de la copia. " +
+            "Antes se guarda una copia de lo actual y la app se reinicia.",
+        "Sustituir datos",
+        onDismiss,
+        onConfirm,
+    )
+}
+
+@Composable
+private fun Action(icon: ImageVector, title: String, detail: String, enabled: Boolean, onClick: () -> Unit) {
+    ListRow(
+        title,
+        Modifier.alpha(if (enabled) 1f else 0.5f),
+        detail = detail,
+        leading = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        onClick = if (enabled) onClick else null,
+    )
+}
+
+private fun Context.share(request: ShareRequest): Boolean {
+    val uri = FileProvider.getUriForFile(this, "$packageName.files", request.file)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType(request.mime)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newRawUri(request.file.name, uri)
+    return try {
+        startActivity(Intent.createChooser(send, "Compartir"))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    }
+}

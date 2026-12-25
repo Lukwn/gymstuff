@@ -1,0 +1,30 @@
+package dev.appgym.ui.library
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import dev.appgym.ui.nav.ExerciseEditRoute
+import dev.appgym.ui.nav.ExercisePickerRoute
+import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.nav.LibraryRoute
+
+fun NavGraphBuilder.libraryGraph(nav: NavController) {
+    composable<LibraryRoute> { LibraryScreen(nav) }
+    composable<ExercisePickerRoute> { ExercisePickerScreen(nav, it.toRoute<ExercisePickerRoute>(), it.savedStateHandle) }
+    composable<ExerciseRoute> { ExerciseScreen(nav, it.toRoute<ExerciseRoute>().id) }
+    composable<ExerciseEditRoute> {
+        ExerciseEditScreen(nav, it.toRoute<ExerciseEditRoute>().id, it.savedStateHandle.get<String>(NEW_NAME_KEY).orEmpty())
+    }
+}
+
+/** Nombre propuesto para el ejercicio nuevo (lo buscado sin resultados). */
+internal const val NEW_NAME_KEY = "newExerciseName"
+
+/** Id del ejercicio recién creado, que se devuelve a la selección. */
+internal const val CREATED_KEY = "createdExercise"
+
+internal fun NavController.createExercise(name: String) {
+    navigate(ExerciseEditRoute())
+    currentBackStackEntry?.savedStateHandle?.set(NEW_NAME_KEY, name)
+}

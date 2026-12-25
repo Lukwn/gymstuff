@@ -1,0 +1,505 @@
+[
+  {
+    "name": "Primeros pasos: cuerpo completo",
+    "description": "Tres días no consecutivos para aprender los movimientos básicos. Deja un par de repeticiones en reserva y sube el peso cuando completes el rango en todas las series.",
+    "goal": "GENERAL",
+    "days": [
+      {
+        "name": "Día A",
+        "note": "Calienta 5 minutos antes de empezar.",
+        "exercises": [
+          {
+            "key": "Goblet_Squat",
+            "target": "3x8-12"
+          },
+          {
+            "key": "Dumbbell_Bench_Press",
+            "target": "3x8-12"
+          },
+          {
+            "key": "Wide-Grip_Lat_Pulldown",
+            "target": "3x10-12"
+          },
+          {
+            "key": "Romanian_Deadlift",
+            "target": "3x10"
+          },
+          {
+            "key": "Side_Lateral_Raise",
+            "target": "2x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Plank",
+            "target": "3x30 s",
+            "superset": 1
+          }
+        ]
+      },
+      {
+        "name": "Día B",
+        "exercises": [
+          {
+            "key": "Leg_Press",
+            "target": "3x10-12"
+          },
+          {
+            "key": "Dumbbell_Shoulder_Press",
+            "target": "3x8-12"
+          },
+          {
+            "key": "Seated_Cable_Rows",
+            "target": "3x10-12"
+          },
+          {
+            "key": "Pushups",
+            "target": "3x6-12"
+          },
+          {
+            "key": "Lying_Leg_Curls",
+            "target": "2x12"
+          },
+          {
+            "key": "Crunches",
+            "target": "2x15"
+          }
+        ]
+      },
+      {
+        "name": "Día C",
+        "exercises": [
+          {
+            "key": "Dumbbell_Lunges",
+            "target": "3x10"
+          },
+          {
+            "key": "Incline_Dumbbell_Press",
+            "target": "3x8-12"
+          },
+          {
+            "key": "One-Arm_Dumbbell_Row",
+            "target": "3x10"
+          },
+          {
+            "key": "Barbell_Glute_Bridge",
+            "target": "3x12"
+          },
+          {
+            "key": "Dumbbell_Bicep_Curl",
+            "target": "2x12",
+            "superset": 1
+          },
+          {
+            "key": "Triceps_Pushdown",
+            "target": "2x12",
+            "superset": 1
+          },
+          {
+            "key": "Dead_Bug",
+            "target": "3x10"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Torso y pierna",
+    "description": "Cuatro días. Cada zona se trabaja dos veces por semana: una sesión con cargas altas y otra con más repeticiones.",
+    "goal": "HYPERTROPHY",
+    "days": [
+      {
+        "name": "Torso pesado",
+        "exercises": [
+          {
+            "key": "Barbell_Bench_Press_-_Medium_Grip",
+            "target": "4x5-8"
+          },
+          {
+            "key": "Bent_Over_Barbell_Row",
+            "target": "4x6-8"
+          },
+          {
+            "key": "Standing_Military_Press",
+            "target": "3x6-8"
+          },
+          {
+            "key": "Wide-Grip_Lat_Pulldown",
+            "target": "3x8-10"
+          },
+          {
+            "key": "Barbell_Curl",
+            "target": "3x8-10",
+            "superset": 1
+          },
+          {
+            "key": "Dips_-_Triceps_Version",
+            "target": "3x8-10",
+            "superset": 1
+          }
+        ]
+      },
+      {
+        "name": "Pierna pesada",
+        "exercises": [
+          {
+            "key": "Barbell_Squat",
+            "target": "4x5-8"
+          },
+          {
+            "key": "Romanian_Deadlift",
+            "target": "3x6-8"
+          },
+          {
+            "key": "Leg_Press",
+            "target": "3x10"
+          },
+          {
+            "key": "Seated_Leg_Curl",
+            "target": "3x8-10"
+          },
+          {
+            "key": "Standing_Calf_Raises",
+            "target": "4x8-12"
+          },
+          {
+            "key": "Hanging_Leg_Raise",
+            "target": "3x8-12"
+          }
+        ]
+      },
+      {
+        "name": "Torso volumen",
+        "exercises": [
+          {
+            "key": "Incline_Dumbbell_Press",
+            "target": "4x8-12"
+          },
+          {
+            "key": "Seated_Cable_Rows",
+            "target": "4x10-12"
+          },
+          {
+            "key": "Dumbbell_Shoulder_Press",
+            "target": "3x10-12"
+          },
+          {
+            "key": "Dumbbell_Flyes",
+            "target": "3x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Face_Pull",
+            "target": "3x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Hammer_Curls",
+            "target": "3x10-12",
+            "superset": 2
+          },
+          {
+            "key": "Triceps_Pushdown_-_Rope_Attachment",
+            "target": "3x10-12",
+            "superset": 2
+          }
+        ]
+      },
+      {
+        "name": "Pierna volumen",
+        "exercises": [
+          {
+            "key": "Barbell_Hip_Thrust",
+            "target": "4x8-12"
+          },
+          {
+            "key": "Split_Squat_with_Dumbbells",
+            "target": "3x10"
+          },
+          {
+            "key": "Leg_Extensions",
+            "target": "3x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Lying_Leg_Curls",
+            "target": "3x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Seated_Calf_Raise",
+            "target": "4x12-15"
+          },
+          {
+            "key": "Cable_Crunch",
+            "target": "3x12-15"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Empuje, tirón y pierna",
+    "description": "Tres sesiones que agrupan músculos que trabajan juntos. Hazlas una vez por semana o repite el ciclo para entrenar seis días.",
+    "goal": "HYPERTROPHY",
+    "days": [
+      {
+        "name": "Empuje",
+        "exercises": [
+          {
+            "key": "Barbell_Bench_Press_-_Medium_Grip",
+            "target": "4x6-10"
+          },
+          {
+            "key": "Dumbbell_Shoulder_Press",
+            "target": "3x8-12"
+          },
+          {
+            "key": "Incline_Dumbbell_Press",
+            "target": "3x8-12"
+          },
+          {
+            "key": "Side_Lateral_Raise",
+            "target": "4x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Triceps_Pushdown",
+            "target": "4x10-15",
+            "superset": 1
+          },
+          {
+            "key": "Cable_Rope_Overhead_Triceps_Extension",
+            "target": "3x12"
+          }
+        ]
+      },
+      {
+        "name": "Tirón",
+        "exercises": [
+          {
+            "key": "Barbell_Deadlift",
+            "target": "3x5"
+          },
+          {
+            "key": "Pullups",
+            "target": "4x6-10"
+          },
+          {
+            "key": "Bent_Over_Barbell_Row",
+            "target": "3x8-10"
+          },
+          {
+            "key": "Face_Pull",
+            "target": "3x15"
+          },
+          {
+            "key": "Barbell_Curl",
+            "target": "3x8-12",
+            "superset": 1
+          },
+          {
+            "key": "Hammer_Curls",
+            "target": "3x10-12",
+            "superset": 1
+          }
+        ]
+      },
+      {
+        "name": "Pierna",
+        "exercises": [
+          {
+            "key": "Barbell_Squat",
+            "target": "4x6-10"
+          },
+          {
+            "key": "Romanian_Deadlift",
+            "target": "3x8-10"
+          },
+          {
+            "key": "Leg_Press",
+            "target": "3x10-12"
+          },
+          {
+            "key": "Leg_Extensions",
+            "target": "3x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Seated_Leg_Curl",
+            "target": "3x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Standing_Calf_Raises",
+            "target": "4x10-15"
+          },
+          {
+            "key": "Hanging_Leg_Raise",
+            "target": "3x10"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Fuerza 5x5",
+    "description": "Dos sesiones que se alternan tres días por semana. Empieza ligero y añade 2,5 kg cuando completes las cinco series de cinco con buena técnica.",
+    "goal": "STRENGTH",
+    "days": [
+      {
+        "name": "Sesión A",
+        "note": "Haz series de aproximación antes de la carga de trabajo.",
+        "exercises": [
+          {
+            "key": "Barbell_Squat",
+            "target": "5x5"
+          },
+          {
+            "key": "Barbell_Bench_Press_-_Medium_Grip",
+            "target": "5x5"
+          },
+          {
+            "key": "Bent_Over_Barbell_Row",
+            "target": "5x5"
+          },
+          {
+            "key": "Plank",
+            "target": "3x45 s"
+          }
+        ]
+      },
+      {
+        "name": "Sesión B",
+        "note": "Haz series de aproximación antes de la carga de trabajo.",
+        "exercises": [
+          {
+            "key": "Barbell_Squat",
+            "target": "5x5"
+          },
+          {
+            "key": "Standing_Military_Press",
+            "target": "5x5"
+          },
+          {
+            "key": "Barbell_Deadlift",
+            "target": "1x5"
+          },
+          {
+            "key": "Chin-Up",
+            "target": "3x5-8"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "En casa con mancuernas",
+    "description": "Tres días de cuerpo completo con un par de mancuernas. Las superseries acortan la sesión; si el peso se queda corto, baja más despacio o haz más repeticiones.",
+    "goal": "FAT_LOSS",
+    "days": [
+      {
+        "name": "Día 1",
+        "exercises": [
+          {
+            "key": "Dumbbell_Squat",
+            "target": "4x10-15"
+          },
+          {
+            "key": "Pushups",
+            "target": "4x8-15",
+            "superset": 1
+          },
+          {
+            "key": "One-Arm_Dumbbell_Row",
+            "target": "4x10-12",
+            "superset": 1
+          },
+          {
+            "key": "Stiff-Legged_Dumbbell_Deadlift",
+            "target": "3x12"
+          },
+          {
+            "key": "Side_Lateral_Raise",
+            "target": "3x15",
+            "superset": 2
+          },
+          {
+            "key": "Crunches",
+            "target": "3x20",
+            "superset": 2
+          }
+        ]
+      },
+      {
+        "name": "Día 2",
+        "exercises": [
+          {
+            "key": "Dumbbell_Rear_Lunge",
+            "target": "3x10-12"
+          },
+          {
+            "key": "Dumbbell_Shoulder_Press",
+            "target": "4x8-12",
+            "superset": 1
+          },
+          {
+            "key": "Reverse_Flyes",
+            "target": "4x12-15",
+            "superset": 1
+          },
+          {
+            "key": "Single_Leg_Glute_Bridge",
+            "target": "3x12"
+          },
+          {
+            "key": "Dumbbell_Bicep_Curl",
+            "target": "3x12",
+            "superset": 2
+          },
+          {
+            "key": "Bench_Dips",
+            "target": "3x12",
+            "superset": 2
+          },
+          {
+            "key": "Plank",
+            "target": "3x40 s"
+          }
+        ]
+      },
+      {
+        "name": "Día 3",
+        "exercises": [
+          {
+            "key": "Split_Squat_with_Dumbbells",
+            "target": "3x10"
+          },
+          {
+            "key": "Dumbbell_Flyes",
+            "target": "3x12",
+            "superset": 1
+          },
+          {
+            "key": "Dumbbell_Shrug",
+            "target": "3x15",
+            "superset": 1
+          },
+          {
+            "key": "Dumbbell_Step_Ups",
+            "target": "3x10"
+          },
+          {
+            "key": "Standing_Dumbbell_Calf_Raise",
+            "target": "3x15",
+            "superset": 2
+          },
+          {
+            "key": "Dead_Bug",
+            "target": "3x10",
+            "superset": 2
+          }
+        ]
+      }
+    ]
+  }
+]

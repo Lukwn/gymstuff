@@ -1,0 +1,162 @@
+package dev.appgym.ui.programs
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import dev.appgym.App
+import dev.appgym.data.db.DayFull
+import dev.appgym.data.repo.ProgramRepo
+import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ListRow
+import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MenuItem
+import dev.appgym.ui.components.OverflowMenu
+import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.state
+import dev.appgym.ui.nav.DayRoute
+import dev.appgym.ui.nav.MuscleAnalysisRoute
+import dev.appgym.ui.nav.ProgramEditRoute
+import dev.appgym.ui.nav.ProgramRoute
+import kotlinx.coroutines.launch
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+private class ProgramVm(val app: App, id: Long) : ViewModel() {
+    val repo = ProgramRepo(app)
+    val program = app.db.programs().observe(id).state(null)
+}
+
+@Composable
+internal fun ProgramScreen(nav: NavController, id: Long) {
+    val vm = appViewModel { ProgramVm(it, id) }
+    val full by vm.program.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var addingDay by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+
+    val data = full ?: return Screen("Rutina", onBack = { nav.popBackStack() }) { Loading() }
+    val program = data.program
+
+    Screen(
+        program.name,
+        onBack = { nav.popBackStack() },
+        subtitle = "${program.goal.label} · ${days(data.days.size)}",
+        actions = {
+            OverflowMenu(
+                listOf(
+                    MenuItem("Editar", Icons.Outlined.Edit) { nav.navigate(ProgramEditRoute(id)) },
+                    MenuItem("Duplicar", Icons.Outlined.ContentCopy) {
+                        scope.launch {
+                            vm.repo.duplicate(id)?.let { nav.navigate(ProgramRoute(it)) { popUpTo<ProgramRoute> { inclusive = true } } }
+                        }
+                    },
+                    MenuItem("Analizar músculos", Icons.Outlined.Insights) { nav.navigate(MuscleAnalysisRoute(programId = id)) },
+                    MenuItem("Eliminar rutina", Icons.Outlined.Delete, danger = true) { deleting = true },
+                )
+            )
+        },
+    ) { padding ->
+        var items by remember { mutableStateOf(data.days) }
+        LaunchedEffect(data) { items = data.days }
+        val listState = rememberLazyListState()
+        val reorder = rememberReorderableLazyListState(listState) { from, to ->
+            val a = items.indexOfFirst { it.day.id == from.key }
+            val b = items.indexOfFirst { it.day.id == to.key }
+            if (a >= 0 && b >= 0) items = items.toMutableList().apply { add(b, removeAt(a)) }
+        }
+        LazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (program.description.isNotBlank()) item {
+                Text(
+                    program.description,
+                    Modifier.padding(horizontal = Gutter),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (items.isEmpty()) item {
+                EmptyState(
+                    Icons.AutoMirrored.Outlined.EventNote, "Aún no hay días",
+                    "Añade un día por cada sesión distinta de la semana.",
+                    action = "Añadir día", onAction = { addingDay = true },
+                )
+            } else item { SectionTitle("Días", action = "Añadir día", onAction = { addingDay = true }) }
+            items(items, key = { it.day.id }) { day ->
+                ReorderableItem(reorder, key = day.day.id) { dragging ->
+                    DayCard(
+                        day,
+                        dragging = dragging,
+                        handle = {
+                            IconButton(
+                                {},
+                                Modifier.draggableHandle(onDragStopped = {
+                                    val ordered = items.mapIndexed { i, d -> d.day.copy(position = i) }
+                                    vm.app.scope.launch { vm.app.db.programs().updateDays(ordered) }
+                                }),
+                            ) { Icon(Icons.Outlined.DragHandle, "Mover ${day.day.name}", tint = MaterialTheme.colorScheme.outline) }
+                        },
+                        onClick = { nav.navigate(DayRoute(day.day.id)) },
+                    )
+                }
+            }
+        }
+    }
+
+    if (addingDay) NameDialog("Nuevo día", "Día ${data.days.size + 1}", "Añadir", { addingDay = false }) { name ->
+        scope.launch { nav.navigate(DayRoute(vm.repo.addDay(id, name))) }
+    }
+    if (deleting) ConfirmDialog(
+        "Eliminar rutina", "Se borrarán sus días. Los entrenos ya registrados se conservan.", "Eliminar", { deleting = false },
+    ) {
+        vm.app.scope.launch { vm.app.db.programs().delete(program) }
+        nav.popBackStack()
+    }
+}
+
+@Composable
+private fun DayCard(day: DayFull, dragging: Boolean, handle: @Composable () -> Unit, onClick: () -> Unit) {
+    val exercises = day.exercises
+    val count = if (exercises.size == 1) "1 ejercicio" else "${exercises.size} ejercicios"
+    Panel(
+        color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
+        padding = PaddingValues(0.dp),
+    ) {
+        ListRow(
+            day.day.name,
+            detail = if (exercises.isEmpty()) "Sin ejercicios" else "$count · ${exercises.joinToString(", ") { it.exercise.name }}",
+            trailing = { handle() },
+            onClick = onClick,
+        )
+    }
+}

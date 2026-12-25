@@ -1,0 +1,34 @@
+package dev.appgym
+
+import android.app.Application
+import android.content.Context
+import dev.appgym.data.db.AppDatabase
+import dev.appgym.data.repo.BackupRepo
+import dev.appgym.data.repo.CatalogRepo
+import dev.appgym.data.repo.SettingsRepo
+import dev.appgym.data.repo.WorkoutRepo
+import dev.appgym.timer.RestTimer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class App : Application() {
+    /** Vive lo que el proceso: para escrituras que no deben cancelarse al cerrar una pantalla. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val db by lazy { AppDatabase.open(this) }
+    val settings by lazy { SettingsRepo(this, scope) }
+    val workouts by lazy { WorkoutRepo(db) }
+    val catalog by lazy { CatalogRepo(this, db) }
+    val backup by lazy { BackupRepo(this) }
+    val restTimer by lazy { RestTimer(this, settings) }
+
+    override fun onCreate() {
+        super.onCreate()
+        restTimer.createChannels()
+        scope.launch { catalog.sync() }
+    }
+}
+
+val Context.app: App get() = applicationContext as App

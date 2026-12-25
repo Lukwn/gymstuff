@@ -1,0 +1,446 @@
+package dev.appgym.ui.workout
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import dev.appgym.App
+import dev.appgym.data.db.Tracks
+import dev.appgym.data.db.Workout
+import dev.appgym.data.db.WorkoutExercise
+import dev.appgym.data.db.WorkoutExerciseFull
+import dev.appgym.data.db.WorkoutSet
+import dev.appgym.data.repo.AppSettings
+import dev.appgym.domain.Calc
+import dev.appgym.domain.Effort
+import dev.appgym.domain.Fmt
+import dev.appgym.domain.Records
+import dev.appgym.domain.WorkoutStatus
+import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MenuItem
+import dev.appgym.ui.components.NoteField
+import dev.appgym.ui.components.NumberStepper
+import dev.appgym.ui.components.OverflowMenu
+import dev.appgym.ui.components.RestPickerDialog
+import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.Tag
+import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.state
+import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.nav.ExerciseStatsRoute
+import dev.appgym.ui.nav.WorkoutExerciseRoute
+import dev.appgym.ui.theme.gym
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+private class EntriesVm(val app: App, workoutId: Long) : ViewModel() {
+    val workout = app.db.workouts().observe(workoutId).state(null)
+}
+
+/** Ejercicio en curso. Deslizar a los lados cambia de ejercicio. */
+@Composable
+fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
+    val vm = appViewModel { EntriesVm(it, route.workoutId) }
+    val app = vm.app
+    val full by vm.workout.collectAsStateWithLifecycle()
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val data = full ?: return Screen("Ejercicio", onBack = { nav.popBackStack() }) { Loading() }
+    val entries = data.exercises
+    if (entries.isEmpty()) {
+        LaunchedEffect(Unit) { nav.popBackStack() }
+        return
+    }
+    KeepScreenOn(data.workout.status == WorkoutStatus.ACTIVE && settings.keepScreenOn)
+
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState(entries.indexOfFirst { it.entry.id == route.entryId }.coerceAtLeast(0)) { entries.size }
+    val index = pager.currentPage.coerceIn(entries.indices)
+    val current = entries[index]
+    val group = groupOf(entries, index)
+    var dialog by remember { mutableStateOf<EntryDialog?>(null) }
+
+    fun save(entry: WorkoutExercise) = app.scope.launch { app.db.workouts().updateExercise(entry) }
+    fun goTo(i: Int) = scope.launch { pager.animateScrollToPage(i) }
+
+    fun rest(seconds: Int?, fallback: Int, next: WorkoutExerciseFull) {
+        if (settings.restAuto && data.workout.status == WorkoutStatus.ACTIVE) app.restTimer.start(seconds ?: fallback, next.exercise.name)
+    }
+
+    /** Descanso y salto tras guardar una serie. En superserie solo se descansa al cerrar la ronda. */
+    fun afterSet(effort: Int?) {
+        val rests = current.entry.rests
+        val place = group.indexOf(index)
+        val roundOpen = group.size > 1 && place < group.lastIndex
+        val next = if (group.size > 1 && settings.autoNextInSuperset) group[(place + 1) % group.size] else index
+        when {
+            roundOpen -> app.restTimer.stop()
+            effort == Effort.WARMUP.value -> rest(rests.warmup, settings.restWarmupSec, entries[next])
+            else -> rest(rests.work, settings.restWorkSec, entries[next])
+        }
+        if (next != index) goTo(next)
+    }
+
+    fun finishExercise() {
+        save(current.entry.copy(finishedAt = System.currentTimeMillis()))
+        val next = (index + 1..entries.lastIndex).firstOrNull { entries[it].entry.finishedAt == null }
+        if (next == null) {
+            app.restTimer.stop()
+            nav.popBackStack()
+        } else {
+            rest(current.entry.rests.afterExercise, settings.restAfterExerciseSec, entries[next])
+            if (settings.autoNextExercise) goTo(next)
+        }
+    }
+
+    Screen(
+        current.exercise.name,
+        onBack = { nav.popBackStack() },
+        subtitle = "${index + 1} de ${entries.size}" + if (group.size > 1) " · Superserie" else "",
+        actions = {
+            IconButton({ nav.navigate(ExerciseStatsRoute(current.exercise.id)) }) { Icon(Icons.Outlined.Insights, "Resultados anteriores") }
+            OverflowMenu(buildList {
+                add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(current.exercise.id)) })
+                add(MenuItem("Descanso entre series", Icons.Outlined.Timer) { dialog = EntryDialog.RestWork })
+                add(MenuItem("Descanso de calentamiento", Icons.Outlined.Timer) { dialog = EntryDialog.RestWarmup })
+                add(MenuItem("Descanso al terminar", Icons.Outlined.Timer) { dialog = EntryDialog.RestAfter })
+                add(MenuItem("Qué se mide", Icons.Outlined.Straighten) { dialog = EntryDialog.Tracks })
+                if (index < entries.lastIndex && index + 1 !in group) add(MenuItem("Superserie con el siguiente", Icons.Outlined.Link) {
+                    val next = entries[index + 1].entry
+                    val number = current.entry.superset ?: next.superset ?: ((entries.maxOfOrNull { it.entry.superset ?: 0 } ?: 0) + 1)
+                    val members = (group + groupOf(entries, index + 1)).distinct().map { entries[it].entry.copy(superset = number) }
+                    app.scope.launch { app.db.workouts().updateExercises(members) }
+                })
+                if (group.size > 1) add(MenuItem("Deshacer superserie", Icons.Outlined.LinkOff) {
+                    app.scope.launch { app.db.workouts().updateExercises(group.map { entries[it].entry.copy(superset = null) }) }
+                })
+                add(MenuItem("Quitar del entreno", Icons.Outlined.Delete, danger = true) { dialog = EntryDialog.Delete })
+            })
+        },
+    ) { padding ->
+        HorizontalPager(pager, Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()), key = { entries.getOrNull(it)?.entry?.id ?: it }) { page ->
+            entries.getOrNull(page)?.let { row ->
+                EntryPage(app, data.workout, row, settings, onSaved = ::afterSet, onFinish = ::finishExercise)
+            }
+        }
+    }
+
+    val close = { dialog = null }
+    val entry = current.entry
+    when (dialog) {
+        null -> Unit
+        EntryDialog.RestWork -> RestPickerDialog("Descanso entre series", entry.rests.work ?: settings.restWorkSec, "Usar el global", close) {
+            save(entry.copy(rests = entry.rests.copy(work = it)))
+        }
+        EntryDialog.RestWarmup -> RestPickerDialog("Descanso de calentamiento", entry.rests.warmup ?: settings.restWarmupSec, "Usar el global", close) {
+            save(entry.copy(rests = entry.rests.copy(warmup = it)))
+        }
+        EntryDialog.RestAfter -> RestPickerDialog("Descanso al terminar", entry.rests.afterExercise ?: settings.restAfterExerciseSec, "Usar el global", close) {
+            save(entry.copy(rests = entry.rests.copy(afterExercise = it)))
+        }
+        EntryDialog.Tracks -> TracksDialog(entry.tracks, close) { save(entry.copy(tracks = it)) }
+        EntryDialog.Delete -> ConfirmDialog("Quitar ejercicio", "Se borrarán las series que hayas registrado de ${current.exercise.name}.", "Quitar", close) {
+            app.scope.launch { app.db.workouts().deleteExercise(entry) }
+        }
+    }
+}
+
+private enum class EntryDialog { RestWork, RestWarmup, RestAfter, Tracks, Delete }
+
+/** Índices contiguos de la superserie a la que pertenece [index]; solo él si no hay. */
+internal fun groupOf(entries: List<WorkoutExerciseFull>, index: Int): List<Int> {
+    val n = entries[index].entry.superset ?: return listOf(index)
+    var a = index
+    var b = index
+    while (a > 0 && entries[a - 1].entry.superset == n) a--
+    while (b < entries.lastIndex && entries[b + 1].entry.superset == n) b++
+    return (a..b).toList()
+}
+
+@Composable
+private fun EntryPage(
+    app: App, workout: Workout, row: WorkoutExerciseFull, settings: AppSettings,
+    onSaved: (Int?) -> Unit, onFinish: () -> Unit,
+) {
+    val dao = app.db.workouts()
+    val previous by remember(row.exercise.id) { dao.previous(row.exercise.id, workout.id, workout.startedAt, 1).map { it.firstOrNull() to true } }
+        .collectAsStateWithLifecycle(null to false)
+    val history by remember(row.exercise.id) {
+        dao.setRowsOf(row.exercise.id).map { rows -> Records.of(rows.filter { it.workoutId != workout.id && it.startedAt < workout.startedAt }) }
+    }.collectAsStateWithLifecycle(null)
+    val (last, loaded) = previous
+    var editing by remember { mutableStateOf<WorkoutSet?>(null) }
+
+    // La serie nueva parte de la anterior de hoy o, si es la primera, de la misma serie de la última vez.
+    val seed = editing ?: row.sets.lastOrNull() ?: last?.sets?.firstOrNull()
+
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.weight(1f)) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (row.entry.target.isNotBlank()) Tag("Objetivo ${row.entry.target}", MaterialTheme.colorScheme.primary)
+                    Tag("Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}")
+                    if (row.exercise.note.isNotBlank()) Tag(row.exercise.note)
+                }
+            }
+            if (last != null) item {
+                SectionTitle("Última vez · ${Fmt.day(last.sets.first().completedAt)}")
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) { last.sets.forEach { s -> SuggestionChip({}, { Text(Fmt.set(s, settings.weightUnit)) }) } }
+                if (last.entry.note.isNotBlank()) Text(
+                    last.entry.note, Modifier.padding(horizontal = Gutter, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item { SectionTitle("Series de hoy") }
+            if (row.sets.isEmpty()) item {
+                Text(
+                    "Guarda la primera serie y empezará el descanso.",
+                    Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            val best = row.sets.filter { it.beats(history) }.maxByOrNull { it.weightKg?.let { w -> Calc.oneRepMax(w, it.reps ?: 0.0) } ?: 0.0 }
+            itemsIndexed(row.sets, key = { _, s -> s.id }) { i, set ->
+                SetRowView(i + 1, set, Fmt.set(set, settings.weightUnit), set.id == best?.id, set.id == editing?.id) {
+                    editing = if (editing?.id == set.id) null else set
+                }
+            }
+            item {
+                var note by remember(row.entry.id) { mutableStateOf(row.entry.note) }
+                NoteField(note, { note = it; app.scope.launch { dao.updateExercise(row.entry.copy(note = it)) } }, "Nota del ejercicio", Modifier.padding(Gutter))
+                if (row.sets.isNotEmpty() && row.entry.finishedAt == null && workout.status == WorkoutStatus.ACTIVE) {
+                    OutlinedButton(onFinish, Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(bottom = 16.dp)) { Text("Terminar ejercicio") }
+                }
+            }
+        }
+        if (loaded) SetEditor(
+            row, seed, editing, settings,
+            planned = Calc.targetSets(row.entry.target),
+            onCancel = { editing = null },
+            onDelete = { app.scope.launch { dao.deleteSet(it) }; editing = null },
+            onSave = { values ->
+                val edited = editing
+                if (edited != null) {
+                    app.scope.launch { dao.updateSet(values.copy(id = edited.id, completedAt = edited.completedAt)) }
+                    editing = null
+                } else {
+                    // En un entreno pasado las series se encadenan desde su hora de inicio.
+                    val at = if (workout.status == WorkoutStatus.ACTIVE) System.currentTimeMillis()
+                    else (row.sets.lastOrNull()?.completedAt ?: workout.startedAt) + 1000
+                    app.scope.launch {
+                        app.workouts.addSet(values.copy(completedAt = at))
+                        if (row.entry.finishedAt != null) dao.updateExercise(row.entry.copy(finishedAt = null))
+                    }
+                    onSaved(values.effort)
+                }
+            },
+        )
+    }
+}
+
+private fun WorkoutSet.beats(old: Records?): Boolean {
+    if (old == null || effort == Effort.WARMUP.value) return false
+    val mine = Records.of(listOf(this))
+    fun better(a: Double?, b: Double?) = a != null && b != null && a > b + 1e-6
+    return better(mine.oneRepMax, old.oneRepMax) || better(mine.maxWeight, old.maxWeight) ||
+        (weightKg == null && better(mine.maxReps, old.maxReps)) ||
+        better(mine.maxTimeSec?.toDouble(), old.maxTimeSec?.toDouble()) || better(mine.maxDistanceM, old.maxDistanceM)
+}
+
+@Composable
+private fun SetRowView(number: Int, set: WorkoutSet, value: String, record: Boolean, selected: Boolean, onClick: () -> Unit) {
+    val effort = Effort.of(set.effort)
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .clickable(onClickLabel = "Editar serie", onClick = onClick).heightIn(min = 48.dp).padding(horizontal = Gutter),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("$number", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(value, style = MaterialTheme.typography.headlineSmall)
+            if (set.note.isNotBlank()) Text(set.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (record) Tag("Récord", MaterialTheme.gym.record)
+        if (effort != null) {
+            Text(effort.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.size(10.dp).background(MaterialTheme.gym.effort(effort), CircleShape))
+        }
+    }
+}
+
+@Composable
+private fun SetEditor(
+    row: WorkoutExerciseFull, seed: WorkoutSet?, editing: WorkoutSet?, settings: AppSettings, planned: Int?,
+    onCancel: () -> Unit, onDelete: (WorkoutSet) -> Unit, onSave: (WorkoutSet) -> Unit,
+) {
+    val unit = settings.weightUnit
+    val tracks = row.entry.tracks
+    val focus = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    // Se rellena otra vez al guardar o al elegir una serie para editar.
+    val stamp = listOf(row.entry.id, seed?.id, editing?.id)
+    var weight by remember(stamp, unit) { mutableStateOf(seed?.weightKg?.let { Fmt.parse(Fmt.num(it * unit.perKg)) }) }
+    var reps by remember(stamp) { mutableStateOf(seed?.reps) }
+    var minutes by remember(stamp) { mutableStateOf(seed?.timeSec?.let { it / 60.0 }) }
+    var distance by remember(stamp) { mutableStateOf(seed?.distanceM) }
+    var effort by remember(stamp) { mutableStateOf(seed?.effort) }
+
+    val values = WorkoutSet(
+        workoutExerciseId = row.entry.id,
+        weightKg = weight?.takeIf { tracks.weight }?.let { Fmt.toKg(it, unit) },
+        reps = reps?.takeIf { tracks.reps },
+        timeSec = minutes?.takeIf { tracks.time }?.let { Math.round(it * 60).toInt() },
+        distanceM = distance?.takeIf { tracks.distance },
+        effort = effort,
+        note = editing?.note.orEmpty(),
+    )
+    val ready = (values.reps ?: 0.0) > 0 || (values.timeSec ?: 0) > 0 || (values.distanceM ?: 0.0) > 0 ||
+        (!tracks.reps && !tracks.time && !tracks.distance && values.weightKg != null)
+
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = zero, bottomEnd = zero), shadowElevation = 8.dp) {
+        Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (tracks.weight) NumberStepper("Peso, ${unit.label}", weight, settings.weightStep, { weight = it })
+            if (tracks.reps) NumberStepper("Repeticiones", reps, settings.repsStep, { reps = it })
+            if (tracks.time) NumberStepper("Tiempo, min", minutes, settings.timeStepSec / 60.0, { minutes = it })
+            if (tracks.distance) NumberStepper("Distancia, m", distance, settings.distanceStepM, { distance = it })
+            EffortPicker(effort) { effort = if (effort == it) null else it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (editing != null) {
+                    IconButton({ onDelete(editing) }) { Icon(Icons.Outlined.Delete, "Borrar serie", tint = MaterialTheme.colorScheme.error) }
+                    TextButton(onCancel) { Text("Cancelar") }
+                }
+                Button(
+                    {
+                        focus.clearFocus()
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSave(values)
+                    },
+                    Modifier.weight(1f).heightIn(min = 52.dp), enabled = ready,
+                ) {
+                    val n = row.sets.size + 1
+                    Text(
+                        when {
+                            editing != null -> "Guardar cambios"
+                            planned != null && n <= planned -> "Guardar serie $n de $planned"
+                            else -> "Guardar serie $n"
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val zero = androidx.compose.foundation.shape.CornerSize(0.dp)
+
+@Composable
+private fun EffortPicker(value: Int?, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Effort.entries.forEach { e ->
+            val on = value == e.value
+            val color = MaterialTheme.gym.effort(e)
+            Box(
+                Modifier.weight(1f).clip(MaterialTheme.shapes.small)
+                    .background(if (on) color.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(role = Role.RadioButton) { onPick(e.value) }.semantics { selected = on }.heightIn(min = 48.dp),
+                Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Box(Modifier.size(width = 18.dp, height = 4.dp).background(color, CircleShape))
+                    Text(e.label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Qué columnas se registran. Al menos una. */
+@Composable
+fun TracksDialog(value: Tracks, onDismiss: () -> Unit, onSave: (Tracks) -> Unit) {
+    var t by remember { mutableStateOf(value) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Qué se mide") },
+        text = {
+            Column {
+                @Composable fun line(label: String, on: Boolean, change: (Boolean) -> Unit) = Row(
+                    Modifier.fillMaxWidth().clickable { change(!on) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                ) { Checkbox(on, null); Text(label, Modifier.padding(start = 12.dp)) }
+                line("Peso", t.weight) { t = t.copy(weight = it) }
+                line("Repeticiones", t.reps) { t = t.copy(reps = it) }
+                line("Tiempo", t.time) { t = t.copy(time = it) }
+                line("Distancia", t.distance) { t = t.copy(distance = it) }
+            }
+        },
+        confirmButton = {
+            TextButton({ onSave(t); onDismiss() }, enabled = t.weight || t.reps || t.time || t.distance) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+    )
+}

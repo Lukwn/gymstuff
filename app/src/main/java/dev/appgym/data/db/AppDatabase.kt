@@ -1,0 +1,43 @@
+package dev.appgym.data.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverter
+import androidx.room.TypeConverters
+import dev.appgym.domain.Muscle
+import dev.appgym.domain.enumOrNull
+
+class Converters {
+    @TypeConverter
+    fun muscles(value: List<Muscle>): String = value.joinToString(",") { it.name }
+
+    @TypeConverter
+    fun muscles(value: String): List<Muscle> = value.split(',').mapNotNull { enumOrNull<Muscle>(it) }
+}
+
+@Database(
+    entities = [
+        Exercise::class, Program::class, ProgramDay::class, PlanExercise::class,
+        Workout::class, WorkoutExercise::class, WorkoutSet::class,
+        BodyMeasure::class, BodyPhoto::class, Goal::class, Note::class,
+    ],
+    version = AppDatabase.VERSION,
+    exportSchema = true,
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun exercises(): ExerciseDao
+    abstract fun programs(): ProgramDao
+    abstract fun workouts(): WorkoutDao
+    abstract fun body(): BodyDao
+
+    companion object {
+        const val VERSION = 1
+        const val NAME = "appgym.db"
+
+        fun open(context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, NAME).build()
+    }
+}

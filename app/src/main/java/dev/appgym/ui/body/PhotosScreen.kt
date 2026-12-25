@@ -1,0 +1,375 @@
+package dev.appgym.ui.body
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Compare
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import coil3.compose.AsyncImage
+import dev.appgym.App
+import dev.appgym.data.db.BodyPhoto
+import dev.appgym.domain.Fmt
+import dev.appgym.ui.components.ChipRow
+import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.state
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+private class PhotosVm(val app: App) : ViewModel() {
+    val photos = app.db.body().photos().state(null)
+}
+
+private fun photoFile(context: Context, name: String) = File(File(context.filesDir, "photos").apply { mkdirs() }, name)
+
+private fun newPhotoName() = "${UUID.randomUUID()}.jpg"
+
+/** Copia la imagen elegida a la carpeta de la app; null si no se puede leer. */
+private suspend fun import(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+    val name = newPhotoName()
+    val file = photoFile(context, name)
+    runCatching {
+        context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+        name
+    }.getOrElse {
+        file.delete()
+        null
+    }
+}
+
+@Composable
+fun PhotosScreen(nav: NavController) {
+    val vm = appViewModel { PhotosVm(it) }
+    val photos by vm.photos.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var capture by rememberSaveable { mutableStateOf<String?>(null) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var comparing by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            pending = import(context, uri)
+            if (pending == null) error = "No se ha podido leer esa imagen."
+        }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val name = capture ?: return@rememberLauncherForActivityResult
+        capture = null
+        if (ok) pending = name else photoFile(context, name).delete()
+    }
+    fun pickFromGallery() = gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun takePicture() {
+        val name = newPhotoName()
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", photoFile(context, name))
+        capture = name
+        try {
+            camera.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            capture = null
+            error = "No hay ninguna app de cámara disponible."
+        }
+    }
+
+    pending?.let { name ->
+        PhotoDialog(
+            photo = null,
+            onDismiss = {
+                photoFile(context, name).delete()
+                pending = null
+            },
+        ) { takenAt, pose, note ->
+            vm.app.scope.launch {
+                vm.app.db.body().upsertPhoto(BodyPhoto(fileName = name, takenAt = takenAt, pose = pose, note = note))
+            }
+            pending = null
+        }
+    }
+    error?.let { message ->
+        AlertDialog(
+            onDismissRequest = { error = null },
+            text = { Text(message) },
+            confirmButton = { TextButton({ error = null }) { Text("Aceptar") } },
+        )
+    }
+
+    val all = photos
+    val viewed = all?.indexOfFirst { it.id == viewing } ?: -1
+    if (all != null && viewed >= 0) {
+        Viewer(
+            all, viewed,
+            onClose = { viewing = null },
+            onShow = { viewing = it },
+            onEdit = { editing = it },
+            onDelete = { photo ->
+                viewing = null
+                vm.app.scope.launch {
+                    vm.app.db.body().deletePhoto(photo)
+                    withContext(Dispatchers.IO) { photoFile(context, photo.fileName).delete() }
+                }
+            },
+        )
+        all.firstOrNull { it.id == editing }?.let { photo ->
+            PhotoDialog(photo, onDismiss = { editing = null }) { takenAt, pose, note ->
+                vm.app.scope.launch { vm.app.db.body().upsertPhoto(photo.copy(takenAt = takenAt, pose = pose, note = note)) }
+                editing = null
+            }
+        }
+        return
+    }
+
+    val pair = all.orEmpty().filter { it.id in picked }.sortedBy { it.takenAt }
+    if (comparing && pair.size == 2) {
+        Comparison(pair[0], pair[1]) {
+            comparing = false
+            picked = emptyList()
+        }
+        return
+    }
+
+    fun stopComparing() {
+        comparing = false
+        picked = emptyList()
+    }
+    BackHandler(comparing, ::stopComparing)
+
+    Screen(
+        "Fotos",
+        onBack = { nav.popBackStack() },
+        subtitle = if (comparing) "Elige dos fotos para comparar" else null,
+        actions = {
+            if (comparing) IconButton(::stopComparing) { Icon(Icons.Outlined.Close, "Cancelar comparación") }
+            else if ((all?.size ?: 0) > 1) IconButton({ comparing = true }) { Icon(Icons.Outlined.Compare, "Comparar fotos") }
+        },
+        fab = { if (all != null && !comparing) AddPhotoButton(::takePicture, ::pickFromGallery) },
+    ) { padding ->
+        if (all == null) return@Screen Loading(Modifier.padding(padding))
+        if (all.isEmpty()) {
+            EmptyState(
+                Icons.Outlined.PhotoLibrary, "Aún no hay fotos",
+                "Haz una foto o elige una de la galería. Repite la misma pose cada pocas semanas.",
+                Modifier.padding(padding),
+            )
+            return@Screen
+        }
+        LazyVerticalGrid(
+            GridCells.Adaptive(108.dp),
+            Modifier.fillMaxSize().padding(horizontal = Gutter),
+            contentPadding = padding,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            all.groupBy { Fmt.localDate(it.takenAt) }.forEach { (date, group) ->
+                item(key = "day-$date", span = { GridItemSpan(maxLineSpan) }) {
+                    Text(Fmt.day(group.first().takenAt), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                }
+                items(group, key = { it.id }) { photo ->
+                    Thumbnail(photo, selected = photo.id in picked) {
+                        if (!comparing) viewing = photo.id
+                        else {
+                            picked = if (photo.id in picked) picked - photo.id else picked + photo.id
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddPhotoButton(onCamera: () -> Unit, onGallery: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        ExtendedFloatingActionButton(
+            text = { Text("Añadir foto") },
+            icon = { Icon(Icons.Outlined.AddAPhoto, "Añadir foto") },
+            onClick = { open = true },
+        )
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Hacer foto") },
+                leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) },
+                onClick = { open = false; onCamera() },
+            )
+            DropdownMenuItem(
+                text = { Text("Elegir de la galería") },
+                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
+                onClick = { open = false; onGallery() },
+            )
+        }
+    }
+}
+
+private fun describe(photo: BodyPhoto) = listOf("Foto", photo.pose, Fmt.day(photo.takenAt)).filter { it.isNotBlank() }.joinToString(", ")
+
+@Composable
+private fun Thumbnail(photo: BodyPhoto, selected: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val border = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null
+    Box(
+        Modifier.aspectRatio(3f / 4f).clip(MaterialTheme.shapes.medium)
+            .then(if (border != null) Modifier.border(border, MaterialTheme.shapes.medium) else Modifier)
+            .clickable(onClick = onClick)
+    ) {
+        AsyncImage(photoFile(context, photo.fileName), describe(photo), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (selected) Icon(
+            Icons.Outlined.CheckCircle, "Elegida",
+            Modifier.align(Alignment.TopEnd).padding(6.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun Viewer(
+    photos: List<BodyPhoto>,
+    index: Int,
+    onClose: () -> Unit,
+    onShow: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
+    onDelete: (BodyPhoto) -> Unit,
+) {
+    val context = LocalContext.current
+    val pager = rememberPagerState(index) { photos.size }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val photo = photos[pager.currentPage.coerceIn(photos.indices)]
+    LaunchedEffect(pager.settledPage) { photos.getOrNull(pager.settledPage)?.let { onShow(it.id) } }
+    BackHandler(onBack = onClose)
+
+    Screen(
+        Fmt.day(photo.takenAt),
+        onBack = onClose,
+        subtitle = photo.pose.ifBlank { null },
+        actions = {
+            IconButton({ onEdit(photo.id) }) { Icon(Icons.Outlined.Edit, "Editar datos") }
+            IconButton({ confirm = true }) { Icon(Icons.Outlined.Delete, "Eliminar foto") }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            HorizontalPager(pager, Modifier.weight(1f), key = { photos[it].id }) { page ->
+                AsyncImage(
+                    photoFile(context, photos[page].fileName), describe(photos[page]),
+                    Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                )
+            }
+            if (photo.note.isNotBlank()) Text(photo.note, Modifier.padding(Gutter), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (confirm) ConfirmDialog("Eliminar foto", "Se borrará de la app. No se puede deshacer.", "Eliminar", { confirm = false }) {
+        onDelete(photo)
+    }
+}
+
+@Composable
+private fun Comparison(before: BodyPhoto, after: BodyPhoto, onClose: () -> Unit) {
+    val context = LocalContext.current
+    BackHandler(onBack = onClose)
+    Screen("Comparación", onBack = onClose) { padding ->
+        Row(Modifier.fillMaxSize().padding(padding).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(before, after).forEach { photo ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    AsyncImage(
+                        photoFile(context, photo.fileName), describe(photo),
+                        Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit,
+                    )
+                    Text(Fmt.day(photo.takenAt), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    if (photo.pose.isNotBlank()) Text(photo.pose, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+private val poses = listOf("Frente", "Perfil", "Espalda")
+
+@Composable
+private fun PhotoDialog(photo: BodyPhoto?, onDismiss: () -> Unit, onSave: (Long, String, String) -> Unit) {
+    var pose by rememberSaveable { mutableStateOf(photo?.pose ?: poses.first()) }
+    var note by rememberSaveable { mutableStateOf(photo?.note.orEmpty()) }
+    var date by rememberSaveable { mutableLongStateOf(photo?.takenAt ?: System.currentTimeMillis()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (photo == null) "Nueva foto" else "Datos de la foto") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChipRow(poses, { it == pose }, { it }, { pose = it })
+                OutlinedTextField(pose, { pose = it }, label = { Text("Pose") }, singleLine = true)
+                DateRow("Fecha", date) { date = it }
+                OutlinedTextField(note, { note = it }, label = { Text("Nota") })
+            }
+        },
+        confirmButton = { TextButton({ onSave(date, pose.trim(), note.trim()) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onDismiss) { Text(if (photo == null) "Descartar" else "Cancelar") } },
+    )
+}

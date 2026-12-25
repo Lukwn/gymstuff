@@ -1,0 +1,25 @@
+package dev.appgym.ui.body
+
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import dev.appgym.domain.MeasureType
+import dev.appgym.domain.enumOrNull
+import dev.appgym.ui.nav.GoalsRoute
+import dev.appgym.ui.nav.MeasureRoute
+import dev.appgym.ui.nav.MeasuresRoute
+import dev.appgym.ui.nav.NoteRoute
+import dev.appgym.ui.nav.NotesRoute
+import dev.appgym.ui.nav.PhotosRoute
+
+fun NavGraphBuilder.bodyGraph(nav: NavController) {
+    composable<MeasuresRoute> { MeasuresScreen(nav) }
+    composable<MeasureRoute> {
+        MeasureScreen(nav, enumOrNull<MeasureType>(it.toRoute<MeasureRoute>().type) ?: MeasureType.BODY_WEIGHT)
+    }
+    composable<PhotosRoute> { PhotosScreen(nav) }
+    composable<GoalsRoute> { GoalsScreen(nav) }
+    composable<NotesRoute> { NotesScreen(nav) }
+    composable<NoteRoute> { NoteScreen(nav, it.toRoute<NoteRoute>().id) }
+}
