@@ -4,6 +4,9 @@ import android.database.Cursor
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.room.withTransaction
@@ -24,6 +27,7 @@ import dev.appgym.data.db.WorkoutSet
 import dev.appgym.domain.Category
 import dev.appgym.domain.Equipment
 import dev.appgym.domain.GoalType
+import dev.appgym.domain.GymUpCopies
 import dev.appgym.domain.GymUpIdentity
 import dev.appgym.domain.GymUpMapping
 import dev.appgym.domain.MeasureType
@@ -31,6 +35,7 @@ import dev.appgym.domain.Muscle
 import dev.appgym.domain.ProgramGoal
 import dev.appgym.domain.WorkoutStatus
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -52,112 +57,139 @@ data class ImportSummary(
     val files: Int,
     /** "nombre: motivo" de cada fichero que no se ha podido importar. */
     val failed: List<String>,
+    /** Se ha cancelado antes de terminar: el resto de campos cuenta lo que sí se importó. */
+    val cancelled: Boolean = false,
 )
+
+/** La copia en curso ([index] desde 1) y los entrenos nuevos hasta ahora. */
+data class ImportProgress(val index: Int, val total: Int, val phase: ImportPhase, val workouts: Int)
 
 /**
  * Importa copias de la app GymUp (bases SQLite). Los ficheros no son de fiar: cada uno se lee entero de una copia
  * temporal, tolerando tablas, columnas y valores ausentes, y se escribe en su propia transacción.
  */
 class GymUpImporter(private val app: App) {
-    private class Source(val name: String, val file: File, val age: Long)
+    private class Source(val uri: Uri, val name: String, val modified: Long)
 
-    /** [onProgress] recibe el número de la copia que empieza y el total. */
-    suspend fun import(uris: List<Uri>, onProgress: (Int, Int) -> Unit): ImportSummary = withContext(Dispatchers.IO) {
-        val temps = mutableListOf<File>()
-        try {
-            val failed = mutableListOf<String>()
-            var firstError: Exception? = null
-            fun fail(name: String, e: Exception) {
-                if (e is CancellationException) throw e
-                if (e !is UserError) Log.w("GymUpImporter", "No se pudo importar una copia", e)
-                if (firstError == null) firstError = e
-                failed += "$name: ${(e as? UserError)?.message ?: "Algo ha fallado al importarlo."}"
+    /** [cancelled] se consulta a menudo, desde otro hilo: al dar true se conserva lo importado y se termina. */
+    suspend fun import(
+        uris: List<Uri>,
+        cancelled: () -> Boolean,
+        onProgress: (ImportProgress) -> Unit,
+    ): ImportSummary = withContext(Dispatchers.IO) {
+        deleteLeftovers()
+        val total = Tally()
+        var files = 0
+        var synced = false
+        val failed = mutableListOf<String>()
+        var firstError: Exception? = null
+        fun fail(name: String, e: Exception) {
+            if (e is CancellationException) throw e
+            if (e !is UserError) Log.w("GymUpImporter", "No se pudo importar una copia", e)
+            if (firstError == null) firstError = e
+            failed += "$name: ${(e as? UserError)?.message ?: "Algo ha fallado al importarlo."}"
+        }
+
+        val pipeline = ImportPipeline(app.scope, cancelled)
+        fun progress(index: Int, phase: ImportPhase) = onProgress(ImportProgress(index, uris.size, phase, total.workouts))
+
+        progress(1, ImportPhase.PREPARING)
+        // Los metadatos también salen del proveedor y pueden atascarse: lo que no llegue se queda sin fecha.
+        val described = ConcurrentHashMap<Uri, Source>()
+        val asked = pipeline.guard { transfer ->
+            uris.forEachIndexed { index, uri ->
+                described[uri] = describe(uri, transfer)
+                transfer.advance()
+                progress(index + 1, ImportPhase.PREPARING)
             }
+        }
+        if (!asked) return@withContext total.summary(0, failed, cancelled = true)
 
-            val sources = uris.mapNotNull { uri ->
-                val name = displayName(uri)
-                try {
-                    val temp = File.createTempFile("gymup", ".db", app.cacheDir).also { temps += it }
-                    copy(uri, temp)
-                    Source(name, temp, age(temp))
-                } catch (e: Exception) {
-                    fail(name, e)
-                    null
-                }
-            }.sortedWith(compareByDescending<Source> { it.age }.thenByDescending { it.name })
-
-            // La copia más reciente va primero, para que gane la versión más nueva de cada dato.
-            val total = Tally()
-            var files = 0
-            var synced = false
-            val unreadable = failed.size
-            sources.forEachIndexed { index, source ->
-                onProgress(unreadable + index + 1, uris.size)
-                val data = try {
-                    read(source.file)
-                } catch (e: Exception) {
-                    fail(source.name, e)
-                    return@forEachIndexed
-                }
+        // La copia más reciente va primero, para que gane la versión más nueva de cada dato.
+        val sources = GymUpCopies.newestFirst(
+            uris.map { described[it] ?: Source(it, fallbackName(it), 0) },
+            { GymUpCopies.Info(it.name, it.modified) },
+        )
+        val outcome = pipeline.run(
+            items = sources,
+            newTemp = { File.createTempFile(TEMP_PREFIX, TEMP_SUFFIX, app.cacheDir) },
+            download = { source, temp, transfer -> download(source.uri, temp, transfer) },
+            import = { _, temp ->
+                val data = read(temp)
                 if (!synced) {
                     app.catalog.sync()
                     synced = true
                 }
+                total.add(Import(data).run())
+                files++
+            },
+            onFailure = { source, e -> fail(source.name, e) },
+            onPhase = ::progress,
+        )
+
+        if (files == 0 && !outcome.cancelled) {
+            if (uris.size == 1) firstError?.let { throw it }
+            if (outcome.stopped > 0) {
+                throw UserError("Han fallado varias descargas seguidas y no se ha importado nada. Comprueba la conexión.")
+            }
+            throw UserError("Ninguno de los ficheros es una copia de GymUp válida.")
+        }
+        // Va delante para que no se pierda al recortar una lista larga.
+        if (outcome.stopped > 0) {
+            failed.add(0, "Se ha parado tras varios fallos de descarga: quedan ${outcome.stopped} copias sin importar")
+        }
+        total.summary(files, failed, outcome.cancelled)
+    }
+
+    /** Temporales de ejecuciones que no llegaron a borrarlos. */
+    private fun deleteLeftovers() {
+        app.cacheDir.listFiles()
+            ?.filter { it.name.startsWith(TEMP_PREFIX) }
+            ?.filter { it.name.endsWith(TEMP_SUFFIX) || it.name.endsWith("$TEMP_SUFFIX-journal") }
+            ?.forEach { it.delete() }
+    }
+
+    private fun download(uri: Uri, temp: File, transfer: Transfer) {
+        val signal = CancellationSignal()
+        transfer.onAbandon { signal.cancel() }
+        val descriptor = app.contentResolver.openFileDescriptor(uri, "r", signal)
+            ?: throw UserError("No se puede leer ese fichero.")
+        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { input ->
+            transfer.advance()
+            temp.outputStream().use {
                 try {
-                    total.add(Import(data).run())
-                    files++
-                } catch (e: Exception) {
-                    fail(source.name, e)
+                    input.copyLimited(it, MAX_BYTES, transfer::advance)
+                } catch (e: UserError) {
+                    throw InvalidCopy(e)
                 }
             }
-
-            if (files == 0) {
-                if (uris.size == 1) firstError?.let { throw it }
-                throw UserError("Ninguno de los ficheros es una copia de GymUp válida.")
-            }
-            total.summary(files, failed)
-        } finally {
-            temps.forEach {
-                it.delete()
-                File(it.path + "-journal").delete()
-            }
         }
+        if (!hasSqliteHeader(temp)) throw InvalidCopy(UserError("El fichero no es una copia de GymUp."))
     }
 
-    private fun copy(uri: Uri, temp: File) {
-        val input = app.contentResolver.openInputStream(uri) ?: throw UserError("No se puede leer ese fichero.")
-        input.use { source -> temp.outputStream().use { source.copyLimited(it, MAX_BYTES) } }
-        if (!hasSqliteHeader(temp)) throw UserError("El fichero no es una copia de GymUp.")
-    }
-
-    private fun displayName(uri: Uri): String = try {
-        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0) else null
-        }
-    } catch (e: Exception) {
-        Log.w("GymUpImporter", "No se pudo leer el nombre del fichero", e)
-        null
-    } ?: uri.lastPathSegment ?: "Fichero"
-
-    /** Fecha de lo último registrado en la copia; 0 si no se puede saber. */
-    private fun age(file: File): Long {
-        val now = System.currentTimeMillis()
-        return try {
-            open(file).use { db ->
-                listOf("set_", "training").maxOf { table ->
-                    try {
-                        val time = "CAST(finishDateTime AS INTEGER)"
-                        db.rawQuery("SELECT MAX($time) FROM $table WHERE $time <= $now", null)
-                            .use { if (it.moveToFirst()) it.getLong(0) else 0L }
-                    } catch (e: Exception) {
-                        0L
-                    }
+    /** Nombre y fecha de modificación, sin descargar el fichero. */
+    private fun describe(uri: Uri, transfer: Transfer): Source {
+        var name: String? = null
+        var modified = 0L
+        try {
+            val signal = CancellationSignal()
+            transfer.onAbandon { signal.cancel() }
+            // Sin proyección: hay proveedores que fallan si se les pide una columna que no tienen.
+            app.contentResolver.query(uri, null, null, null, null, signal)?.use {
+                if (it.moveToFirst()) {
+                    val nameColumn = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val dateColumn = it.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    if (nameColumn >= 0) name = it.getString(nameColumn)
+                    if (dateColumn >= 0) modified = it.getLong(dateColumn)
                 }
             }
         } catch (e: Exception) {
-            0L
+            Log.w("GymUpImporter", "No se pudieron leer los datos del fichero", e)
         }
+        return Source(uri, name ?: fallbackName(uri), modified)
     }
+
+    private fun fallbackName(uri: Uri): String = uri.lastPathSegment ?: "Fichero"
 
     // El gestor por defecto borra los ficheros dañados; el temporal ya se borra al terminar.
     private fun open(file: File): SQLiteDatabase =
@@ -255,10 +287,10 @@ class GymUpImporter(private val app: App) {
             other.skipped.forEach { (reason, items) -> skipped.getOrPut(reason) { mutableSetOf() }.addAll(items) }
         }
 
-        fun summary(files: Int, failed: List<String>) = ImportSummary(
+        fun summary(files: Int, failed: List<String>, cancelled: Boolean) = ImportSummary(
             programs, workouts, sets, measures, notes, goals, newExercises, existing.size,
             skipped.values.sumOf { it.size }, skipped.map { (reason, items) -> "$reason: ${items.size}" },
-            files, failed,
+            files, failed, cancelled,
         )
     }
 
@@ -709,6 +741,8 @@ class GymUpImporter(private val app: App) {
     }
 
     private companion object {
+        const val TEMP_PREFIX = "gymup"
+        const val TEMP_SUFFIX = ".db"
         const val MAX_BYTES = 512L * 1024 * 1024
         const val MAX_ROWS = 500_000
         const val MAX_TEXT = 10_000

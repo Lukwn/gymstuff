@@ -11,6 +11,8 @@ import dev.appgym.data.repo.Backup
 import dev.appgym.data.repo.BackupRepo
 import dev.appgym.data.repo.CsvExport
 import dev.appgym.data.repo.GymUpImporter
+import dev.appgym.data.repo.ImportPhase
+import dev.appgym.data.repo.ImportProgress
 import dev.appgym.data.repo.ImportSummary
 import dev.appgym.data.repo.UserError
 import java.io.File
@@ -30,6 +32,12 @@ internal class BackupVm(private val app: App) : ViewModel() {
     var message by mutableStateOf<Message?>(null)
     var summary by mutableStateOf<ImportSummary?>(null)
     var share by mutableStateOf<ShareRequest?>(null)
+
+    /** Progreso de la importación de GymUp; null si no hay ninguna. */
+    var gymUp by mutableStateOf<ImportProgress?>(null)
+        private set
+    var cancelling by mutableStateOf(false)
+        private set
 
     init {
         app.scope.launch { refresh() }
@@ -76,12 +84,23 @@ internal class BackupVm(private val app: App) : ViewModel() {
         share = ShareRequest(CsvExport(app).export(), "text/csv")
     }
 
-    fun importGymUp(uris: List<Uri>) = run(
-        if (uris.size > 1) "Importando copia 1 de ${uris.size}" else "Importando de GymUp",
-    ) {
-        summary = GymUpImporter(app).import(uris) { n, total ->
-            if (total > 1) busy = "Importando copia $n de $total"
+    fun importGymUp(uris: List<Uri>) = run("Importando de GymUp") {
+        cancelling = false
+        gymUp = ImportProgress(1, uris.size, ImportPhase.PREPARING, 0)
+        try {
+            val result = GymUpImporter(app).import(uris, { cancelling }) { gymUp = it }
+            if (result.cancelled && result.files == 0) {
+                message = Message("Importación cancelada", "No se ha importado nada.")
+            } else {
+                summary = result
+            }
+        } finally {
+            gymUp = null
         }
+    }
+
+    fun cancelImport() {
+        cancelling = true
     }
 
     /** En el ámbito de la app: restaurar o importar no debe quedarse a medias al cerrar la pantalla. */

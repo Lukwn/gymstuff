@@ -309,7 +309,7 @@ internal fun hasSqliteHeader(file: File): Boolean {
 }
 
 /** Copia como mucho [limit] bytes; devuelve los copiados. */
-internal fun InputStream.copyLimited(out: OutputStream, limit: Long): Long {
+internal fun InputStream.copyLimited(out: OutputStream, limit: Long, onChunk: () -> Unit = {}): Long {
     val buffer = ByteArray(64 * 1024)
     var total = 0L
     while (true) {
@@ -318,5 +318,6 @@ internal fun InputStream.copyLimited(out: OutputStream, limit: Long): Long {
         total += n
         if (total > limit) throw UserError("El fichero es demasiado grande.")
         out.write(buffer, 0, n)
+        onChunk()
     }
 }

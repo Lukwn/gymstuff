@@ -9,7 +9,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), copias e importación |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager y notificación |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |

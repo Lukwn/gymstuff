@@ -17,12 +17,18 @@ import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 
+private const val MAX_FAILED = 10
+
 @Composable
 internal fun ImportSummaryScreen(summary: ImportSummary, onDone: () -> Unit) {
     Screen(
-        "Importación terminada",
+        if (summary.cancelled) "Importación cancelada" else "Importación terminada",
         onBack = onDone,
-        subtitle = if (summary.files > 1) "${summary.files} copias" else null,
+        subtitle = when {
+            summary.cancelled -> if (summary.files == 1) "1 copia importada" else "${summary.files} copias importadas"
+            summary.files > 1 -> "${summary.files} copias"
+            else -> null
+        },
         bottomBar = {
             Button(onDone, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp)) {
                 Text("Hecho")
@@ -32,7 +38,9 @@ internal fun ImportSummaryScreen(summary: ImportSummary, onDone: () -> Unit) {
         LazyColumn(contentPadding = padding) {
             if (summary.failed.isNotEmpty()) item {
                 SectionTitle("No se han podido importar (${summary.failed.size})")
-                summary.failed.forEach { Line(it) }
+                summary.failed.take(MAX_FAILED).forEach { Line(it) }
+                val more = summary.failed.size - MAX_FAILED
+                if (more > 0) Line("y $more más")
             }
             item {
                 val imported = listOf(

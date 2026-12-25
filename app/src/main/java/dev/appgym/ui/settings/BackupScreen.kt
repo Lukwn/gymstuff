@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.appgym.data.repo.Backup
+import dev.appgym.data.repo.ImportPhase
+import dev.appgym.data.repo.ImportProgress
 import dev.appgym.domain.Fmt
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
@@ -57,6 +61,7 @@ import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.workout.KeepScreenOn
 import java.time.LocalDate
 
 /** Lo que espera confirmación antes de tocar datos. */
@@ -95,10 +100,14 @@ internal fun BackupScreen(onBack: () -> Unit) {
         if (!context.share(request)) vm.message = Message("No se puede compartir", "No hay ninguna app que acepte este fichero.")
     }
     BackHandler(enabled = !free) {}
+    KeepScreenOn(vm.gymUp != null)
 
     Screen("Copias e importación", onBack = { if (free) onBack() }) { padding ->
         Column(Modifier.padding(padding)) {
-            vm.busy?.let {
+            val importing = vm.gymUp
+            if (importing != null) {
+                ImportBar(importing, vm.cancelling, vm::cancelImport)
+            } else vm.busy?.let {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                     Text("$it…", style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -148,7 +157,7 @@ internal fun BackupScreen(onBack: () -> Unit) {
                     Action(Icons.Outlined.TableChart, "Exportar entrenos a CSV", "Una fila por serie, para una hoja de cálculo", free) {
                         vm.exportCsv()
                     }
-                    Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Elige una o varias copias. Lo repetido no se duplica", free) {
+                    Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Cada copia lleva todo tu historial: suele bastar la más reciente", free) {
                         gymUp.launch(arrayOf("*/*"))
                     }
                 }
@@ -173,6 +182,32 @@ internal fun BackupScreen(onBack: () -> Unit) {
             text = { Text(message.text) },
             confirmButton = { TextButton(dismiss) { Text("Entendido") } },
         )
+    }
+}
+
+@Composable
+private fun ImportBar(progress: ImportProgress, cancelling: Boolean, onCancel: () -> Unit) {
+    val several = progress.total > 1
+    val downloading = progress.phase != ImportPhase.IMPORTING
+    val label = when {
+        cancelling -> "Cancelando"
+        several && progress.phase == ImportPhase.PREPARING -> "Ordenando copias por fecha: ${progress.index} de ${progress.total}"
+        several -> "${if (downloading) "Descargando" else "Importando"} copia ${progress.index} de ${progress.total}"
+        downloading -> "Descargando copia de GymUp"
+        else -> "Importando de GymUp"
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
+            Text("$label…", style = MaterialTheme.typography.bodyMedium)
+            val bar = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            if (several) {
+                LinearProgressIndicator({ (progress.index - 1f) / progress.total }, bar)
+                Text("${progress.workouts} entrenos nuevos · Deja la app abierta", style = MaterialTheme.typography.bodySmall)
+            } else {
+                LinearProgressIndicator(bar)
+            }
+        }
+        TextButton(onCancel, Modifier.padding(start = 8.dp), enabled = !cancelling) { Text("Cancelar") }
     }
 }
 
