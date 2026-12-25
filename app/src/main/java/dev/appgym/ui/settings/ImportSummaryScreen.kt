@@ -22,6 +22,7 @@ internal fun ImportSummaryScreen(summary: ImportSummary, onDone: () -> Unit) {
     Screen(
         "Importación terminada",
         onBack = onDone,
+        subtitle = if (summary.files > 1) "${summary.files} copias" else null,
         bottomBar = {
             Button(onDone, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp)) {
                 Text("Hecho")
@@ -29,6 +30,10 @@ internal fun ImportSummaryScreen(summary: ImportSummary, onDone: () -> Unit) {
         },
     ) { padding ->
         LazyColumn(contentPadding = padding) {
+            if (summary.failed.isNotEmpty()) item {
+                SectionTitle("No se han podido importar (${summary.failed.size})")
+                summary.failed.forEach { Line(it) }
+            }
             item {
                 val imported = listOf(
                     "Rutinas" to summary.programs,
@@ -47,18 +52,21 @@ internal fun ImportSummaryScreen(summary: ImportSummary, onDone: () -> Unit) {
             if (summary.existing > 0) item {
                 ListRow(
                     "Ya estaban",
-                    detail = "Importados antes; no se han duplicado",
+                    detail = "Repetidos o importados antes; no se han duplicado",
                     trailing = { Text(summary.existing.toString(), style = MaterialTheme.typography.headlineSmall) },
                 )
             }
             if (summary.skipped > 0) item {
                 SectionTitle("Omitido (${summary.skipped})")
-                summary.reasons.forEach {
-                    Text(it, Modifier.padding(horizontal = Gutter, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
-                }
+                summary.reasons.forEach { Line(it) }
             }
         }
     }
+}
+
+@Composable
+private fun Line(text: String) {
+    Text(text, Modifier.padding(horizontal = Gutter, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

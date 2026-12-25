@@ -85,8 +85,8 @@ internal fun BackupScreen(onBack: () -> Unit) {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { pending = Pending.RestoreFile(it) }
     }
-    val gymUp = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(vm::importGymUp)
+    val gymUp = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) vm.importGymUp(uris)
     }
 
     LaunchedEffect(vm.share) {
@@ -148,7 +148,7 @@ internal fun BackupScreen(onBack: () -> Unit) {
                     Action(Icons.Outlined.TableChart, "Exportar entrenos a CSV", "Una fila por serie, para una hoja de cálculo", free) {
                         vm.exportCsv()
                     }
-                    Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Elige su fichero de copia. Repetirlo no duplica datos", free) {
+                    Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Elige una o varias copias. Lo repetido no se duplica", free) {
                         gymUp.launch(arrayOf("*/*"))
                     }
                 }

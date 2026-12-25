@@ -76,8 +76,12 @@ internal class BackupVm(private val app: App) : ViewModel() {
         share = ShareRequest(CsvExport(app).export(), "text/csv")
     }
 
-    fun importGymUp(uri: Uri) = run("Importando de GymUp") {
-        summary = GymUpImporter(app).import(uri)
+    fun importGymUp(uris: List<Uri>) = run(
+        if (uris.size > 1) "Importando copia 1 de ${uris.size}" else "Importando de GymUp",
+    ) {
+        summary = GymUpImporter(app).import(uris) { n, total ->
+            if (total > 1) busy = "Importando copia $n de $total"
+        }
     }
 
     /** En el ámbito de la app: restaurar o importar no debe quedarse a medias al cerrar la pantalla. */
