@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <background android:drawable="@color/bg_app" />
+    <foreground>
+        <aapt:attr name="android:drawable">
+            <layer-list>
+                <item>
+                    <aapt:attr name="android:drawable">
+                        <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+                            <path android:fillColor="@color/obi_purple" android:pathData="M0,64.125h108v43.875h-108z" />
+                        </vector>
+                    </aapt:attr>
+                </item>
+                <item android:drawable="@drawable/ic_launcher_kanji" />
+            </layer-list>
+        </aapt:attr>
+    </foreground>
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>

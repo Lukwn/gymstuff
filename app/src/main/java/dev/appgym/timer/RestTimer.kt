@@ -17,7 +17,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import dev.appgym.MainActivity
+import dev.appgym.AppActivity
 import dev.appgym.R
 import dev.appgym.app
 import dev.appgym.data.repo.SettingsRepo
@@ -129,7 +129,7 @@ class RestTimer(private val context: Context, private val settings: SettingsRepo
         .setContentIntent(
             PendingIntent.getActivity(
                 context, 0,
-                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                Intent(context, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         )

@@ -5,11 +5,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -24,12 +23,10 @@ internal fun LibraryScreen(nav: NavController) {
     val vm = appViewModel { BrowserVm(it) }
     Screen(
         "Ejercicios",
-        fab = {
-            ExtendedFloatingActionButton(
-                text = { Text("Nuevo ejercicio") },
-                icon = { Icon(Icons.Outlined.Add, "Nuevo ejercicio") },
-                onClick = { nav.createExercise("") },
-            )
+        actions = {
+            IconButton({ nav.createExercise("") }) {
+                Icon(Icons.Outlined.Add, "Nuevo ejercicio")
+            }
         },
     ) { padding ->
         ExerciseBrowser(
@@ -38,7 +35,7 @@ internal fun LibraryScreen(nav: NavController) {
             onClick = { nav.navigate(ExerciseRoute(it.id)) },
             onCreate = { nav.createExercise(it) },
             trailing = { exercise -> FavoriteButton(exercise.isFavorite, exercise.name) { toggleFavorite(vm.app, exercise.id) } },
-            bottomSpace = PaddingValues(bottom = 88.dp),
+            bottomSpace = PaddingValues(bottom = 24.dp),
         )
     }
 }

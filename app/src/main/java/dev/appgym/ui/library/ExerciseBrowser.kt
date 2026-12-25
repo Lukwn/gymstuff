@@ -1,6 +1,9 @@
+@file:Suppress("DEPRECATION") // BasicTextField por valor: aquí basta y es más simple que TextFieldState
+
 package dev.appgym.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,13 +11,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,11 +31,11 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,9 +44,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -54,8 +68,14 @@ import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.LocalRailInset
 import dev.appgym.ui.components.MuscleBadge
+import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.state
+import dev.appgym.ui.theme.SlantLeftShape
+import dev.appgym.ui.theme.SlantRightShape
+import dev.appgym.ui.theme.gym
+import dev.appgym.ui.theme.overlapSlantStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -91,49 +111,112 @@ internal fun ExerciseBrowser(
 ) {
     val results by vm.results.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
+    val gym = MaterialTheme.gym
+    val rail = LocalRailInset.current
+    val filters = vm.filters
+    val hasFilters = filters.muscle != null || filters.equipment != null || filters.category != null || filters.scope != null
+    var showFilters by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().padding(padding)) {
-        OutlinedTextField(
-            vm.query,
-            { vm.query = it },
-            Modifier.fillMaxWidth().padding(horizontal = Gutter),
-            placeholder = { Text("Buscar ejercicio") },
-            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = if (vm.query.isEmpty()) null else {
-                { IconButton({ vm.query = "" }) { Icon(Icons.Outlined.Close, "Borrar búsqueda") } }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            shape = MaterialTheme.shapes.large,
-        )
-        val filters = vm.filters
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            MenuChip("Músculo", filters.muscle, Muscle.entries, { it.label }) { vm.filters = filters.copy(muscle = it) }
-            MenuChip("Equipo", filters.equipment, Equipment.entries, { it.label }) { vm.filters = filters.copy(equipment = it) }
-            MenuChip("Categoría", filters.category, Category.entries, { it.label }) { vm.filters = filters.copy(category = it) }
+        Row(Modifier.fillMaxWidth().height(52.dp)) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(SlantRightShape())
+                    .background(colors.surfaceContainerLow)
+                    .padding(start = Gutter, end = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                BasicTextField(
+                    value = vm.query,
+                    onValueChange = { vm.query = it },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Buscar ejercicio" },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                    singleLine = true,
+                    cursorBrush = SolidColor(colors.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                    decorationBox = { inner ->
+                        Box {
+                            if (vm.query.isEmpty()) {
+                                val count = results?.items?.size
+                                Text(
+                                    if (count != null && !hasFilters) "$count ejercicios" else "Buscar ejercicio",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+                if (vm.query.isNotEmpty()) {
+                    IconButton({ vm.query = "" }, Modifier.size(40.dp)) {
+                        Icon(Icons.Outlined.Close, "Borrar búsqueda", Modifier.size(18.dp))
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .width(60.dp)
+                    .fillMaxHeight()
+                    .overlapSlantStart(8.dp)
+                    .clip(SlantLeftShape())
+                    .background(if (hasFilters || showFilters) gym.obi else colors.surfaceContainerHigh)
+                    .clickable(role = Role.Button) { showFilters = !showFilters }
+                    .padding(start = 6.dp)
+                    .semantics { contentDescription = "Filtros" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Outlined.Tune,
+                    null,
+                    Modifier.size(20.dp),
+                    tint = if (hasFilters || showFilters) gym.onObi else colors.onSurface,
+                )
+            }
         }
-        ChipRow(
-            ListScope.entries,
-            { it == filters.scope },
-            { it.label },
-            { vm.filters = filters.copy(scope = it.takeIf { _ -> it != filters.scope }) },
-        )
+
+        if (showFilters || hasFilters) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(start = Gutter, end = Gutter + rail, top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MenuChip("Músculo", filters.muscle, Muscle.entries, { it.label }) { vm.filters = filters.copy(muscle = it) }
+                MenuChip("Equipo", filters.equipment, Equipment.entries, { it.label }) { vm.filters = filters.copy(equipment = it) }
+                MenuChip("Categoría", filters.category, Category.entries, { it.label }) { vm.filters = filters.copy(category = it) }
+            }
+            ChipRow(
+                ListScope.entries,
+                { it == filters.scope },
+                { it.label },
+                { vm.filters = filters.copy(scope = it.takeIf { _ -> it != filters.scope }) },
+            )
+        }
 
         val found = results ?: return@Column Loading()
         // Cada búsqueda empieza arriba; al volver de un detalle se conserva la posición.
         val listState = rememberSaveable(found.criteria, saver = LazyListState.Saver) { LazyListState() }
-        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = bottomSpace) {
+        LazyColumn(
+            Modifier.fillMaxSize().padding(top = Seam),
+            state = listState,
+            contentPadding = bottomSpace,
+            verticalArrangement = Arrangement.spacedBy(Seam),
+        ) {
             if (found.items.isEmpty()) item { NoResults(found.criteria, onCreate) }
             items(found.items, key = { it.id }, contentType = { "exercise" }) { exercise ->
                 val selected = isSelected?.invoke(exercise)
                 ListRow(
                     exercise.name,
                     modifier = Modifier
-                        .background(if (selected == true) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .background(if (selected == true) colors.surfaceContainerHigh else colors.surfaceContainerLow)
                         .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected }),
                     detail = "${exercise.muscle.label} · ${exercise.equipment.label}",
                     leading = { MuscleBadge(exercise.muscle) },
@@ -170,6 +253,7 @@ private fun <T> MenuChip(title: String, value: T?, options: List<T>, label: (T) 
             value != null,
             { open = true },
             { Text(value?.let(label) ?: title) },
+            shape = MaterialTheme.shapes.small,
             trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null) },
         )
         OptionMenu(open, { open = false }, options, label, onPick, none = "Cualquiera")

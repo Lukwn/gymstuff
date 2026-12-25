@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,14 +53,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.appgym.ui.theme.gym
 
-/** Margen lateral de todas las pantallas. */
+/** Margen lateral de contenido. */
 val Gutter = 16.dp
+
+/** Surco entre viñetas. */
+val Seam = 5.dp
+
+/** Espacio que reserva la muesca lateral de navegación en las pantallas principales. */
+val LocalRailInset = compositionLocalOf { 0.dp }
 
 /** Armazón común. [content] recibe el relleno que debe aplicar a su lista o columna. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,6 +83,7 @@ fun Screen(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val behavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val rail = LocalRailInset.current
     Scaffold(
         modifier = Modifier.nestedScroll(behavior.nestedScrollConnection),
         topBar = {
@@ -80,7 +92,7 @@ fun Screen(
                     Column {
                         Text(
                             title,
-                            style = if (onBack == null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                            style = if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -100,11 +112,13 @@ fun Screen(
                 scrollBehavior = behavior,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
             )
         },
-        floatingActionButton = fab,
+        floatingActionButton = {
+            Box(Modifier.padding(end = rail)) { fab() }
+        },
         bottomBar = { if (bottomBar != null) Box(Modifier.background(MaterialTheme.colorScheme.background)) { bottomBar() } },
         containerColor = MaterialTheme.colorScheme.background,
         content = content,
@@ -114,16 +128,17 @@ fun Screen(
 /** Título de sección con acción opcional a la derecha. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+    val rail = LocalRailInset.current
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Gutter),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = Gutter, end = Gutter + rail),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         if (action != null) TextButton(onAction) { Text(action) }
     }
 }
 
-/** Superficie elevada estándar, a sangre con el margen lateral. */
+/** Viñeta a sangre: llega de borde a borde y reserva espacio interior si hay barra lateral. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
@@ -132,9 +147,20 @@ fun Panel(
     padding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val dir = LocalLayoutDirection.current
+    val rail = LocalRailInset.current
+    val padRight = padding.calculateEndPadding(dir)
+    val effective = if (rail > 0.dp && padRight > 0.dp) {
+        PaddingValues(
+            start = padding.calculateStartPadding(dir),
+            top = padding.calculateTopPadding(),
+            end = padRight + rail,
+            bottom = padding.calculateBottomPadding(),
+        )
+    } else padding
     val shape = MaterialTheme.shapes.large
-    val outer = modifier.fillMaxWidth().padding(horizontal = Gutter)
-    val body = @Composable { Column(Modifier.padding(padding), content = content) }
+    val outer = modifier.fillMaxWidth()
+    val body = @Composable { Column(Modifier.padding(effective), content = content) }
     if (onClick != null) Surface(onClick, outer, shape = shape, color = color, content = body)
     else Surface(outer, shape = shape, color = color, content = body)
 }
@@ -150,13 +176,15 @@ fun ListRow(
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    val rail = LocalRailInset.current
     val click = when {
         onClick == null -> Modifier
         onLongClick == null -> Modifier.clickable(onClick = onClick)
         else -> Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
     }
     Row(
-        modifier.fillMaxWidth().then(click).heightIn(min = 60.dp).padding(horizontal = Gutter, vertical = 10.dp),
+        modifier.fillMaxWidth().then(click).heightIn(min = 60.dp)
+            .padding(start = Gutter, end = Gutter + rail, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -194,24 +222,43 @@ fun EmptyState(
     action: String? = null,
     onAction: () -> Unit = {},
 ) {
-    Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.outline)
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    Panel(modifier.padding(vertical = 8.dp), padding = PaddingValues(20.dp)) {
+        Icon(icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall)
         Text(
             text,
             Modifier.padding(top = 4.dp).widthIn(max = 320.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
         if (action != null) {
             Spacer(Modifier.height(16.dp))
-            Button(onAction) { Text(action) }
+            InkButton(action, onAction)
         }
+    }
+}
+
+/** Botón principal de tinta (blanco en oscuro, negro en claro), recto y de alto contraste. */
+@Composable
+fun InkButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    shape: Shape = MaterialTheme.shapes.small,
+) {
+    val gym = MaterialTheme.gym
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = gym.ink, contentColor = gym.onInk),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.padding(end = 8.dp).size(20.dp))
+        }
+        Text(text, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -225,7 +272,8 @@ fun Loading(modifier: Modifier = Modifier) {
 fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        shape = MaterialTheme.shapes.medium,
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
         text = { Text(text) },
         confirmButton = {
             TextButton({ onConfirm(); onDismiss() }) { Text(confirm, color = MaterialTheme.colorScheme.error) }
@@ -258,7 +306,7 @@ fun OverflowMenu(items: List<MenuItem>, modifier: Modifier = Modifier) {
 /** Pastilla informativa, no pulsable. */
 @Composable
 fun Tag(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant, modifier: Modifier = Modifier) {
-    Surface(modifier.clip(MaterialTheme.shapes.extraSmall), color = color.copy(alpha = 0.14f), contentColor = color) {
+    Surface(modifier.clip(MaterialTheme.shapes.extraSmall), color = color.copy(alpha = 0.16f), contentColor = color) {
         Text(text, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
@@ -268,8 +316,9 @@ fun Tag(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
     OutlinedButton(
         onClick,
-        modifier,
+        modifier.heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.55f)),
     ) { Text(text) }
 }

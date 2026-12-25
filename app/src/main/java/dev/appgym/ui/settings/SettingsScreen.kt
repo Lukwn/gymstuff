@@ -5,9 +5,21 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,13 +28,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.appgym.app
+import dev.appgym.data.repo.AppAccent
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ThemeMode
 import dev.appgym.domain.Fmt
@@ -35,6 +54,7 @@ import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.SwitchRow
+import dev.appgym.ui.theme.swatchColor
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlinx.coroutines.launch
@@ -71,11 +91,7 @@ internal fun SettingsScreen(onBack: () -> Unit) {
             item {
                 SectionTitle("Apariencia")
                 Choice("Tema", ThemeMode.entries, s.theme, { it.label }) { v -> change { it.copy(theme = v) } }
-                if (Build.VERSION.SDK_INT >= 31) {
-                    SwitchRow("Color dinámico", s.dynamicColor, "Toma los colores del fondo de pantalla") { v ->
-                        change { it.copy(dynamicColor = v) }
-                    }
-                }
+                AccentPicker(s.accent) { v -> change { it.copy(accent = v) } }
             }
             item {
                 SectionTitle("Unidades y calendario")
@@ -131,6 +147,53 @@ internal fun SettingsScreen(onBack: () -> Unit) {
     editing?.let { kind ->
         RestPickerDialog(kind.label, kind.read(s), defaultLabel = null, onDismiss = { editing = null }) { seconds ->
             if (seconds != null) change { kind.write(it, seconds) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccentPicker(current: AppAccent, onPick: (AppAccent) -> Unit) {
+    val options = remember {
+        if (Build.VERSION.SDK_INT >= 31) AppAccent.entries else AppAccent.entries.filter { it != AppAccent.DYNAMIC }
+    }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(horizontal = Gutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Color · ${current.label}", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Cambia el acento de la app y el icono del lanzador.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEach { accent ->
+                val active = accent == current
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clickable(role = Role.RadioButton) { onPick(accent) }
+                        .semantics {
+                            contentDescription = accent.label
+                            selected = active
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val ring = if (active) Modifier.border(2.dp, colors.onBackground, CircleShape).padding(4.dp) else Modifier
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .then(ring)
+                            .clip(CircleShape)
+                            .background(if (accent == AppAccent.DYNAMIC) colors.surfaceContainerHigh else accent.swatchColor())
+                            .border(1.dp, colors.outlineVariant, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (accent == AppAccent.DYNAMIC) {
+                            Icon(Icons.Outlined.Wallpaper, null, Modifier.size(16.dp), tint = colors.onSurface)
+                        }
+                    }
+                }
+            }
         }
     }
 }
