@@ -128,7 +128,7 @@ private fun lightScheme(p: ObiPalette) = lightColorScheme(
     outlineVariant = Color(0xFFCCCCCC),
 )
 
-/** Tokens propios de gymstuff: faja obi, tinta de acción, esfuerzo y récords. */
+/** Tokens propios de gymstuff: faja obi, tinta de acción, esfuerzo, récords y carga por músculo. */
 @Immutable
 data class GymColors(
     val obi: Color,
@@ -142,6 +142,8 @@ data class GymColors(
     val high: Color,
     val max: Color,
     val record: Color,
+    /** Carga por músculo, de menos a más (tonos de brasa). */
+    val load: List<Color>,
 ) {
     fun effort(e: Effort): Color = when (e) {
         Effort.WARMUP -> warmup
@@ -165,6 +167,7 @@ private fun gymColors(dark: Boolean, obi: Color, onObi: Color, softObi: Color) =
         high = Color(0xFFFF9A5A),
         max = Color(0xFFFF6F7D),
         record = Color(0xFFFFD21F),
+        load = listOf(Color(0xFFAC4B22), Color(0xFFDE6C26), Color(0xFFF89B3C), Color(0xFFFFD28A)),
     )
 } else {
     GymColors(
@@ -179,6 +182,7 @@ private fun gymColors(dark: Boolean, obi: Color, onObi: Color, softObi: Color) =
         high = Color(0xFFD66418),
         max = Color(0xFFCB2F3F),
         record = Color(0xFF8A6B00),
+        load = listOf(Color(0xFFE89D3C), Color(0xFFDA7226), Color(0xFFB8441A), Color(0xFF7A2410)),
     )
 }
 

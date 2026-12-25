@@ -34,6 +34,21 @@ object Fmt {
 
     fun volume(kg: Double, unit: WeightUnit): String = "${big(kg * unit.perKg)} ${unit.label}"
 
+    fun oneRepMax(kg: Double, unit: WeightUnit): String = num(kg * unit.perKg, 1) + " " + unit.label
+
+    /** "+2,5 kg", "−1 rep", "+1:30". */
+    fun diff(d: SetDiff, unit: WeightUnit): String {
+        val sign = if (d.amount < 0) "−" else "+"
+        val v = abs(d.amount)
+        return sign + when (d.metric) {
+            Metric.WEIGHT -> weight(v, unit)
+            Metric.REPS -> num(v) + if (v == 1.0) " rep" else " reps"
+            Metric.TIME -> if (v < 60) "${num(v, 0)} s" else clock(round(v).toLong())
+            Metric.DISTANCE -> distance(v)
+            Metric.ONE_REP_MAX, Metric.VOLUME -> num(v)
+        }
+    }
+
     fun toKg(value: Double, unit: WeightUnit): Double = value / unit.perKg
 
     /** 95 → "1:35", 3725 → "1:02:05". */

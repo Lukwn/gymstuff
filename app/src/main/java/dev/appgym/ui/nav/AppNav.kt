@@ -1,8 +1,12 @@
 package dev.appgym.ui.nav
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -47,6 +53,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.appgym.app
 import dev.appgym.ui.body.bodyGraph
+import dev.appgym.ui.components.BackMillis
 import dev.appgym.ui.components.LocalRailInset
 import dev.appgym.ui.home.homeGraph
 import dev.appgym.ui.library.libraryGraph
@@ -57,7 +64,9 @@ import dev.appgym.ui.theme.RailTabShape
 import dev.appgym.ui.theme.gym
 import dev.appgym.ui.tools.toolsGraph
 import dev.appgym.ui.workout.RestBar
+import dev.appgym.ui.workout.openWorkout
 import dev.appgym.ui.workout.workoutGraph
+import kotlinx.coroutines.channels.ReceiveChannel
 
 private class Tab(val route: Any, val label: String, val icon: ImageVector)
 
@@ -72,15 +81,18 @@ private val tabs = listOf(
 /** Altura de la barra inferior de Inicio; la muesca lateral apoya justo encima en todas las secciones. */
 private val RailBottomOffset = 61.dp
 
+private fun tabOf(destination: NavDestination?) = tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
+
 /** Navegación con muesca lateral de iconos integrada en el borde derecho y descanso común abajo. */
 @Composable
-fun AppNav() {
+fun AppNav(openWorkout: ReceiveChannel<Unit>) {
     val nav = rememberNavController()
     val destination = nav.currentBackStackEntryAsState().value?.destination
-    val current = tabs.firstOrNull { destination?.hasRoute(it.route::class) == true }
+    val current = tabOf(destination)
     val isHome = current?.route == HomeRoute
 
-    val rest by LocalContext.current.app.restTimer.state.collectAsStateWithLifecycle()
+    val app = LocalContext.current.app
+    val rest by app.restTimer.state.collectAsStateWithLifecycle()
     val railInset = if (current != null) 54.dp else 0.dp
 
     CompositionLocalProvider(LocalRailInset provides railInset) {
@@ -96,6 +108,14 @@ fun AppNav() {
                     modifier = Modifier.fillMaxSize(),
                     enterTransition = { fadeIn() },
                     exitTransition = { fadeOut() },
+                    // Tocar una pestaña también es un pop: se funde; volver de una pantalla la saca por la derecha.
+                    popEnterTransition = { if (tabOf(initialState.destination) != null) fadeIn() else EnterTransition.None },
+                    popExitTransition = {
+                        if (tabOf(initialState.destination) != null) fadeOut() else slideOutHorizontally(tween(BackMillis)) { it }
+                    },
+                    // Con gesto lo pinta BackLayer.
+                    predictivePopEnterTransition = { EnterTransition.None },
+                    predictivePopExitTransition = { ExitTransition.KeepUntilTransitionsFinished },
                 ) {
                     homeGraph(nav)
                     programsGraph(nav)
@@ -130,6 +150,8 @@ fun AppNav() {
             rest?.let { RestBar(it, padBottom = true) }
         }
     }
+
+    LaunchedEffect(Unit) { for (tap in openWorkout) app.notifier.target()?.let(nav::openWorkout) }
 }
 
 @Composable

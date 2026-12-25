@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,10 +47,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.Workout
@@ -97,11 +99,8 @@ private class WorkoutVm(val app: App, id: Long) : ViewModel() {
 /** Mantiene la pantalla encendida mientras se entrena, si así está en Ajustes. */
 @Composable
 internal fun KeepScreenOn(enabled: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(enabled) {
-        view.keepScreenOn = enabled
-        onDispose { view.keepScreenOn = false }
-    }
+    // El modificador lleva la cuenta: con el gesto atrás se componen y desechan otras pantallas que también lo piden.
+    if (enabled) Spacer(Modifier.keepScreenOn())
 }
 
 @Composable
@@ -117,7 +116,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
     val workout = data.workout
     val active = workout.status == WorkoutStatus.ACTIVE
     KeepScreenOn(active && settings.keepScreenOn)
-    if (active) AskNotifications()
+    if (active) AskNotifications(app)
 
     fun again(status: WorkoutStatus, at: Long) {
         scope.launch { app.workouts.repeat(id, status, at)?.let { nav.navigate(WorkoutRoute(it)) } }
@@ -251,10 +250,15 @@ private enum class WorkoutDialog { Delete, Rename, Date, Time, Finish }
 private fun Workout.movedTo(start: Long) = copy(startedAt = start, finishedAt = finishedAt?.let { it + (start - startedAt) })
 
 @Composable
-private fun AskNotifications() {
+private fun AskNotifications(app: App) {
     if (Build.VERSION.SDK_INT < 33) return
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    LaunchedEffect(Unit) { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    // El entreno ya ha empezado cuando se pide: hay que publicar su notificación al concederlo.
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) app.scope.launch { app.notifier.update() }
+    }
+    val owner = LocalLifecycleOwner.current
+    // Asomar por detrás durante el gesto atrás no debe abrir el diálogo del permiso.
+    LaunchedEffect(Unit) { owner.lifecycle.withResumed { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
 }
 
 @Composable

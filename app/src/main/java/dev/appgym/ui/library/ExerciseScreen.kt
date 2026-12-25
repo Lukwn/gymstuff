@@ -51,11 +51,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.Exercise
+import dev.appgym.data.db.SetRow
+import dev.appgym.data.repo.AppSettings
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Metric
 import dev.appgym.domain.WeightUnit
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.MuscleMap
@@ -74,20 +77,26 @@ import dev.appgym.ui.theme.SlantLeftShape
 import dev.appgym.ui.theme.SlantParallelogramShape
 import dev.appgym.ui.theme.SlantRightShape
 import dev.appgym.ui.theme.gym
+import dev.appgym.ui.workout.noPadding
+import dev.appgym.ui.workout.pastSessions
+import dev.appgym.ui.workout.weightStepKg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
-private class ExerciseDetail(val exercise: Exercise, val bestOneRm: Double?, val unit: WeightUnit)
+private class ExerciseDetail(
+    val exercise: Exercise,
+    val sessions: List<List<SetRow>>,
+    val bestOneRm: Double?,
+)
 
 private class ExerciseVm(val app: App, id: Long) : ViewModel() {
     val detail = combine(
         app.db.exercises().observe(id),
         app.db.workouts().setRowsOf(id),
-        app.settings.state,
-    ) { exercise, rows, settings ->
-        exercise?.let { ExerciseDetail(it, Metric.ONE_REP_MAX.ofSession(rows), settings.weightUnit) }
+    ) { exercise, rows ->
+        exercise?.let { ExerciseDetail(it, pastSessions(rows), Metric.ONE_REP_MAX.ofSession(rows)) }
     }.flowOn(Dispatchers.Default).state(null)
 }
 
@@ -95,6 +104,7 @@ private class ExerciseVm(val app: App, id: Long) : ViewModel() {
 internal fun ExerciseScreen(nav: NavController, id: Long) {
     val vm = appViewModel { ExerciseVm(it, id) }
     val current by vm.detail.collectAsStateWithLifecycle()
+    val settings by vm.app.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     /** Veces usado; distinto de null = pidiendo confirmación para eliminar. */
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -125,7 +135,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             })
         },
         bottomBar = {
-            ResultsBar(detail.bestOneRm, detail.unit) { nav.navigate(ExerciseStatsRoute(id)) }
+            ResultsBar(detail.bestOneRm, settings.weightUnit) { nav.navigate(ExerciseStatsRoute(id)) }
         },
     ) { padding ->
         val steps = remember(exercise.instructions) { exercise.instructions.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
@@ -134,6 +144,9 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             exercise.photoPath?.let { item { ExercisePhoto(it, exercise.name) } }
             item { Muscles(exercise) }
             item { Facts(exercise) }
+            if (exercise.tracks.weight) item {
+                WeightStepPanel(exercise.weightStepKg, detail.sessions, settings) { app.scope.launch { dao.setWeightStep(id, it) } }
+            }
             if (steps.isNotEmpty()) item { SectionTitle("Técnica") }
             itemsIndexed(steps) { i, step ->
                 Row(
@@ -178,6 +191,33 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             }
             nav.popBackStack()
         }
+    }
+}
+
+private val weightSteps = listOf(0.5, 1.0, 1.25, 2.0, 2.5, 4.0, 5.0, 10.0, 20.0)
+
+/** [onPick] recibe kg; null = automático. */
+@Composable
+private fun WeightStepPanel(own: Double?, sessions: List<List<SetRow>>, settings: AppSettings, onPick: (Double?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val unit = settings.weightUnit
+    val automatic = remember(sessions, settings) { weightStepKg(null, sessions, settings) }
+    val value = if (own != null) Fmt.weight(own, unit) else "Automático (${Fmt.weight(automatic, unit)})"
+    Panel(padding = noPadding) {
+        ListRow(
+            "Salto de peso",
+            detail = "Para las sugerencias y los botones − y +",
+            trailing = {
+                Box {
+                    Text(value, style = MaterialTheme.typography.titleSmall)
+                    OptionMenu(
+                        open, { open = false }, weightSteps, { "${Fmt.num(it)} ${unit.label}" },
+                        { picked -> onPick(picked?.let { Fmt.toKg(it, unit) }) }, none = "Automático",
+                    )
+                }
+            },
+            onClick = { open = true },
+        )
     }
 }
 

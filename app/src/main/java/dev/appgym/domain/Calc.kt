@@ -1,5 +1,8 @@
 package dev.appgym.domain
 
+/** Rango de repeticiones de un objetivo. */
+data class RepRange(val min: Int, val max: Int)
+
 /** Fórmulas puras de entrenamiento. Pesos en kg. */
 object Calc {
     /** 1RM estimado (Epley). Con una repetición es el propio peso; por encima de 15 no es fiable. */
@@ -14,6 +17,23 @@ object Calc {
     /** Nº de series de un objetivo como "4x8-10" o "3 × 12". */
     fun targetSets(target: String): Int? =
         Regex("""^\s*(\d{1,2})\s*[xX×*]""").find(target)?.groupValues?.get(1)?.toInt()?.takeIf { it in 1..20 }
+
+    private val repsTarget = Regex("""^\s*\d{1,2}\s*[xX×*]\s*(\d{1,3})(?:\s*(?:-|–|a)\s*(\d{1,3}))?""")
+
+    /** Lo que, detrás de las cifras, las convierte en tiempo, distancia, lista de series o decimales. */
+    private val notReps = Regex(
+        """^(?:\d|\s*[/+\-–'"’″]|\s*[.,]\s*\d|\s*(?:s|sec|seg|segs|segundos?|min|mins|minutos?|m|metros?|km|h)(?!\p{L}))""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Repeticiones de un objetivo como "3x8-10"; null si no habla de repeticiones o no se entiende. */
+    fun targetReps(target: String): RepRange? {
+        val match = repsTarget.find(target) ?: return null
+        if (notReps.containsMatchIn(target.substring(match.range.last + 1))) return null
+        val min = match.groupValues[1].toInt()
+        val max = match.groupValues[2].toIntOrNull() ?: min
+        return if (min in 1..max) RepRange(min, max) else null
+    }
 }
 
 /** Mejores marcas de un ejercicio. Las series de calentamiento no cuentan. */

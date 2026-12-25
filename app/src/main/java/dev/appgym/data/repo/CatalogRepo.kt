@@ -36,6 +36,7 @@ class CatalogRepo(private val context: Context, private val db: AppDatabase) {
             f.copy(
                 id = old.id, tracks = old.tracks, isFavorite = old.isFavorite, isArchived = old.isArchived,
                 note = old.note, photoPath = old.photoPath, importKey = old.importKey,
+                weightStepKg = old.weightStepKg, stallMutedAt = old.stallMutedAt,
             ).takeIf { it != old }
         })
         prefs.edit().putLong("stamp", stamp).apply()

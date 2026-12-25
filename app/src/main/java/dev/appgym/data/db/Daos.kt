@@ -43,6 +43,12 @@ interface ExerciseDao {
     @Update
     suspend fun updateAll(e: List<Exercise>)
 
+    @Query("UPDATE exercise SET weightStepKg = :kg WHERE id = :id")
+    suspend fun setWeightStep(id: Long, kg: Double?)
+
+    @Query("UPDATE exercise SET stallMutedAt = :at WHERE id = :id")
+    suspend fun muteStall(id: Long, at: Long)
+
     @Delete
     suspend fun delete(e: Exercise)
 }
@@ -72,6 +78,9 @@ interface ProgramDao {
     @Transaction
     @Query("SELECT * FROM plan_exercise WHERE id = :id")
     fun observePlan(id: Long): Flow<PlanExerciseFull?>
+
+    @Query("SELECT target FROM plan_exercise WHERE exerciseId = :exerciseId AND target != ''")
+    fun targetsOf(exerciseId: Long): Flow<List<String>>
 
     @Query("SELECT COUNT(*) FROM program")
     suspend fun count(): Int
@@ -110,6 +119,11 @@ interface WorkoutDao {
     @Transaction
     @Query("SELECT * FROM workout WHERE id = :id")
     suspend fun get(id: Long): WorkoutFull?
+
+    /** Para exportar el historial. */
+    @Transaction
+    @Query("SELECT * FROM workout WHERE startedAt >= :from AND status != 'PLANNED' ORDER BY startedAt, id")
+    suspend fun since(from: Long): List<WorkoutFull>
 
     /** Veces anteriores (con series) de un ejercicio en entrenos terminados, la más reciente primero. */
     @Transaction

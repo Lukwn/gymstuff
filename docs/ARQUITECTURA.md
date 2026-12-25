@@ -10,7 +10,8 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager y notificación |
+| `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
@@ -23,8 +24,16 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 - Unidades guardadas: kg, cm, metros, segundos, epoch ms. Se convierten solo al mostrar o leer, con `Fmt`.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Las series de un ejercicio con igual `setGroup` cuentan como una (`seriesCount`, `bySeries`); volumen y récords suman todas.
+- Comparar con la última vez: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
+  Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
+- Progresión (`domain/Progression.kt`): la sugerencia compara con la misma serie de la última vez (doble progresión sobre
+  el rango de `Calc.targetReps`). Parón de 14 días repite y de 28 baja. El salto es el del ejercicio, el visto en el
+  historial o el de Ajustes (`ui/workout/SuggestionLine.kt`).
+- Estancado: ni la mejor marca ni el total de las 4 últimas sesiones superan a las 4 anteriores; `ui/home/Common.kt`
+  aplica las exclusiones. Volumen semanal por músculo: `muscleWeeks` en `domain/Stats.kt`.
+- Un campo personal nuevo en `Exercise` hay que conservarlo en `CatalogRepo.sync` o se borra al actualizar la app.
 
 ## Fichero de rutina
 
@@ -47,6 +56,29 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
 - Cada ejercicio se busca por `key` y luego por nombre (sin mayúsculas ni tildes). Si no existe y trae `name` y
   `muscle`, se crea como propio; si no, se omite y se avisa.
 
+## Exportar el historial
+
+Excel, CSV (una fila por serie), JSON, página web y Markdown (resumen para un chat de IA). Los resúmenes solo cuentan
+entrenos `DONE`; uno en curso con series se lista marcado. Notas, medidas y notas personales van apagadas por defecto
+y no se recuerda la elección.
+
+El JSON es el formato `gymstuff-historial`, versión 1:
+
+    {"format": "gymstuff-historial", "version": 1, "exportedAt", "period": {"from", "to"},
+     "units": {"weight": "kg", "distance": "m", "time": "s", "length": "cm"},
+     "included": {"workoutNotes", "measures", "personalNotes"},
+     "exercises": [{"id", "key", "name", "nameEn", "muscle", "secondary", "equipment", "category", "note"}],
+     "workouts": [{"id", "name", "routine", "status", "startedAt", "finishedAt", "durationSec", "workSets", "volumeKg",
+       "note", "exercises": [{"exerciseId", "name", "target", "superset", "note",
+         "sets": [{"weightKg", "reps", "timeSec", "distanceM", "effort", "warmup", "group", "completedAt", "note"}]}]}],
+     "measures": [{"type", "value", "unit", "measuredAt", "note"}],
+     "personalNotes": [{"title", "text", "updatedAt"}]}
+
+- Todas las claves están siempre; `null` = sin dato o no incluido (`measures`, `personalNotes` y las notas).
+- Unidades fijas, sin depender de Ajustes. Fechas ISO-8601 con desfase; `from` y `to`, `yyyy-MM-dd`.
+- `status`, `effort`, `muscle`, `secondary`, `equipment`, `category` y `type` son nombres de enum. `effort` es `null` en un calentamiento.
+- Un cambio incompatible sube `version`.
+
 ## Reglas de código
 
 - Cada pantalla: `@Composable private fun XxxScreen(...)` y, si lee datos, un `ViewModel` en el mismo fichero creado con
@@ -55,10 +87,13 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
 - Toda pantalla usa `Screen(title, onBack, ...)` y aplica el `PaddingValues` recibido como `contentPadding` de su `LazyColumn`.
 - Navegar: `nav.navigate(ProgramRoute(id))`; leer: `composable<ProgramRoute> { it.toRoute<ProgramRoute>() }`.
   Tras borrar o guardar, `nav.popBackStack()`.
+- Gesto atrás: rutas con `composable` de `ui/nav` (no el de androidx) y pantallas sin ruta con `Subscreen`.
+  `BackHandler` solo si de verdad retiene.
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
-  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`.
-- Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo y récords). Nada de `Color(0x...)` en pantallas.
+  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`, `Subscreen`.
+- Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
+  Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.
 - Código y ficheros pequeños, sin capas ni abstracciones de más. Comentarios solo para lo que no se ve en el código.
 
@@ -80,8 +115,9 @@ en Barlow.
   duración/descanso, añadir en calendario, categorías de ficha, filtro), sustituye etiquetas repetitivas; las acciones
   principales y contadores ambiguos mantienen su verbo o unidad.
 - **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más, colores de esfuerzo
-  reconocibles (`MaterialTheme.gym.effort`) y sin tarjetas dentro de tarjetas. Textos en tuteo, mayúscula solo inicial,
-  sin signos de exclamación. Los estados vacíos dicen qué hacer. Borrar datos pide confirmación.
+  reconocibles (`MaterialTheme.gym.effort`), carga por músculo en cuatro pasos de brasa (`MaterialTheme.gym.load`) y sin
+  tarjetas dentro de tarjetas. Textos en tuteo, mayúscula solo inicial, sin signos de exclamación. Los estados vacíos
+  dicen qué hacer. Borrar datos pide confirmación.
 
 ## Propiedad intelectual
 

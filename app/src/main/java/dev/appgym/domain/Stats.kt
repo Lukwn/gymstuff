@@ -179,6 +179,26 @@ private val mainGroups =
 /** Grupos principales que se quedan sin trabajo. */
 fun missingGroups(sets: Map<Muscle, Double>): List<Muscle> = mainGroups.filter { (sets[it] ?: 0.0) <= 0 }
 
+private const val AVERAGE_WEEKS = 4L
+
+/** Series de un músculo en la semana en curso y media de las anteriores; null sin semanas con que comparar. */
+data class MuscleWeek(val muscle: Muscle, val sets: Double, val average: Double?)
+
+/** [series] tiene una entrada por serie efectiva. De más a menos esta semana y luego en la media. */
+fun muscleWeeks(series: List<Triple<LocalDate, Muscle, List<Muscle>>>, today: LocalDate, firstDay: Int): List<MuscleWeek> {
+    val done = series.filter { it.first <= today }
+    val current = weekStart(today, firstDay)
+    val first = done.minOfOrNull { it.first } ?: return emptyList()
+    val weeks = if (first < current) ChronoUnit.WEEKS.between(weekStart(first, firstDay), current).coerceAtMost(AVERAGE_WEEKS) else 0
+    fun sets(range: (LocalDate) -> Boolean) = muscleSets(done.filter { range(it.first) }.map { it.second to it.third })
+    val now = sets { it >= current }
+    val from = current.minusWeeks(weeks)
+    val before = sets { it >= from && it < current }
+    return (now.keys + before.keys)
+        .map { MuscleWeek(it, now[it] ?: 0.0, if (weeks > 0) (before[it] ?: 0.0) / weeks else null) }
+        .sortedWith(compareByDescending<MuscleWeek> { it.sets }.thenByDescending { it.average ?: 0.0 })
+}
+
 private val marks = Regex("\\p{Mn}+")
 
 private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
