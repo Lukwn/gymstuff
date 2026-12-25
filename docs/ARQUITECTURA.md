@@ -11,7 +11,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager y notificación |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
@@ -24,6 +24,8 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 - Unidades guardadas: kg, cm, metros, segundos, epoch ms. Se convierten solo al mostrar o leer, con `Fmt`.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Las series de un ejercicio con igual `setGroup` cuentan como una (`seriesCount`, `bySeries`); volumen y récords suman todas.
+- Comparar con la última vez: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
+  Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
 

@@ -73,7 +73,13 @@ class WorkoutRepo(private val db: AppDatabase) {
         }
     }
 
-    suspend fun addSet(set: WorkoutSet): Long = dao.insertSet(set)
+    /** Con [grouped], la serie se junta con la última de [sets], las que ya tiene el ejercicio. */
+    suspend fun addSet(set: WorkoutSet, sets: List<WorkoutSet> = emptyList(), grouped: Boolean = false): Long = db.withTransaction {
+        // La nueva aún no tiene id: es la única con 0.
+        val (added, others) = (if (grouped) joinWithPrevious(sets + set, set) else emptyList()).partition { it.id == 0L }
+        dao.updateSets(others)
+        dao.insertSet(added.firstOrNull() ?: set)
+    }
 
     private companion object {
         const val DEFAULT_LENGTH_MS = 60 * 60 * 1000L
