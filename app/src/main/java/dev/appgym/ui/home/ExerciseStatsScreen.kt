@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,12 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -32,7 +35,9 @@ import dev.appgym.data.db.SetRow
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Metric
 import dev.appgym.domain.Period
+import dev.appgym.domain.Stall
 import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.bestForReps
 import dev.appgym.domain.bestSet
 import dev.appgym.ui.components.ChartPoint
@@ -69,6 +74,7 @@ private class ExerciseData(
     val records: List<Record>,
     val byReps: List<Record>,
     val unit: WeightUnit,
+    val stall: Stall<SetRow>?,
 )
 
 private fun show(metric: Metric, value: Double, unit: WeightUnit): String = when (metric) {
@@ -79,10 +85,10 @@ private fun show(metric: Metric, value: Double, unit: WeightUnit): String = when
     Metric.DISTANCE -> Fmt.distance(value)
 }
 
-private class ExerciseStatsVm(app: App, id: Long) : ViewModel() {
+private class ExerciseStatsVm(val app: App, id: Long) : ViewModel() {
     val state = combine(
-        app.db.exercises().observe(id), app.db.workouts().setRowsOf(id), app.settings.state,
-    ) { exercise, rows, settings ->
+        app.db.exercises().observe(id), app.db.workouts().setRowsOf(id), app.db.workouts().headers(), app.settings.state,
+    ) { exercise, rows, headers, settings ->
         val unit = settings.weightUnit
         val sessions = rows.groupBy { it.workoutId }.values.toList()
         ExerciseData(
@@ -105,6 +111,10 @@ private class ExerciseStatsVm(app: App, id: Long) : ViewModel() {
                 }
             },
             unit = unit,
+            stall = exercise?.let {
+                val trained = headers.filter { w -> w.status == WorkoutStatus.DONE }.map { w -> Fmt.localDate(w.startedAt) }
+                stallOf(it, rows, trained, LocalDate.now())
+            },
         )
     }.flowOn(Dispatchers.Default).state(null)
 }
@@ -138,6 +148,7 @@ internal fun ExerciseStatsScreen(nav: NavController, id: Long) {
                         ListRow(Fmt.day(s.startedAt), detail = s.sets, onClick = { nav.navigate(WorkoutResultsRoute(s.workoutId)) })
                     }
                     1 -> {
+                        data.stall?.let { stall -> item { StallPanel(stall.best, data.unit) { muteStall(vm.app, id) } } }
                         val shown = metric?.takeIf { it in data.progress } ?: data.progress.keys.firstOrNull()
                         if (shown == null) item {
                             EmptyState(Icons.Outlined.FitnessCenter, "Sin datos que dibujar", "Anota peso, repeticiones, tiempo o distancia en tus series.")
@@ -171,6 +182,18 @@ internal fun ExerciseStatsScreen(nav: NavController, id: Long) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StallPanel(best: SetRow, unit: WeightUnit, onIgnore: () -> Unit) {
+    Panel {
+        Text("Sin mejorar en tus 4 últimas sesiones", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Mejor serie: ${Fmt.set(best, unit)} · ${Fmt.day(best.startedAt)}",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onIgnore, Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text("Ignorar") }
     }
 }
 

@@ -1,6 +1,7 @@
 package dev.appgym.ui.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -31,8 +32,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.Exercise
+import dev.appgym.data.db.SetRow
+import dev.appgym.data.repo.AppSettings
+import dev.appgym.domain.Fmt
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.MuscleMap
@@ -46,16 +51,25 @@ import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
+import dev.appgym.ui.workout.noPadding
+import dev.appgym.ui.workout.pastSessions
+import dev.appgym.ui.workout.weightStepKg
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private class ExerciseVm(val app: App, id: Long) : ViewModel() {
     val exercise = app.db.exercises().observe(id).state(null)
+    val sessions = app.db.workouts().setRowsOf(id).map(::pastSessions).flowOn(Dispatchers.Default).state(null)
 }
 
 @Composable
 internal fun ExerciseScreen(nav: NavController, id: Long) {
     val vm = appViewModel { ExerciseVm(it, id) }
     val current by vm.exercise.collectAsStateWithLifecycle()
+    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val settings by vm.app.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     /** Veces usado; distinto de null = pidiendo confirmación para eliminar. */
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -98,6 +112,9 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             item { Muscles(exercise) }
             item { SectionTitle("Ficha") }
             item { Facts(exercise) }
+            if (exercise.tracks.weight) item {
+                WeightStepPanel(exercise.weightStepKg, sessions, settings) { app.scope.launch { dao.setWeightStep(id, it) } }
+            }
             if (steps.isNotEmpty()) item { SectionTitle("Técnica") }
             itemsIndexed(steps) { i, step ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -134,6 +151,37 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             }
             nav.popBackStack()
         }
+    }
+}
+
+private val weightSteps = listOf(0.5, 1.0, 1.25, 2.0, 2.5, 4.0, 5.0, 10.0, 20.0)
+
+/** [onPick] recibe kg; null = automático. */
+@Composable
+private fun WeightStepPanel(own: Double?, sessions: List<List<SetRow>>?, settings: AppSettings, onPick: (Double?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val unit = settings.weightUnit
+    val automatic = remember(sessions, settings) { sessions?.let { weightStepKg(null, it, settings) } }
+    val value = when {
+        own != null -> Fmt.weight(own, unit)
+        automatic != null -> "Automático (${Fmt.weight(automatic, unit)})"
+        else -> "Automático"
+    }
+    Panel(padding = noPadding) {
+        ListRow(
+            "Salto de peso",
+            detail = "Para las sugerencias y los botones − y +",
+            trailing = {
+                Box {
+                    Text(value, style = MaterialTheme.typography.titleSmall)
+                    OptionMenu(
+                        open, { open = false }, weightSteps, { "${Fmt.num(it)} ${unit.label}" },
+                        { picked -> onPick(picked?.let { Fmt.toKg(it, unit) }) }, none = "Automático",
+                    )
+                }
+            },
+            onClick = { open = true },
+        )
     }
 }
 

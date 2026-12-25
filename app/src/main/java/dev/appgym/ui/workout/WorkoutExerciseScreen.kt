@@ -357,6 +357,7 @@ private fun SetEditor(
     val unit = settings.weightUnit
     val tracks = row.entry.tracks
     val focus = LocalFocusManager.current
+    val advice = rememberAdvice(row, settings)
     val haptic = LocalHapticFeedback.current
     // Se rellena otra vez al guardar o al elegir una serie para editar.
     val stamp = listOf(row.entry.id, seed?.id, editing?.id)
@@ -381,7 +382,15 @@ private fun SetEditor(
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = zero, bottomEnd = zero), shadowElevation = 8.dp) {
         Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (tracks.weight) NumberStepper("Peso, ${unit.label}", weight, settings.weightStep, { weight = it })
+            advice?.suggestion?.takeIf { editing == null }?.let { s ->
+                SuggestionLine(s, unit) {
+                    s.weightKg?.let { weight = Fmt.parse(Fmt.num(it * unit.perKg)) }
+                    reps = s.reps.toDouble()
+                    if (effort == Effort.WARMUP.value) effort = null
+                }
+            }
+            val weightStep = advice?.stepKg?.let { Fmt.parse(Fmt.num(it * unit.perKg)) } ?: settings.weightStep
+            if (tracks.weight) NumberStepper("Peso, ${unit.label}", weight, weightStep, { weight = it })
             if (tracks.reps) NumberStepper("Repeticiones", reps, settings.repsStep, { reps = it })
             if (tracks.time) NumberStepper("Tiempo, min", minutes, settings.timeStepSec / 60.0, { minutes = it })
             if (tracks.distance) NumberStepper("Distancia, m", distance, settings.distanceStepM, { distance = it })

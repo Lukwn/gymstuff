@@ -3,6 +3,7 @@ package dev.appgym.ui.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -24,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.Exercise
+import dev.appgym.data.db.SetRow
 import dev.appgym.domain.Bucket
 import dev.appgym.domain.DateRange
 import dev.appgym.domain.Fmt
@@ -35,6 +38,7 @@ import dev.appgym.domain.weekStart
 import dev.appgym.ui.components.Bar
 import dev.appgym.ui.components.BarChart
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MuscleBadge
@@ -61,14 +65,18 @@ private const val TOP = 10
 
 private class TopExercise(val exercise: Exercise, val sessions: Int, val oneRepMax: Double?)
 
+private class Stalled(val exercise: Exercise, val best: SetRow, val lastAt: Long)
+
 private class ProgressData(
     val recent: List<WorkoutItem>,
     val weeks: List<Bar>,
     val top: List<TopExercise>,
+    /** El entrenado más recientemente primero. */
+    val stalled: List<Stalled>,
     val unit: WeightUnit,
 )
 
-private class ProgressVm(app: App) : ViewModel() {
+private class ProgressVm(val app: App) : ViewModel() {
     val state = combine(
         app.db.workouts().headers(), app.db.workouts().setRows(), app.db.exercises().all(), app.settings.state,
     ) { headers, rows, exercises, settings ->
@@ -76,6 +84,7 @@ private class ProgressVm(app: App) : ViewModel() {
         val today = LocalDate.now()
         val range = DateRange(weekStart(today, settings.firstDayOfWeek).minusWeeks(WEEKS - 1), today)
         val byId = exercises.associateBy { it.id }
+        val trained = items.doneSessions.map { it.date }
         ProgressData(
             recent = items.filter { it.workout.status == WorkoutStatus.DONE }.take(3),
             weeks = grouped(items.doneSessions, range, Bucket.WEEK, settings.firstDayOfWeek).map { (start, t) ->
@@ -89,6 +98,12 @@ private class ProgressVm(app: App) : ViewModel() {
                 .mapNotNull { (id, sessions, sets) ->
                     byId[id]?.let { TopExercise(it, sessions, Metric.ONE_REP_MAX.ofSession(sets)) }
                 },
+            stalled = rows.groupBy { it.exerciseId }
+                .mapNotNull { (id, sets) ->
+                    val exercise = byId[id] ?: return@mapNotNull null
+                    stallOf(exercise, sets, trained, today)?.let { Stalled(exercise, it.best, sets.last().startedAt) }
+                }
+                .sortedByDescending { it.lastAt },
             unit = settings.weightUnit,
         )
     }.flowOn(Dispatchers.Default).state(null)
@@ -115,6 +130,25 @@ internal fun ProgressScreen(nav: NavController) {
                     Panel {
                         BarChart(data.weeks, "Volumen por semana", format = { "${Fmt.big(it)} ${data.unit.label}" })
                     }
+                }
+            }
+            if (data.stalled.isNotEmpty()) {
+                item { SectionTitle("Sin mejorar") }
+                item {
+                    Text(
+                        "Tus 4 últimas sesiones no superan a las 4 anteriores.",
+                        Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                items(data.stalled, key = { "s${it.exercise.id}" }) { s ->
+                    ListRow(
+                        s.exercise.name,
+                        detail = "Mejor serie: ${Fmt.set(s.best, data.unit)} · ${Fmt.day(s.best.startedAt)}",
+                        leading = { MuscleBadge(s.exercise.muscle) },
+                        trailing = { TextButton({ muteStall(vm.app, s.exercise.id) }) { Text("Ignorar") } },
+                        onClick = { nav.navigate(ExerciseStatsRoute(s.exercise.id)) },
+                    )
                 }
             }
             item { SectionTitle("Seguimiento") }
