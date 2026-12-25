@@ -113,6 +113,8 @@ data class GymColors(
     val high: Color,
     val max: Color,
     val record: Color,
+    /** Carga por músculo, de menos a más. */
+    val load: List<Color>,
 ) {
     fun effort(e: Effort): Color = when (e) {
         Effort.WARMUP -> warmup
@@ -126,10 +128,12 @@ data class GymColors(
 private val LightGym = GymColors(
     warmup = Color(0xFF7C86A3), low = Color(0xFF1F9D7A), medium = Color(0xFFB98900),
     high = Color(0xFFDB6A1E), max = Color(0xFFCB2F3F), record = Color(0xFFB07A00),
+    load = listOf(Color(0xFFE89D3C), Color(0xFFDA7226), Color(0xFFB8441A), Color(0xFF7A2410)),
 )
 private val DarkGym = GymColors(
     warmup = Color(0xFF8E98B8), low = Color(0xFF4FC9A4), medium = Color(0xFFF0C04A),
     high = Color(0xFFFF9A5A), max = Color(0xFFFF6F7D), record = Color(0xFFFFCF5C),
+    load = listOf(Color(0xFFAC4B22), Color(0xFFDE6C26), Color(0xFFF89B3C), Color(0xFFFFD28A)),
 )
 
 private val LocalGymColors = staticCompositionLocalOf { LightGym }

@@ -67,6 +67,10 @@ data class Exercise(
     val photoPath: String? = null,
     val gymupId: Int? = null,
     val importKey: String? = null,
+    /** Salto de peso propio; null = se deduce del historial. */
+    val weightStepKg: Double? = null,
+    /** Cuándo se ignoró el aviso de estancamiento. */
+    val stallMutedAt: Long? = null,
 ) {
     val isCustom: Boolean get() = catalogKey == null
 }

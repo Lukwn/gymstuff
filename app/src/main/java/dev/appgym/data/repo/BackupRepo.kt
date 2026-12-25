@@ -20,6 +20,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -249,6 +250,8 @@ class BackupRepo(private val app: App) {
         val oldDb = File(staging, "anterior.db")
         val oldPhotos = File(staging, "fotos-anteriores")
         app.restTimer.stop()
+        // La notificación observa la base: leerla ya cerrada tumbaría la app a mitad de la sustitución.
+        runBlocking { app.notifier.stop() }
         app.db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
         app.db.close()
         // Desde aquí la base está cerrada: pase lo que pase hay que reiniciar.

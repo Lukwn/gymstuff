@@ -116,7 +116,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
     val workout = data.workout
     val active = workout.status == WorkoutStatus.ACTIVE
     KeepScreenOn(active && settings.keepScreenOn)
-    if (active) AskNotifications()
+    if (active) AskNotifications(app)
 
     fun again(status: WorkoutStatus, at: Long) {
         scope.launch { app.workouts.repeat(id, status, at)?.let { nav.navigate(WorkoutRoute(it)) } }
@@ -250,9 +250,12 @@ private enum class WorkoutDialog { Delete, Rename, Date, Time, Finish }
 private fun Workout.movedTo(start: Long) = copy(startedAt = start, finishedAt = finishedAt?.let { it + (start - startedAt) })
 
 @Composable
-private fun AskNotifications() {
+private fun AskNotifications(app: App) {
     if (Build.VERSION.SDK_INT < 33) return
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // El entreno ya ha empezado cuando se pide: hay que publicar su notificación al concederlo.
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) app.scope.launch { app.notifier.update() }
+    }
     val owner = LocalLifecycleOwner.current
     // Asomar por detrás durante el gesto atrás no debe abrir el diálogo del permiso.
     LaunchedEffect(Unit) { owner.lifecycle.withResumed { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) } }
