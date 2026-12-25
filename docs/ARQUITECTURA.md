@@ -28,6 +28,12 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
   Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
+- Progresión (`domain/Progression.kt`): la sugerencia compara con la misma serie de la última vez (doble progresión sobre
+  el rango de `Calc.targetReps`). Parón de 14 días repite y de 28 baja. El salto es el del ejercicio, el visto en el
+  historial o el de Ajustes (`ui/workout/SuggestionLine.kt`).
+- Estancado: ni la mejor marca ni el total de las 4 últimas sesiones superan a las 4 anteriores; `ui/home/Common.kt`
+  aplica las exclusiones. Volumen semanal por músculo: `muscleWeeks` en `domain/Stats.kt`.
+- Un campo personal nuevo en `Exercise` hay que conservarlo en `CatalogRepo.sync` o se borra al actualizar la app.
 
 ## Fichero de rutina
 

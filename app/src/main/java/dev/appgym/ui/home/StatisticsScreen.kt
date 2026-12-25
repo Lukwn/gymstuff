@@ -6,14 +6,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +30,7 @@ import dev.appgym.domain.DateRange
 import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Muscle
+import dev.appgym.domain.MuscleWeek
 import dev.appgym.domain.Period
 import dev.appgym.domain.Totals
 import dev.appgym.domain.WeightUnit
@@ -32,6 +39,7 @@ import dev.appgym.domain.grouped
 import dev.appgym.domain.bySeries
 import dev.appgym.domain.isWork
 import dev.appgym.domain.muscleSets
+import dev.appgym.domain.muscleWeeks
 import dev.appgym.domain.totals
 import dev.appgym.ui.components.Bar
 import dev.appgym.ui.components.BarChart
@@ -60,6 +68,8 @@ private class StatsData(
     val bucket: Bucket,
     val charts: List<Chart>,
     val muscles: Map<Muscle, Double>,
+    /** No depende del periodo. */
+    val weeks: List<MuscleWeek>,
     val unit: WeightUnit,
 )
 
@@ -100,6 +110,11 @@ private class StatisticsVm(app: App) : ViewModel() {
                 chart("Series", "") { it.sets.toDouble() },
             ),
             muscles = muscleSets(rows.filter { it.isWork && it.workoutId in ids }.bySeries().map { it.first().muscle to it.first().secondary }),
+            weeks = muscleWeeks(
+                rows.filter { it.isWork }.bySeries().map { it.first() }
+                    .map { Triple(Fmt.localDate(it.startedAt), it.muscle, it.secondary) },
+                today, settings.firstDayOfWeek,
+            ),
             unit = unit,
         )
     }.flowOn(Dispatchers.Default).state(null)
@@ -139,8 +154,34 @@ internal fun StatisticsScreen(nav: NavController) {
                     }
                 }
             }
+            if (data.weeks.isNotEmpty()) item {
+                SectionTitle("Esta semana por músculo")
+                WeekPanel(data.weeks)
+            }
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+}
+
+@Composable
+private fun WeekPanel(weeks: List<MuscleWeek>) {
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable fun line(name: String, sets: String, average: String, style: TextStyle, color: Color = Color.Unspecified) = Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
+    ) {
+        Text(name, Modifier.weight(1f), style = style, color = color)
+        Text(sets, Modifier.width(96.dp), style = style, color = color, textAlign = TextAlign.End)
+        Text(average, Modifier.width(64.dp), style = style, color = color, textAlign = TextAlign.End)
+    }
+    Panel {
+        line("", "Esta semana", "Media", MaterialTheme.typography.labelMedium, soft)
+        weeks.forEach { w ->
+            line(w.muscle.label, Fmt.num(w.sets, 1), w.average?.let { Fmt.num(it, 1) } ?: "—", MaterialTheme.typography.bodyMedium)
+        }
+        Text(
+            "Media de las 4 semanas anteriores. No depende del periodo elegido.",
+            Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = soft,
+        )
     }
 }
 
