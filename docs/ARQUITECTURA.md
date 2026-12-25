@@ -90,14 +90,16 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
   `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`.
-- Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo y récords). Nada de `Color(0x...)` en pantallas.
+- Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
+  Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.
 - Código y ficheros pequeños, sin capas ni abstracciones de más. Comentarios solo para lo que no se ve en el código.
 
 ## Diseño
 
 Moderno y sobrio. Cifras grandes en Barlow Condensed (`display*`, `headline*`), texto en Barlow. Un azul cobalto para la
-acción principal; el resto, neutro. Los colores de esfuerzo son datos, no decoración. Una acción principal por pantalla.
+acción principal; el resto, neutro. Los colores de esfuerzo son datos, no decoración. El muñeco
+pinta las series por músculo en cuatro pasos de brasa (`gym.load`). Una acción principal por pantalla.
 Listas sin líneas divisorias: agrupa con `Panel` y espacio. Zonas táctiles de 48 dp o más. Sin tarjetas dentro de tarjetas.
 Textos en tuteo, con mayúscula solo inicial, verbos concretos ("Guardar serie") y sin signos de exclamación.
 Los estados vacíos dicen qué hacer. Borrar datos pide confirmación.
