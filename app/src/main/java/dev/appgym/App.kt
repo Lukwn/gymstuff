@@ -8,6 +8,7 @@ import dev.appgym.data.repo.CatalogRepo
 import dev.appgym.data.repo.SettingsRepo
 import dev.appgym.data.repo.WorkoutRepo
 import dev.appgym.timer.RestTimer
+import dev.appgym.timer.WorkoutNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,11 +23,13 @@ class App : Application() {
     val workouts by lazy { WorkoutRepo(db) }
     val catalog by lazy { CatalogRepo(this, db) }
     val backup by lazy { BackupRepo(this) }
-    val restTimer by lazy { RestTimer(this, settings) }
+    val restTimer by lazy { RestTimer(this) }
+    val notifier by lazy { WorkoutNotifier(this) }
 
     override fun onCreate() {
         super.onCreate()
-        restTimer.createChannels()
+        notifier.createChannels()
+        notifier.watch()
         scope.launch { catalog.sync() }
     }
 }

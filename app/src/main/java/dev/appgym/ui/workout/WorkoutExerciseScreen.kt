@@ -124,6 +124,9 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     val pager = rememberPagerState(entries.indexOfFirst { it.entry.id == route.entryId }.coerceAtLeast(0)) { entries.size }
     val index = pager.currentPage.coerceIn(entries.indices)
     val current = entries[index]
+    LaunchedEffect(current.entry.id, data.workout.status) {
+        if (data.workout.status == WorkoutStatus.ACTIVE) app.notifier.view(current.entry.id)
+    }
     val group = groupOf(entries, index)
     var dialog by remember { mutableStateOf<EntryDialog?>(null) }
 
