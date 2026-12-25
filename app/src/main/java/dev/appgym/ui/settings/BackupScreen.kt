@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileOpen
@@ -72,7 +73,7 @@ private sealed interface Pending {
 }
 
 @Composable
-internal fun BackupScreen(onBack: () -> Unit) {
+internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit) {
     val vm = appViewModel { BackupVm(it) }
     val summary = vm.summary
     if (summary != null) {
@@ -154,8 +155,11 @@ internal fun BackupScreen(onBack: () -> Unit) {
                 }
                 item {
                     SectionTitle("Exportar e importar")
-                    Action(Icons.Outlined.TableChart, "Exportar entrenos a CSV", "Una fila por serie, para una hoja de cálculo", free) {
-                        vm.exportCsv()
+                    Action(Icons.Outlined.TableChart, "Exportar historial", "Excel, CSV, JSON, página web o Markdown", free) {
+                        onExport(false)
+                    }
+                    Action(Icons.Outlined.AutoAwesome, "Compartir con IA", "Un resumen para el chat que uses", free) {
+                        onExport(true)
                     }
                     Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Cada copia lleva todo tu historial: suele bastar la más reciente", free) {
                         gymUp.launch(arrayOf("*/*"))
