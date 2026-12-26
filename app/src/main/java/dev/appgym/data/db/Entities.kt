@@ -39,6 +39,7 @@ data class Rests(
     val afterExercise: Int? = null,
 )
 
+@Serializable
 @Entity(
     tableName = "exercise",
     indices = [Index("catalogKey", unique = true), Index("gymupId"), Index("importKey", unique = true)],

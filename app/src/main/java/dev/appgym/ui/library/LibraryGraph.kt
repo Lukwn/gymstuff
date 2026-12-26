@@ -15,7 +15,8 @@ fun NavGraphBuilder.libraryGraph(nav: NavController) {
     composable<ExercisePickerRoute> { ExercisePickerScreen(nav, it.toRoute<ExercisePickerRoute>(), it.savedStateHandle) }
     composable<ExerciseRoute> { ExerciseScreen(nav, it.toRoute<ExerciseRoute>().id) }
     composable<ExerciseEditRoute> {
-        ExerciseEditScreen(nav, it.toRoute<ExerciseEditRoute>().id, it.savedStateHandle.get<String>(NEW_NAME_KEY).orEmpty())
+        val state = it.savedStateHandle
+        ExerciseEditScreen(nav, it.toRoute<ExerciseEditRoute>().id, state.get<String>(NEW_NAME_KEY).orEmpty(), state)
     }
     composable<IllustrationRoute> { IllustrationScreen(nav, it.toRoute<IllustrationRoute>()) }
 }
