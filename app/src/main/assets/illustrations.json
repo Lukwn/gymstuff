@@ -1,0 +1,1085 @@
+{
+ "groups": [
+  {
+   "label": "Barra",
+   "items": [
+    {
+     "id": "banca_plano",
+     "label": "Banco plano"
+    },
+    {
+     "id": "banca_inclinado",
+     "label": "Banco inclinado"
+    },
+    {
+     "id": "banca_declinado",
+     "label": "Banco declinado"
+    },
+    {
+     "id": "sentadilla_rack",
+     "label": "Barra en jaula"
+    },
+    {
+     "id": "peso_muerto",
+     "label": "Peso muerto"
+    },
+    {
+     "id": "press_militar",
+     "label": "Barra en soportes"
+    },
+    {
+     "id": "press_militar_sentado",
+     "label": "Banco vertical"
+    },
+    {
+     "id": "hip_thrust",
+     "label": "Banco y barra al suelo"
+    },
+    {
+     "id": "seal_row",
+     "label": "Seal row"
+    },
+    {
+     "id": "remo_t",
+     "label": "Barra en T"
+    },
+    {
+     "id": "barra_suelo",
+     "label": "Barra en el suelo"
+    },
+    {
+     "id": "barra_curl",
+     "label": "Barra corta"
+    },
+    {
+     "id": "barra_z",
+     "label": "Barra Z"
+    },
+    {
+     "id": "scott_ez",
+     "label": "Banco Scott, barra Z"
+    },
+    {
+     "id": "banco_z",
+     "label": "Banco plano, barra Z"
+    }
+   ]
+  },
+  {
+   "label": "Mancuernas",
+   "items": [
+    {
+     "id": "mancuernas",
+     "label": "Pareja en paralelo"
+    },
+    {
+     "id": "mancuernas_curl",
+     "label": "Pareja en línea"
+    },
+    {
+     "id": "mancuernas_abiertas",
+     "label": "Pareja abierta"
+    },
+    {
+     "id": "mancuerna",
+     "label": "Una mancuerna"
+    },
+    {
+     "id": "mancuernas_plano",
+     "label": "Banco plano"
+    },
+    {
+     "id": "mancuernas_inclinado",
+     "label": "Banco inclinado"
+    },
+    {
+     "id": "mancuernas_vertical",
+     "label": "Banco vertical"
+    },
+    {
+     "id": "mancuernas_declinado",
+     "label": "Banco declinado"
+    },
+    {
+     "id": "mancuerna_remo",
+     "label": "Banco y una mancuerna"
+    },
+    {
+     "id": "mancuernas_step",
+     "label": "Banco cruzado"
+    },
+    {
+     "id": "scott_mancuerna",
+     "label": "Banco Scott"
+    }
+   ]
+  },
+  {
+   "label": "Multipower",
+   "items": [
+    {
+     "id": "multipower_plano",
+     "label": "Banco plano"
+    },
+    {
+     "id": "multipower_inclinado",
+     "label": "Banco inclinado"
+    },
+    {
+     "id": "multipower_hombro",
+     "label": "Banco vertical"
+    },
+    {
+     "id": "multipower_sentadilla",
+     "label": "Sentadilla"
+    }
+   ]
+  },
+  {
+   "label": "Máquinas de torso",
+   "items": [
+    {
+     "id": "press_palancas",
+     "label": "Press con discos"
+    },
+    {
+     "id": "press_pecho_maquina",
+     "label": "Press de pecho en máquina"
+    },
+    {
+     "id": "press_hombro_maquina",
+     "label": "Press de hombro en máquina"
+    },
+    {
+     "id": "peck_deck",
+     "label": "Peck deck"
+    },
+    {
+     "id": "elevaciones_maquina",
+     "label": "Elevaciones laterales"
+    },
+    {
+     "id": "remo_apoyo",
+     "label": "Remo con apoyo de pecho"
+    },
+    {
+     "id": "scott_maquina",
+     "label": "Banco Scott en máquina"
+    }
+   ]
+  },
+  {
+   "label": "Máquinas de pierna",
+   "items": [
+    {
+     "id": "prensa",
+     "label": "Prensa inclinada"
+    },
+    {
+     "id": "hack",
+     "label": "Sentadilla hack"
+    },
+    {
+     "id": "extension_pierna",
+     "label": "Extensión de pierna"
+    },
+    {
+     "id": "femoral_tumbado",
+     "label": "Curl femoral tumbado"
+    },
+    {
+     "id": "femoral_sentado",
+     "label": "Curl femoral sentado"
+    },
+    {
+     "id": "gemelo_pie",
+     "label": "Gemelo de pie"
+    },
+    {
+     "id": "gemelo_sentado",
+     "label": "Gemelo sentado"
+    },
+    {
+     "id": "gemelo_horizontal",
+     "label": "Prensa de gemelos"
+    },
+    {
+     "id": "aductor",
+     "label": "Aductores"
+    },
+    {
+     "id": "abductor",
+     "label": "Abductores"
+    }
+   ]
+  },
+  {
+   "label": "Cruce de poleas",
+   "items": [
+    {
+     "id": "cruce_alto",
+     "label": "Cruce de poleas altas"
+    },
+    {
+     "id": "cruce_bajo",
+     "label": "Cruce de poleas bajas"
+    }
+   ]
+  },
+  {
+   "label": "Jalón",
+   "items": [
+    {
+     "id": "jalon-ancha",
+     "label": "Barra ancha"
+    },
+    {
+     "id": "jalon-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "jalon-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "jalon-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "jalon-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "jalon-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "jalon-estrecho",
+     "label": "Agarre estrecho"
+    }
+   ]
+  },
+  {
+   "label": "Remo en polea",
+   "items": [
+    {
+     "id": "remo_polea-ancha",
+     "label": "Barra ancha"
+    },
+    {
+     "id": "remo_polea-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "remo_polea-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "remo_polea-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "remo_polea-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "remo_polea-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "remo_polea-estrecho",
+     "label": "Agarre estrecho"
+    }
+   ]
+  },
+  {
+   "label": "Polea alta",
+   "items": [
+    {
+     "id": "polea_alta-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "polea_alta-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "polea_alta-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "polea_alta-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "polea_alta-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "polea_alta-estrecho",
+     "label": "Agarre estrecho"
+    },
+    {
+     "id": "polea_alta-bola",
+     "label": "Sin agarre"
+    }
+   ]
+  },
+  {
+   "label": "Polea alta, de espaldas",
+   "items": [
+    {
+     "id": "polea_nuca-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "polea_nuca-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "polea_nuca-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "polea_nuca-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "polea_nuca-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "polea_nuca-estrecho",
+     "label": "Agarre estrecho"
+    },
+    {
+     "id": "polea_nuca-bola",
+     "label": "Sin agarre"
+    }
+   ]
+  },
+  {
+   "label": "Polea alta con banco",
+   "items": [
+    {
+     "id": "polea_banco-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "polea_banco-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "polea_banco-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "polea_banco-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "polea_banco-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "polea_banco-estrecho",
+     "label": "Agarre estrecho"
+    },
+    {
+     "id": "polea_banco-bola",
+     "label": "Sin agarre"
+    }
+   ]
+  },
+  {
+   "label": "Polea baja",
+   "items": [
+    {
+     "id": "polea_baja-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "polea_baja-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "polea_baja-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "polea_baja-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "polea_baja-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "polea_baja-estrecho",
+     "label": "Agarre estrecho"
+    },
+    {
+     "id": "polea_baja-bola",
+     "label": "Sin agarre"
+    }
+   ]
+  },
+  {
+   "label": "Polea baja, de lado",
+   "items": [
+    {
+     "id": "polea_lateral-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "polea_lateral-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "polea_lateral-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "polea_lateral-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "polea_lateral-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "polea_lateral-estrecho",
+     "label": "Agarre estrecho"
+    },
+    {
+     "id": "polea_lateral-bola",
+     "label": "Sin agarre"
+    }
+   ]
+  },
+  {
+   "label": "Polea baja, cruzada",
+   "items": [
+    {
+     "id": "polea_cruzada-recta",
+     "label": "Barra recta"
+    },
+    {
+     "id": "polea_cruzada-ez",
+     "label": "Barra curva"
+    },
+    {
+     "id": "polea_cruzada-v",
+     "label": "Barra en V"
+    },
+    {
+     "id": "polea_cruzada-cuerda",
+     "label": "Cuerda"
+    },
+    {
+     "id": "polea_cruzada-asa",
+     "label": "Asa"
+    },
+    {
+     "id": "polea_cruzada-estrecho",
+     "label": "Agarre estrecho"
+    },
+    {
+     "id": "polea_cruzada-bola",
+     "label": "Sin agarre"
+    }
+   ]
+  },
+  {
+   "label": "Peso corporal",
+   "items": [
+    {
+     "id": "dominadas",
+     "label": "Barra de dominadas"
+    },
+    {
+     "id": "paralelas",
+     "label": "Paralelas"
+    },
+    {
+     "id": "flexiones",
+     "label": "Agarres de flexiones"
+    },
+    {
+     "id": "trx",
+     "label": "Cintas de suspensión"
+    },
+    {
+     "id": "esterilla",
+     "label": "Esterilla"
+    },
+    {
+     "id": "banco",
+     "label": "Banco"
+    },
+    {
+     "id": "lumbar",
+     "label": "Banco lumbar"
+    },
+    {
+     "id": "abdominal",
+     "label": "Banco abdominal"
+    },
+    {
+     "id": "rueda",
+     "label": "Rueda abdominal"
+    }
+   ]
+  },
+  {
+   "label": "Material",
+   "items": [
+    {
+     "id": "kettlebell",
+     "label": "Pesa rusa"
+    },
+    {
+     "id": "kettlebells",
+     "label": "Dos pesas rusas"
+    },
+    {
+     "id": "disco",
+     "label": "Disco"
+    },
+    {
+     "id": "banda",
+     "label": "Banda elástica"
+    },
+    {
+     "id": "fitball",
+     "label": "Pelota grande"
+    },
+    {
+     "id": "balon",
+     "label": "Balón medicinal"
+    }
+   ]
+  },
+  {
+   "label": "Cardio",
+   "items": [
+    {
+     "id": "cinta",
+     "label": "Cinta de correr"
+    },
+    {
+     "id": "bici",
+     "label": "Bicicleta"
+    },
+    {
+     "id": "eliptica",
+     "label": "Elíptica"
+    },
+    {
+     "id": "ergometro",
+     "label": "Remo"
+    }
+   ]
+  }
+ ],
+ "exercises": {
+  "Ab_Roller": "rueda",
+  "Advanced_Kettlebell_Windmill": "kettlebell",
+  "Alternate_Hammer_Curl": "mancuernas",
+  "Alternate_Incline_Dumbbell_Curl": "mancuernas_inclinado",
+  "Alternating_Cable_Shoulder_Press": "cruce_bajo",
+  "Alternating_Deltoid_Raise": "mancuernas_curl",
+  "Alternating_Floor_Press": "kettlebells",
+  "Alternating_Hang_Clean": "kettlebells",
+  "Alternating_Kettlebell_Press": "kettlebells",
+  "Alternating_Kettlebell_Row": "kettlebells",
+  "Alternating_Renegade_Row": "kettlebells",
+  "Arnold_Dumbbell_Press": "mancuernas_vertical",
+  "Around_The_Worlds": "mancuernas_plano",
+  "Axle_Deadlift": "peso_muerto",
+  "Back_Flyes_-_With_Bands": "banda",
+  "Backward_Medicine_Ball_Throw": "balon",
+  "Ball_Leg_Curl": "fitball",
+  "Band_Assisted_Pull-Up": "dominadas",
+  "Band_Good_Morning": "banda",
+  "Band_Good_Morning_Pull_Through": "banda",
+  "Band_Hip_Adductions": "banda",
+  "Band_Pull_Apart": "banda",
+  "Band_Skull_Crusher": "banda",
+  "Barbell_Ab_Rollout": "barra_suelo",
+  "Barbell_Ab_Rollout_-_On_Knees": "barra_suelo",
+  "Barbell_Bench_Press_-_Medium_Grip": "banca_plano",
+  "Barbell_Curl": "barra_curl",
+  "Barbell_Deadlift": "peso_muerto",
+  "Barbell_Full_Squat": "sentadilla_rack",
+  "Barbell_Glute_Bridge": "barra_suelo",
+  "Barbell_Guillotine_Bench_Press": "banca_plano",
+  "Barbell_Hack_Squat": "peso_muerto",
+  "Barbell_Hip_Thrust": "hip_thrust",
+  "Barbell_Incline_Bench_Press_-_Medium_Grip": "banca_inclinado",
+  "Barbell_Lunge": "sentadilla_rack",
+  "Barbell_Rear_Delt_Row": "barra_suelo",
+  "Barbell_Shoulder_Press": "press_militar",
+  "Barbell_Shrug": "barra_suelo",
+  "Barbell_Shrug_Behind_The_Back": "barra_suelo",
+  "Barbell_Side_Split_Squat": "sentadilla_rack",
+  "Barbell_Squat": "sentadilla_rack",
+  "Barbell_Squat_To_A_Bench": "sentadilla_rack",
+  "Barbell_Step_Ups": "sentadilla_rack",
+  "Barbell_Walking_Lunge": "sentadilla_rack",
+  "Bench_Dips": "banco",
+  "Bench_Jump": "banco",
+  "Bench_Press_-_Powerlifting": "banca_plano",
+  "Bench_Press_-_With_Bands": "banda",
+  "Bench_Press_with_Chains": "banca_plano",
+  "Bent-Arm_Dumbbell_Pullover": "mancuernas_step",
+  "Bent_Over_Barbell_Row": "barra_suelo",
+  "Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench": "mancuernas_inclinado",
+  "Bent_Over_Low-Pulley_Side_Lateral": "polea_lateral-asa",
+  "Bent_Over_Two-Arm_Long_Bar_Row": "remo_t",
+  "Bent_Over_Two-Dumbbell_Row": "mancuernas_curl",
+  "Bent_Over_Two-Dumbbell_Row_With_Palms_In": "mancuernas",
+  "Bent_Press": "kettlebell",
+  "Bicycling_Stationary": "bici",
+  "Board_Press": "banca_plano",
+  "Bottoms-Up_Clean_From_The_Hang_Position": "kettlebell",
+  "Box_Squat": "sentadilla_rack",
+  "Butterfly": "peck_deck",
+  "Cable_Crossover": "cruce_alto",
+  "Cable_Crunch": "polea_alta-cuerda",
+  "Cable_Deadlifts": "polea_baja-recta",
+  "Cable_Hammer_Curls_-_Rope_Attachment": "polea_baja-cuerda",
+  "Cable_One_Arm_Tricep_Extension": "polea_alta-asa",
+  "Cable_Rear_Delt_Fly": "cruce_alto",
+  "Cable_Rope_Overhead_Triceps_Extension": "polea_nuca-cuerda",
+  "Cable_Rope_Rear-Delt_Rows": "remo_polea-cuerda",
+  "Cable_Seated_Lateral_Raise": "polea_lateral-asa",
+  "Cable_Shoulder_Press": "cruce_bajo",
+  "Cable_Shrugs": "polea_baja-recta",
+  "Calf-Machine_Shoulder_Shrug": "gemelo_pie",
+  "Calf_Press": "gemelo_horizontal",
+  "Calf_Press_On_The_Leg_Press_Machine": "prensa",
+  "Calf_Raises_-_With_Bands": "banda",
+  "Catch_and_Overhead_Throw": "balon",
+  "Chest_Push_from_3_point_stance": "balon",
+  "Chest_Push_multiple_response": "balon",
+  "Chest_Push_single_response": "balon",
+  "Chest_Push_with_Run_Release": "balon",
+  "Chest_Stretch_on_Stability_Ball": "fitball",
+  "Chin-Up": "dominadas",
+  "Clean": "peso_muerto",
+  "Clean_Deadlift": "peso_muerto",
+  "Clean_Pull": "peso_muerto",
+  "Clean_Shrug": "barra_suelo",
+  "Clean_and_Jerk": "peso_muerto",
+  "Clean_and_Press": "peso_muerto",
+  "Clock_Push-Up": "flexiones",
+  "Close-Grip_Barbell_Bench_Press": "banca_plano",
+  "Close-Grip_Dumbbell_Press": "mancuernas_plano",
+  "Close-Grip_EZ-Bar_Press": "banco_z",
+  "Close-Grip_EZ_Bar_Curl": "barra_z",
+  "Close-Grip_Front_Lat_Pulldown": "jalon-recta",
+  "Close-Grip_Standing_Barbell_Curl": "barra_curl",
+  "Concentration_Curls": "mancuerna_remo",
+  "Cross_Body_Hammer_Curl": "mancuernas",
+  "Cross_Over_-_With_Bands": "banda",
+  "Crunch_-_Legs_On_Exercise_Ball": "fitball",
+  "Cuban_Press": "mancuernas_curl",
+  "Deadlift_with_Bands": "peso_muerto",
+  "Deadlift_with_Chains": "peso_muerto",
+  "Decline_Barbell_Bench_Press": "banca_declinado",
+  "Decline_Close-Grip_Bench_To_Skull_Crusher": "banca_declinado",
+  "Decline_Crunch": "abdominal",
+  "Decline_Dumbbell_Bench_Press": "mancuernas_declinado",
+  "Decline_Dumbbell_Flyes": "mancuernas_declinado",
+  "Decline_Dumbbell_Triceps_Extension": "mancuernas_declinado",
+  "Decline_Oblique_Crunch": "abdominal",
+  "Decline_Push-Up": "banco",
+  "Decline_Reverse_Crunch": "abdominal",
+  "Deficit_Deadlift": "peso_muerto",
+  "Dips_-_Chest_Version": "paralelas",
+  "Dips_-_Triceps_Version": "paralelas",
+  "Double_Kettlebell_Alternating_Hang_Clean": "kettlebells",
+  "Double_Kettlebell_Jerk": "kettlebells",
+  "Double_Kettlebell_Push_Press": "kettlebells",
+  "Double_Kettlebell_Snatch": "kettlebells",
+  "Double_Kettlebell_Windmill": "kettlebells",
+  "Downward_Facing_Balance": "fitball",
+  "Drag_Curl": "barra_curl",
+  "Dumbbell_Alternate_Bicep_Curl": "mancuernas_curl",
+  "Dumbbell_Bench_Press": "mancuernas_plano",
+  "Dumbbell_Bench_Press_with_Neutral_Grip": "mancuernas_plano",
+  "Dumbbell_Bicep_Curl": "mancuernas_curl",
+  "Dumbbell_Clean": "mancuernas",
+  "Dumbbell_Floor_Press": "mancuernas",
+  "Dumbbell_Flyes": "mancuernas_plano",
+  "Dumbbell_Incline_Row": "mancuernas_inclinado",
+  "Dumbbell_Incline_Shoulder_Raise": "mancuernas_inclinado",
+  "Dumbbell_Lunges": "mancuernas",
+  "Dumbbell_Lying_One-Arm_Rear_Lateral_Raise": "mancuerna_remo",
+  "Dumbbell_Lying_Rear_Lateral_Raise": "mancuernas_plano",
+  "Dumbbell_One-Arm_Shoulder_Press": "mancuerna",
+  "Dumbbell_One-Arm_Triceps_Extension": "mancuerna_remo",
+  "Dumbbell_One-Arm_Upright_Row": "mancuerna",
+  "Dumbbell_Prone_Incline_Curl": "mancuernas_inclinado",
+  "Dumbbell_Raise": "mancuernas_abiertas",
+  "Dumbbell_Rear_Lunge": "mancuernas",
+  "Dumbbell_Scaption": "mancuernas_abiertas",
+  "Dumbbell_Seated_One-Leg_Calf_Raise": "mancuerna_remo",
+  "Dumbbell_Shoulder_Press": "mancuernas_vertical",
+  "Dumbbell_Shrug": "mancuernas",
+  "Dumbbell_Side_Bend": "mancuerna",
+  "Dumbbell_Squat": "mancuernas",
+  "Dumbbell_Squat_To_A_Bench": "mancuernas_plano",
+  "Dumbbell_Step_Ups": "mancuernas_plano",
+  "Dumbbell_Tricep_Extension_-Pronated_Grip": "mancuernas_plano",
+  "EZ-Bar_Curl": "barra_z",
+  "EZ-Bar_Skullcrusher": "banco_z",
+  "Elevated_Cable_Rows": "remo_polea-estrecho",
+  "Elliptical_Trainer": "eliptica",
+  "Exercise_Ball_Crunch": "fitball",
+  "Exercise_Ball_Pull-In": "fitball",
+  "Extended_Range_One-Arm_Kettlebell_Floor_Press": "kettlebell",
+  "External_Rotation_with_Band": "banda",
+  "Face_Pull": "polea_alta-cuerda",
+  "Flat_Bench_Leg_Pull-In": "banco",
+  "Flat_Bench_Lying_Leg_Raise": "banco",
+  "Flexor_Incline_Dumbbell_Curls": "mancuernas_inclinado",
+  "Floor_Press": "barra_suelo",
+  "Floor_Press_with_Chains": "barra_suelo",
+  "Frankenstein_Squat": "sentadilla_rack",
+  "Front_Barbell_Squat": "sentadilla_rack",
+  "Front_Barbell_Squat_To_A_Bench": "sentadilla_rack",
+  "Front_Cable_Raise": "polea_baja-asa",
+  "Front_Dumbbell_Raise": "mancuernas_curl",
+  "Front_Incline_Dumbbell_Raise": "mancuernas_inclinado",
+  "Front_Plate_Raise": "disco",
+  "Front_Squat_Clean_Grip": "sentadilla_rack",
+  "Front_Squats_With_Two_Kettlebells": "kettlebells",
+  "Front_Two-Dumbbell_Raise": "mancuernas_curl",
+  "Full_Range-Of-Motion_Lat_Pulldown": "jalon-ancha",
+  "Gironda_Sternum_Chins": "dominadas",
+  "Goblet_Squat": "kettlebell",
+  "Good_Morning": "sentadilla_rack",
+  "Good_Morning_off_Pins": "sentadilla_rack",
+  "Gorilla_Chin_Crunch": "dominadas",
+  "Hack_Squat": "hack",
+  "Hammer_Curls": "mancuernas",
+  "Hammer_Grip_Incline_DB_Bench_Press": "mancuernas_inclinado",
+  "Hang_Clean": "peso_muerto",
+  "Hang_Clean_-_Below_the_Knees": "peso_muerto",
+  "Hang_Snatch": "peso_muerto",
+  "Hang_Snatch_-_Below_Knees": "peso_muerto",
+  "Hanging_Leg_Raise": "dominadas",
+  "Hanging_Pike": "dominadas",
+  "Hip_Extension_with_Bands": "banda",
+  "Hip_Flexion_with_Band": "banda",
+  "Hip_Lift_with_Band": "banda",
+  "Hug_A_Ball": "fitball",
+  "Hyperextensions_Back_Extensions": "lumbar",
+  "Incline_Dumbbell_Bench_With_Palms_Facing_In": "mancuernas_inclinado",
+  "Incline_Dumbbell_Curl": "mancuernas_inclinado",
+  "Incline_Dumbbell_Flyes": "mancuernas_inclinado",
+  "Incline_Dumbbell_Flyes_-_With_A_Twist": "mancuernas_inclinado",
+  "Incline_Dumbbell_Press": "mancuernas_inclinado",
+  "Incline_Hammer_Curls": "mancuernas_inclinado",
+  "Incline_Inner_Biceps_Curl": "mancuernas_inclinado",
+  "Incline_Push-Up": "banco",
+  "Incline_Push-Up_Close-Grip": "banco",
+  "Incline_Push-Up_Medium": "banco",
+  "Incline_Push-Up_Reverse_Grip": "banco",
+  "Incline_Push-Up_Wide": "banco",
+  "Internal_Rotation_with_Band": "banda",
+  "Inverted_Row_with_Straps": "trx",
+  "Iron_Cross": "mancuernas_abiertas",
+  "JM_Press": "banca_plano",
+  "Jefferson_Squats": "barra_suelo",
+  "Jerk_Dip_Squat": "sentadilla_rack",
+  "Jogging_Treadmill": "cinta",
+  "Kettlebell_Arnold_Press": "kettlebell",
+  "Kettlebell_Dead_Clean": "kettlebell",
+  "Kettlebell_Figure_8": "kettlebell",
+  "Kettlebell_Halo": "kettlebell",
+  "Kettlebell_Halo_With_Overhead_Extension": "kettlebell",
+  "Kettlebell_Hang_Clean": "kettlebell",
+  "Kettlebell_One-Legged_Deadlift": "kettlebell",
+  "Kettlebell_Overhead_Triceps_Extension": "kettlebell",
+  "Kettlebell_Pass_Between_The_Legs": "kettlebell",
+  "Kettlebell_Pirate_Ships": "kettlebell",
+  "Kettlebell_Pistol_Squat": "kettlebell",
+  "Kettlebell_Seated_Press": "kettlebell",
+  "Kettlebell_Seesaw_Press": "kettlebells",
+  "Kettlebell_Sumo_High_Pull": "kettlebell",
+  "Kettlebell_Thruster": "kettlebells",
+  "Kettlebell_Turkish_Get-Up_Lunge_style": "kettlebell",
+  "Kettlebell_Turkish_Get-Up_Squat_style": "kettlebell",
+  "Kettlebell_Windmill": "kettlebell",
+  "Kipping_Muscle_Up": "dominadas",
+  "Knee_Hip_Raise_On_Parallel_Bars": "paralelas",
+  "Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists": "polea_alta-cuerda",
+  "Kneeling_High_Pulley_Row": "polea_alta-cuerda",
+  "Kneeling_Single-Arm_High_Pulley_Row": "polea_alta-asa",
+  "Lateral_Raise_-_With_Bands": "banda",
+  "Leg-Over_Floor_Press": "kettlebell",
+  "Leg_Extensions": "extension_pierna",
+  "Leg_Press": "prensa",
+  "Leverage_Chest_Press": "press_palancas",
+  "London_Bridges": "dominadas",
+  "Low_Cable_Crossover": "cruce_bajo",
+  "Low_Pulley_Row_To_Neck": "remo_polea-cuerda",
+  "Lunge_Pass_Through": "kettlebell",
+  "Lying_Cambered_Barbell_Row": "seal_row",
+  "Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head": "banco_z",
+  "Lying_Close-Grip_Barbell_Triceps_Press_To_Chin": "banco_z",
+  "Lying_Dumbbell_Tricep_Extension": "mancuernas_plano",
+  "Lying_Face_Down_Plate_Neck_Resistance": "disco",
+  "Lying_Face_Up_Plate_Neck_Resistance": "disco",
+  "Lying_Leg_Curls": "femoral_tumbado",
+  "Lying_Rear_Delt_Raise": "mancuernas_plano",
+  "Lying_Supine_Dumbbell_Curl": "mancuernas_plano",
+  "Lying_T-Bar_Row": "remo_apoyo",
+  "Lying_Triceps_Press": "banco_z",
+  "Machine_Bench_Press": "press_pecho_maquina",
+  "Machine_Bicep_Curl": "scott_maquina",
+  "Machine_Preacher_Curls": "scott_maquina",
+  "Machine_Shoulder_Military_Press": "press_hombro_maquina",
+  "Medicine_Ball_Chest_Pass": "balon",
+  "Medicine_Ball_Full_Twist": "balon",
+  "Medicine_Ball_Scoop_Throw": "balon",
+  "Middle_Back_Shrug": "mancuernas_inclinado",
+  "Mixed_Grip_Chin": "dominadas",
+  "Monster_Walk": "banda",
+  "Muscle_Snatch": "peso_muerto",
+  "Muscle_Up": "dominadas",
+  "Narrow_Stance_Hack_Squats": "hack",
+  "Narrow_Stance_Leg_Press": "prensa",
+  "Narrow_Stance_Squats": "sentadilla_rack",
+  "Neck_Press": "banca_plano",
+  "Olympic_Squat": "sentadilla_rack",
+  "One-Arm_Dumbbell_Row": "mancuerna_remo",
+  "One-Arm_Flat_Bench_Dumbbell_Flye": "mancuerna_remo",
+  "One-Arm_High-Pulley_Cable_Side_Bends": "polea_alta-asa",
+  "One-Arm_Kettlebell_Clean": "kettlebell",
+  "One-Arm_Kettlebell_Clean_and_Jerk": "kettlebell",
+  "One-Arm_Kettlebell_Floor_Press": "kettlebell",
+  "One-Arm_Kettlebell_Jerk": "kettlebell",
+  "One-Arm_Kettlebell_Military_Press_To_The_Side": "kettlebell",
+  "One-Arm_Kettlebell_Para_Press": "kettlebell",
+  "One-Arm_Kettlebell_Push_Press": "kettlebell",
+  "One-Arm_Kettlebell_Row": "kettlebell",
+  "One-Arm_Kettlebell_Snatch": "kettlebell",
+  "One-Arm_Kettlebell_Split_Jerk": "kettlebell",
+  "One-Arm_Kettlebell_Split_Snatch": "kettlebell",
+  "One-Arm_Kettlebell_Swings": "kettlebell",
+  "One-Arm_Medicine_Ball_Slam": "balon",
+  "One-Arm_Open_Palm_Kettlebell_Clean": "kettlebell",
+  "One-Arm_Overhead_Kettlebell_Squats": "kettlebell",
+  "One-Arm_Side_Laterals": "mancuerna",
+  "One_Arm_Chin-Up": "dominadas",
+  "One_Arm_Dumbbell_Bench_Press": "mancuerna_remo",
+  "One_Arm_Dumbbell_Preacher_Curl": "scott_mancuerna",
+  "One_Arm_Lat_Pulldown": "jalon-asa",
+  "One_Arm_Pronated_Dumbbell_Triceps_Extension": "mancuerna_remo",
+  "One_Arm_Supinated_Dumbbell_Triceps_Extension": "mancuerna_remo",
+  "One_Handed_Hang": "dominadas",
+  "One_Leg_Barbell_Squat": "sentadilla_rack",
+  "Open_Palm_Kettlebell_Clean": "kettlebells",
+  "Overhead_Slam": "balon",
+  "Overhead_Squat": "sentadilla_rack",
+  "Parallel_Bar_Dip": "paralelas",
+  "Physioball_Hip_Bridge": "fitball",
+  "Pin_Presses": "sentadilla_rack",
+  "Plate_Pinch": "disco",
+  "Plate_Twist": "disco",
+  "Plie_Dumbbell_Squat": "mancuerna",
+  "Plyo_Kettlebell_Pushups": "kettlebell",
+  "Power_Clean": "peso_muerto",
+  "Power_Jerk": "press_militar",
+  "Power_Partials": "mancuernas_abiertas",
+  "Power_Snatch": "peso_muerto",
+  "Preacher_Curl": "scott_ez",
+  "Preacher_Hammer_Dumbbell_Curl": "scott_mancuerna",
+  "Pull_Through": "polea_baja-cuerda",
+  "Pullups": "dominadas",
+  "Push-Up_Wide": "flexiones",
+  "Push-Ups_-_Close_Triceps_Position": "flexiones",
+  "Push-Ups_With_Feet_Elevated": "banco",
+  "Push-Ups_With_Feet_On_An_Exercise_Ball": "fitball",
+  "Push_Press": "press_militar",
+  "Push_Press_-_Behind_the_Neck": "press_militar",
+  "Push_Up_to_Side_Plank": "flexiones",
+  "Pushups": "flexiones",
+  "Pushups_Close_and_Wide_Hand_Positions": "flexiones",
+  "Pyramid": "fitball",
+  "Rack_Pulls": "sentadilla_rack",
+  "Return_Push_from_Stance": "balon",
+  "Reverse_Band_Bench_Press": "banca_plano",
+  "Reverse_Band_Power_Squat": "sentadilla_rack",
+  "Reverse_Barbell_Curl": "barra_curl",
+  "Reverse_Barbell_Preacher_Curls": "scott_ez",
+  "Reverse_Cable_Curl": "polea_baja-recta",
+  "Reverse_Flyes": "mancuernas_abiertas",
+  "Reverse_Flyes_With_External_Rotation": "mancuernas_abiertas",
+  "Reverse_Grip_Bent-Over_Rows": "barra_suelo",
+  "Reverse_Grip_Triceps_Pushdown": "polea_alta-recta",
+  "Reverse_Machine_Flyes": "peck_deck",
+  "Reverse_Plate_Curls": "disco",
+  "Reverse_Triceps_Bench_Press": "banca_plano",
+  "Rocking_Standing_Calf_Raise": "sentadilla_rack",
+  "Rocky_Pull-Ups_Pulldowns": "dominadas",
+  "Romanian_Deadlift": "peso_muerto",
+  "Romanian_Deadlift_from_Deficit": "peso_muerto",
+  "Rope_Crunch": "polea_alta-cuerda",
+  "Rope_Straight-Arm_Pulldown": "polea_alta-cuerda",
+  "Rowing_Stationary": "ergometro",
+  "Running_Treadmill": "cinta",
+  "Scapular_Pull-Up": "dominadas",
+  "Seated_Barbell_Military_Press": "press_militar_sentado",
+  "Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": "mancuerna_remo",
+  "Seated_Bent-Over_Rear_Delt_Raise": "mancuernas_plano",
+  "Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": "mancuernas_plano",
+  "Seated_Cable_Rows": "remo_polea-estrecho",
+  "Seated_Cable_Shoulder_Press": "cruce_bajo",
+  "Seated_Calf_Raise": "gemelo_sentado",
+  "Seated_Dumbbell_Curl": "mancuernas_plano",
+  "Seated_Dumbbell_Inner_Biceps_Curl": "mancuernas_plano",
+  "Seated_Dumbbell_Palms-Down_Wrist_Curl": "mancuernas_plano",
+  "Seated_Dumbbell_Palms-Up_Wrist_Curl": "mancuernas_plano",
+  "Seated_Dumbbell_Press": "mancuernas_vertical",
+  "Seated_Flat_Bench_Leg_Pull-In": "banco",
+  "Seated_Leg_Curl": "femoral_sentado",
+  "Seated_One-Arm_Dumbbell_Palms-Down_Wrist_Curl": "mancuerna_remo",
+  "Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl": "mancuerna_remo",
+  "Seated_One-arm_Cable_Pulley_Rows": "remo_polea-asa",
+  "Seated_Side_Lateral_Raise": "mancuernas_plano",
+  "Seated_Triceps_Press": "mancuerna_remo",
+  "Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl": "remo_polea-recta",
+  "See-Saw_Press_Alternating_Side_Press": "mancuernas_abiertas",
+  "Shotgun_Row": "polea_baja-asa",
+  "Shoulder_Press_-_With_Bands": "banda",
+  "Side_Lateral_Raise": "mancuernas_abiertas",
+  "Side_Laterals_to_Front_Raise": "mancuernas_abiertas",
+  "Side_To_Side_Chins": "dominadas",
+  "Single-Arm_Cable_Crossover": "cruce_alto",
+  "Single-Arm_Push-Up": "flexiones",
+  "Single-Leg_Leg_Extension": "extension_pierna",
+  "Single_Dumbbell_Raise": "mancuerna",
+  "Smith_Machine_Behind_the_Back_Shrug": "multipower_sentadilla",
+  "Smith_Machine_Bench_Press": "multipower_plano",
+  "Smith_Machine_Bent_Over_Row": "multipower_sentadilla",
+  "Smith_Machine_Calf_Raise": "multipower_sentadilla",
+  "Smith_Machine_Close-Grip_Bench_Press": "multipower_plano",
+  "Smith_Machine_Hang_Power_Clean": "multipower_sentadilla",
+  "Smith_Machine_Incline_Bench_Press": "multipower_inclinado",
+  "Smith_Machine_One-Arm_Upright_Row": "multipower_sentadilla",
+  "Smith_Machine_Overhead_Shoulder_Press": "multipower_hombro",
+  "Smith_Machine_Pistol_Squat": "multipower_sentadilla",
+  "Smith_Machine_Reverse_Calf_Raises": "multipower_sentadilla",
+  "Smith_Machine_Squat": "multipower_sentadilla",
+  "Smith_Machine_Stiff-Legged_Deadlift": "multipower_sentadilla",
+  "Smith_Machine_Upright_Row": "multipower_sentadilla",
+  "Smith_Single-Leg_Split_Squat": "multipower_sentadilla",
+  "Snatch": "peso_muerto",
+  "Snatch_Deadlift": "peso_muerto",
+  "Snatch_Pull": "peso_muerto",
+  "Snatch_Shrug": "barra_suelo",
+  "Speed_Band_Overhead_Triceps": "banda",
+  "Speed_Squats": "sentadilla_rack",
+  "Split_Clean": "peso_muerto",
+  "Split_Jerk": "press_militar",
+  "Split_Snatch": "peso_muerto",
+  "Split_Squat_with_Dumbbells": "mancuernas_plano",
+  "Squat_Jerk": "press_militar",
+  "Squat_with_Bands": "sentadilla_rack",
+  "Squat_with_Chains": "sentadilla_rack",
+  "Squats_-_With_Bands": "banda",
+  "Standing_Alternating_Dumbbell_Press": "mancuernas_curl",
+  "Standing_Barbell_Calf_Raise": "sentadilla_rack",
+  "Standing_Barbell_Press_Behind_Neck": "press_militar",
+  "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": "mancuernas",
+  "Standing_Biceps_Cable_Curl": "polea_baja-recta",
+  "Standing_Bradford_Press": "press_militar",
+  "Standing_Cable_Lift": "polea_baja-asa",
+  "Standing_Cable_Wood_Chop": "polea_alta-asa",
+  "Standing_Calf_Raises": "gemelo_pie",
+  "Standing_Concentration_Curl": "mancuerna",
+  "Standing_Dumbbell_Calf_Raise": "mancuernas",
+  "Standing_Dumbbell_Press": "mancuernas_curl",
+  "Standing_Dumbbell_Reverse_Curl": "mancuernas_curl",
+  "Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head": "mancuerna",
+  "Standing_Dumbbell_Triceps_Extension": "mancuerna",
+  "Standing_Dumbbell_Upright_Row": "mancuernas_curl",
+  "Standing_Front_Barbell_Raise_Over_Head": "barra_curl",
+  "Standing_Inner-Biceps_Curl": "mancuernas_curl",
+  "Standing_Low-Pulley_Deltoid_Raise": "polea_lateral-asa",
+  "Standing_Military_Press": "press_militar",
+  "Standing_Olympic_Plate_Hand_Squeeze": "disco",
+  "Standing_One-Arm_Cable_Curl": "polea_baja-asa",
+  "Standing_One-Arm_Dumbbell_Triceps_Extension": "mancuerna",
+  "Standing_Overhead_Barbell_Triceps_Extension": "barra_curl",
+  "Standing_Palm-In_One-Arm_Dumbbell_Press": "mancuerna",
+  "Standing_Palms-In_Dumbbell_Press": "mancuernas",
+  "Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl": "barra_curl",
+  "Standing_Rope_Crunch": "polea_alta-cuerda",
+  "Standing_Two-Arm_Overhead_Throw": "balon",
+  "Step-up_with_Knee_Raise": "banco",
+  "Stiff-Legged_Barbell_Deadlift": "peso_muerto",
+  "Stiff-Legged_Dumbbell_Deadlift": "mancuernas",
+  "Stiff_Leg_Barbell_Good_Morning": "sentadilla_rack",
+  "Straight-Arm_Dumbbell_Pullover": "mancuernas_step",
+  "Straight-Arm_Pulldown": "polea_alta-recta",
+  "Straight_Bar_Bench_Mid_Rows": "seal_row",
+  "Sumo_Deadlift": "peso_muerto",
+  "Sumo_Deadlift_with_Bands": "peso_muerto",
+  "Sumo_Deadlift_with_Chains": "peso_muerto",
+  "Supine_Chest_Throw": "balon",
+  "Supine_One-Arm_Overhead_Throw": "balon",
+  "Supine_Two-Arm_Overhead_Throw": "balon",
+  "Suspended_Fallout": "trx",
+  "Suspended_Push-Up": "trx",
+  "Suspended_Reverse_Crunch": "trx",
+  "Suspended_Row": "trx",
+  "Suspended_Split_Squat": "trx",
+  "Svend_Press": "disco",
+  "T-Bar_Row_with_Handle": "remo_t",
+  "Tate_Press": "mancuernas_plano",
+  "Thigh_Abductor": "abductor",
+  "Thigh_Adductor": "aductor",
+  "Torso_Rotation": "fitball",
+  "Tricep_Dumbbell_Kickback": "mancuerna_remo",
+  "Triceps_Overhead_Extension_with_Rope": "polea_nuca-cuerda",
+  "Triceps_Pushdown": "polea_alta-recta",
+  "Triceps_Pushdown_-_Rope_Attachment": "polea_alta-cuerda",
+  "Triceps_Pushdown_-_V-Bar_Attachment": "polea_alta-v",
+  "Two-Arm_Dumbbell_Preacher_Curl": "scott_mancuerna",
+  "Two-Arm_Kettlebell_Clean": "kettlebells",
+  "Two-Arm_Kettlebell_Jerk": "kettlebells",
+  "Two-Arm_Kettlebell_Military_Press": "kettlebells",
+  "Two-Arm_Kettlebell_Row": "kettlebells",
+  "Underhand_Cable_Pulldowns": "jalon-recta",
+  "Upright_Barbell_Row": "barra_curl",
+  "Upright_Cable_Row": "polea_baja-recta",
+  "Upright_Row_-_With_Bands": "banda",
+  "V-Bar_Pulldown": "jalon-estrecho",
+  "V-Bar_Pullup": "dominadas",
+  "Vertical_Swing": "mancuerna",
+  "Walking_Treadmill": "cinta",
+  "Weighted_Ball_Hyperextension": "fitball",
+  "Weighted_Ball_Side_Bend": "fitball",
+  "Weighted_Bench_Dip": "banco",
+  "Weighted_Crunches": "balon",
+  "Weighted_Pull_Ups": "dominadas",
+  "Wide-Grip_Barbell_Bench_Press": "banca_plano",
+  "Wide-Grip_Decline_Barbell_Bench_Press": "banca_declinado",
+  "Wide-Grip_Lat_Pulldown": "jalon-ancha",
+  "Wide-Grip_Pulldown_Behind_The_Neck": "jalon-ancha",
+  "Wide-Grip_Rear_Pull-Up": "dominadas",
+  "Wide-Grip_Standing_Barbell_Curl": "barra_curl",
+  "Wide_Stance_Barbell_Squat": "sentadilla_rack",
+  "Wide_Stance_Stiff_Legs": "peso_muerto",
+  "Wrist_Rotations_with_Straight_Bar": "barra_curl",
+  "Zercher_Squats": "sentadilla_rack",
+  "Zottman_Curl": "mancuernas_curl",
+  "Zottman_Preacher_Curl": "scott_mancuerna"
+ }
+}

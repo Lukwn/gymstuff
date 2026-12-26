@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Link
@@ -56,6 +57,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -81,7 +84,9 @@ import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
 import dev.appgym.domain.matchSets
 import dev.appgym.domain.seriesCount
+import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
@@ -96,6 +101,7 @@ import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
+import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.nav.WorkoutExerciseRoute
 import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.flow.map
@@ -131,6 +137,7 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     var dialog by remember { mutableStateOf<EntryDialog?>(null) }
 
     fun save(entry: WorkoutExercise) = app.scope.launch { app.db.workouts().updateExercise(entry) }
+    fun chooseIllustration(row: WorkoutExerciseFull) = nav.navigate(IllustrationRoute(workoutKey(row.entry.id), row.exercise.id))
     fun goTo(i: Int) = scope.launch { pager.animateScrollToPage(i) }
 
     fun rest(seconds: Int?, fallback: Int, next: WorkoutExerciseFull) {
@@ -171,6 +178,7 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
             IconButton({ nav.navigate(ExerciseStatsRoute(current.exercise.id)) }) { Icon(Icons.Outlined.Insights, "Resultados anteriores") }
             OverflowMenu(buildList {
                 add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(current.exercise.id)) })
+                add(MenuItem("Ilustración", Icons.Outlined.Image) { chooseIllustration(current) })
                 add(MenuItem("Descanso entre series", Icons.Outlined.Timer) { dialog = EntryDialog.RestWork })
                 add(MenuItem("Descanso de calentamiento", Icons.Outlined.Timer) { dialog = EntryDialog.RestWarmup })
                 add(MenuItem("Descanso al terminar", Icons.Outlined.Timer) { dialog = EntryDialog.RestAfter })
@@ -190,7 +198,10 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     ) { padding ->
         HorizontalPager(pager, Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()), key = { entries.getOrNull(it)?.entry?.id ?: it }) { page ->
             entries.getOrNull(page)?.let { row ->
-                EntryPage(app, data.workout, row, settings, onSaved = ::afterSet, onFinish = ::finishExercise)
+                EntryPage(
+                    app, data.workout, row, settings,
+                    onIllustration = { chooseIllustration(row) }, onSaved = ::afterSet, onFinish = ::finishExercise,
+                )
             }
         }
     }
@@ -233,7 +244,7 @@ private class Picked(val set: WorkoutSet)
 @Composable
 private fun EntryPage(
     app: App, workout: Workout, row: WorkoutExerciseFull, settings: AppSettings,
-    onSaved: (Int?) -> Unit, onFinish: () -> Unit,
+    onIllustration: () -> Unit, onSaved: (Int?) -> Unit, onFinish: () -> Unit,
 ) {
     val dao = app.db.workouts()
     val previous by remember(row.exercise.id) { dao.previous(row.exercise.id, workout.id, workout.startedAt, 1).map { it.firstOrNull() to true } }
@@ -276,6 +287,12 @@ private fun EntryPage(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    ExerciseBadge(
+                        row.exercise,
+                        Modifier.clickable(role = Role.Button, onClick = onIllustration)
+                            .clearAndSetSemantics { contentDescription = "Cambiar ilustración" },
+                        entry = workoutKey(row.entry.id),
+                    )
                     if (row.entry.target.isNotBlank()) Tag("Objetivo ${row.entry.target}", MaterialTheme.colorScheme.primary)
                     Tag("Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}")
                     if (row.exercise.note.isNotBlank()) Tag(row.exercise.note)

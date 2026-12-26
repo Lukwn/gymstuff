@@ -92,6 +92,19 @@ private class FigureColors(
     val hair: Color,
     val shade: Color,
     val shadeAmount: Float,
+    /** Contorno y separación entre músculos. */
+    val line: Color = skin,
+)
+
+/** Los de las ilustraciones, iguales en claro y en oscuro: la insignia sale mezclada con ellas en las listas. */
+private val badgeColors = FigureColors(
+    skin = Color(0xFF6E6E6E),
+    limbs = Color(0xFF7C7C7C),
+    idle = Color(0xFF919191),
+    hair = Color(0xFF3C3C3C),
+    shade = Color(0xFF0B0B0B),
+    shadeAmount = 0.3f,
+    line = Color(0xFF0B0B0B),
 )
 
 @Composable
@@ -109,22 +122,22 @@ private fun figureColors(): FigureColors {
     )
 }
 
-/** [details]: dedos y cortes finos; sobran al tamaño de la insignia. */
-private fun DrawScope.figure(f: Figure, c: FigureColors, details: Boolean, fill: (Muscle) -> Color?) {
+/** [details]: dedos y cortes finos; sobran al tamaño de la insignia, que lleva las líneas de grosor [badgeLine]. */
+private fun DrawScope.figure(f: Figure, c: FigureColors, details: Boolean, badgeLine: Float, fill: (Muscle) -> Color?) {
     fun outline(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    val rim = outline(1.7f)
-    val gap = outline(if (details) 0.72f else 0.94f)
+    val rim = outline(if (details) 1.7f else badgeLine * 1.8f)
+    val gap = outline(if (details) 0.72f else badgeLine)
     (listOf(f.base, f.head, f.limbs) + f.muscles.values.map { it.path }).forEach {
         drawPath(it, c.skin)
-        drawPath(it, c.skin, style = rim)
+        drawPath(it, c.line, style = rim)
     }
     f.muscles.forEach { (m, shape) ->
         val color = fill(m) ?: c.idle
         drawPath(shape.path, color)
         drawPath(shape.shade, lerp(color, c.shade, c.shadeAmount))
-        drawPath(shape.path, c.skin, style = gap)
+        drawPath(shape.path, c.line, style = gap)
     }
-    drawPath(f.head, c.skin, style = outline(1.4f))
+    drawPath(f.head, c.line, style = if (details) outline(1.4f) else rim)
     drawPath(f.head, c.limbs)
     drawPath(f.limbs, c.limbs)
     drawPath(f.hair, c.hair)
@@ -145,7 +158,7 @@ private fun Modifier.figure(f: Figure, c: FigureColors, crop: Rect, details: Boo
         withTransform({
             scale(k, k, Offset.Zero)
             translate(-crop.left, -crop.top)
-        }) { figure(f, c, details, fill) }
+        }) { figure(f, c, details, badgeLine = crop.width * 0.012f, fill) }
     }
     onDrawBehind { drawImage(image) }
 }
@@ -197,11 +210,10 @@ fun MuscleBadge(muscle: Muscle, modifier: Modifier = Modifier, size: Dp = 48.dp)
         val center = b.center + Offset(if (arm) 4f else 0f, 0f)
         Rect(center, w / 2)
     }
-    val colors = figureColors()
-    val hot = MaterialTheme.colorScheme.primary
+    val hot = MaterialTheme.gym.obi
     Spacer(
         modifier.size(size).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = muscle.label }
-            .figure(side, colors, crop, details = false) { if (it == muscle) hot else null }
+            .figure(side, badgeColors, crop, details = false) { if (it == muscle) hot else null }
     )
 }

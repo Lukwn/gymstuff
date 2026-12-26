@@ -7,9 +7,11 @@ import dev.appgym.data.db.WorkoutExercise
 import dev.appgym.data.db.WorkoutFull
 import dev.appgym.data.db.WorkoutSet
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.domain.planKey
+import dev.appgym.domain.workoutKey
 
 /** Ciclo de vida de los entrenos: planificar, empezar, repetir y terminar. */
-class WorkoutRepo(private val db: AppDatabase) {
+class WorkoutRepo(private val db: AppDatabase, private val illustrations: IllustrationRepo) {
     private val dao = db.workouts()
 
     /**
@@ -21,39 +23,52 @@ class WorkoutRepo(private val db: AppDatabase) {
         status: WorkoutStatus = WorkoutStatus.ACTIVE,
         startedAt: Long = System.currentTimeMillis(),
         name: String = "",
-    ): Long = db.withTransaction {
-        val day = dayId?.let { db.programs().getDay(it) }
-        val id = dao.insert(
-            Workout(
-                programId = day?.day?.programId,
-                dayId = day?.day?.id,
-                name = name.ifBlank { day?.day?.name ?: "Entreno libre" },
-                status = status,
-                startedAt = startedAt,
-                finishedAt = if (status == WorkoutStatus.DONE) startedAt + DEFAULT_LENGTH_MS else null,
-            )
-        )
-        day?.exercises?.forEach { (plan, _) ->
-            dao.insertExercise(
-                WorkoutExercise(
-                    workoutId = id, exerciseId = plan.exerciseId, position = plan.position, superset = plan.superset,
-                    target = plan.target, note = plan.note, tracks = plan.tracks, rests = plan.rests,
+    ): Long {
+        val inherited = mutableListOf<Pair<String, String>>()
+        val workoutId = db.withTransaction {
+            val day = dayId?.let { db.programs().getDay(it) }
+            val id = dao.insert(
+                Workout(
+                    programId = day?.day?.programId,
+                    dayId = day?.day?.id,
+                    name = name.ifBlank { day?.day?.name ?: "Entreno libre" },
+                    status = status,
+                    startedAt = startedAt,
+                    finishedAt = if (status == WorkoutStatus.DONE) startedAt + DEFAULT_LENGTH_MS else null,
                 )
             )
+            day?.exercises?.forEach { (plan, _) ->
+                val entryId = dao.insertExercise(
+                    WorkoutExercise(
+                        workoutId = id, exerciseId = plan.exerciseId, position = plan.position, superset = plan.superset,
+                        target = plan.target, note = plan.note, tracks = plan.tracks, rests = plan.rests,
+                    )
+                )
+                inherited += planKey(plan.id) to workoutKey(entryId)
+            }
+            id
         }
-        id
+        illustrations.copy(inherited)
+        return workoutId
     }
 
     /** Copia los ejercicios de otro entreno, sin sus series. */
-    suspend fun repeat(workoutId: Long, status: WorkoutStatus = WorkoutStatus.ACTIVE, startedAt: Long = System.currentTimeMillis()): Long? =
-        db.withTransaction {
+    suspend fun repeat(workoutId: Long, status: WorkoutStatus = WorkoutStatus.ACTIVE, startedAt: Long = System.currentTimeMillis()): Long? {
+        val inherited = mutableListOf<Pair<String, String>>()
+        val copyId = db.withTransaction {
             val source = dao.get(workoutId) ?: return@withTransaction null
             val id = dao.insert(
                 source.workout.copy(id = 0, status = status, startedAt = startedAt, finishedAt = null, note = "", importKey = null)
             )
-            source.exercises.forEach { dao.insertExercise(it.entry.copy(id = 0, workoutId = id, finishedAt = null)) }
+            source.exercises.forEach { (entry) ->
+                val entryId = dao.insertExercise(entry.copy(id = 0, workoutId = id, finishedAt = null))
+                inherited += workoutKey(entry.id) to workoutKey(entryId)
+            }
             id
         }
+        illustrations.copy(inherited)
+        return copyId
+    }
 
     suspend fun startPlanned(workout: Workout) =
         dao.update(workout.copy(status = WorkoutStatus.ACTIVE, startedAt = System.currentTimeMillis()))

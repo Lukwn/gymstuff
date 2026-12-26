@@ -64,14 +64,15 @@ import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.seriesCount
+import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.DatePickerSheet
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
-import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.NoteField
 import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.Panel
@@ -290,7 +291,7 @@ private fun ExerciseRow(row: WorkoutExerciseFull, summary: String, handle: @Comp
         detail = summary.ifEmpty { row.entry.target.ifEmpty { "Sin series" } },
         leading = {
             Box {
-                MuscleBadge(row.exercise.muscle)
+                ExerciseBadge(row.exercise, entry = workoutKey(row.entry.id))
                 if (row.entry.superset != null) Box(
                     Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = 48.dp).background(MaterialTheme.colorScheme.tertiary)
                 )

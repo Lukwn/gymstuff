@@ -44,13 +44,14 @@ import dev.appgym.data.db.PlanExerciseFull
 import dev.appgym.data.db.ProgramDay
 import dev.appgym.data.repo.ProgramRepo
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.planKey
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
-import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.NoteField
 import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.Screen
@@ -189,7 +190,7 @@ private fun PlanRow(row: PlanExerciseFull, inSuperset: Boolean, rest: Int, handl
         detail = detail,
         leading = {
             Box {
-                MuscleBadge(row.exercise.muscle)
+                ExerciseBadge(row.exercise, entry = planKey(row.plan.id))
                 if (inSuperset) Box(
                     Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = 48.dp).background(MaterialTheme.colorScheme.tertiary)
                 )

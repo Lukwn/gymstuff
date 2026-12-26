@@ -6,6 +6,7 @@ import androidx.navigation.toRoute
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExercisePickerRoute
 import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.nav.LibraryRoute
 import dev.appgym.ui.nav.composable
 
@@ -16,6 +17,7 @@ fun NavGraphBuilder.libraryGraph(nav: NavController) {
     composable<ExerciseEditRoute> {
         ExerciseEditScreen(nav, it.toRoute<ExerciseEditRoute>().id, it.savedStateHandle.get<String>(NEW_NAME_KEY).orEmpty())
     }
+    composable<IllustrationRoute> { IllustrationScreen(nav, it.toRoute<IllustrationRoute>()) }
 }
 
 /** Nombre propuesto para el ejercicio nuevo (lo buscado sin resultados). */

@@ -33,8 +33,10 @@ import dev.appgym.data.db.Tracks
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ProgramRepo
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.planKey
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
@@ -44,8 +46,11 @@ import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.describe
+import dev.appgym.ui.components.illustrations
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.workout.TracksDialog
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -83,6 +88,7 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
     val vm = appViewModel { PlanExerciseVm(it, id) }
     val full by vm.day.collectAsStateWithLifecycle()
     val settings by vm.app.settings.state.collectAsStateWithLifecycle()
+    val art = illustrations()
 
     val rows = full?.exercises.orEmpty()
     val index = rows.indexOfFirst { it.plan.id == id }
@@ -161,6 +167,18 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
                             onClick = { editingRest = kind },
                         )
                     }
+                }
+            }
+            item { SectionTitle("Imagen") }
+            item {
+                val key = planKey(id)
+                Panel(padding = PaddingValues(0.dp)) {
+                    ListRow(
+                        "Ilustración",
+                        detail = art.describe(row.exercise, key),
+                        leading = { ExerciseBadge(row.exercise, entry = key) },
+                        onClick = { nav.navigate(IllustrationRoute(key, row.exercise.id)) },
+                    )
                 }
             }
             if (next != null || group.isNotEmpty()) {
