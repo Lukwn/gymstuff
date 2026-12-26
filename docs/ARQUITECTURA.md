@@ -10,7 +10,7 @@ descargar versiones de la app. Interfaz en español.
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK y abre el instalador) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
@@ -129,13 +129,22 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 ## Actualizar desde la app
 
 **Más → Actualizar gymstuff** consulta la última release del repositorio público (sin token), enseña sus notas,
-descarga el APK y abre el instalador del sistema. Nunca se consulta la red sin abrir esa pantalla.
+descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
 
 - La descarga va a un temporal y solo se renombra si cuadran el tamaño y el SHA-256 (cuando GitHub lo da). Después el
   APK tiene que ser del mismo paquete, con la versión de la release y un `versionCode` mayor. La firma la exige Android
   al instalar.
 - Se guarda en `cacheDir/update`: no entra en ninguna copia de seguridad y, si Android cierra la app al conceder el
   permiso de instalar, al volver no hay que descargarlo otra vez.
+- Desde Android 12 se instala con una sesión de `PackageInstaller` y `USER_ACTION_NOT_REQUIRED`. No pregunta porque la
+  app se actualiza a sí misma, tiene concedido el permiso de instalar, declara `UPDATE_PACKAGES_WITHOUT_USER_ACTION` y
+  su `targetSdk` llega al mínimo de cada Android (29 en el 12, 30 en el 13, 31 en el 14, 33 en el 15, 34 en el 16, 35 en
+  el 17). Ese mínimo sube con cada versión: hay que mantener `targetSdk` al día.
+- Android puede pedir confirmar igualmente (`STATUS_PENDING_USER_ACTION`; p. ej. dos actualizaciones en menos de 30 s):
+  se abre su pantalla cuando la app está delante. En Android 8 a 11 se abre siempre el instalador del sistema.
+- Instalar cierra la app, y una app no puede reabrirse sola (en la beta de Android 18 lo hace el sistema; en el 16, no):
+  queda una notificación para volver (`UpdateNotice`) o, con un entreno en marcha, la del entreno, que se vuelve a
+  publicar con `MY_PACKAGE_REPLACED` igual que la alarma del descanso.
 - Sin autenticar, GitHub admite 60 consultas a la hora por IP.
 - La versión de depuración es otro paquete (`.debug`), así que no puede instalar el APK publicado.
 

@@ -26,6 +26,7 @@ class AppActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        app.updateNotice.dismiss()
         // Al recrear la actividad el intent sigue siendo el mismo: no se repite el salto.
         if (savedInstanceState == null) handle(intent)
         setContent {

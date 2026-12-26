@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.net.Uri
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import dev.appgym.App
 import dev.appgym.BuildConfig
@@ -16,9 +15,10 @@ import kotlinx.coroutines.withContext
 /** APK ya descargado y comprobado. */
 data class Downloaded(val version: String, val file: File)
 
-/** Actualizar la app desde GitHub: descarga, comprobación del APK e instalador del sistema. */
+/** Actualizar la app desde GitHub: consulta, descarga y comprobación del APK. */
 class UpdateRepo(private val app: App) {
     private val client = UpdateClient()
+    val installer = UpdateInstaller(app)
 
     // En la caché: no entra en ninguna copia y el sistema puede vaciarla.
     private val folder: File get() = File(app.cacheDir, "update")
@@ -53,10 +53,6 @@ class UpdateRepo(private val app: App) {
     }
 
     fun canInstall(): Boolean = app.packageManager.canRequestPackageInstalls()
-
-    fun installIntent(file: File): Intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(FileProvider.getUriForFile(app, "${app.packageName}.files", file), "application/vnd.android.package-archive")
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     fun permissionIntent(): Intent =
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", app.packageName, null))

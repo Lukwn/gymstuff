@@ -113,7 +113,7 @@ flowchart LR
 
 ### Instalación rápida
 1. Descarga `gymstuff-<versión>.apk` desde la última versión en [**GitHub Releases**](https://github.com/Lukwn/gymstuff/releases/latest) e instálalo en tu móvil Android (`minSdk 26`, Android 8.0 o superior).
-2. A partir de ahí, actualiza desde **Más → Actualizar gymstuff**, sin cuenta ni token: el repositorio es público. La primera vez, Android pide permitir que gymstuff instale apps desconocidas. La 0.3.0 y las anteriores no tienen este botón, así que la primera versión que lo trae hay que instalarla a mano (o con Obtainium una última vez).
+2. A partir de ahí, actualiza desde **Más → Actualizar gymstuff**, sin cuenta ni token: el repositorio es público. La primera vez, Android pide permitir que gymstuff instale apps desconocidas. Desde Android 12, las siguientes se instalan sin pedir confirmación, salvo que Android decida preguntar. La 0.3.0 y las anteriores no tienen este botón, así que la primera versión que lo trae hay que instalarla a mano (o con Obtainium una última vez).
 3. *(Opcional)* Si migras desde GymUp, importa tus datos desde **Más → Copias e importación → Importar de GymUp**.
 4. Revisa en **Más → Ajustes → Descanso** que las notificaciones y las alarmas exactas estén permitidas para recibir el aviso puntual al acabar cada descanso.
 
