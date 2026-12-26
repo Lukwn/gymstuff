@@ -7,10 +7,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,6 +64,7 @@ import java.time.ZoneOffset
 /**
  * Cifra editable con − y +. Al tocar la cifra se selecciona entera para escribir encima.
  * [value] null = sin definir; los botones parten de 0.
+ * Con [suffix], la unidad va junto a la cifra y no se pinta la etiqueta: ocupa una sola fila.
  */
 @Composable
 fun NumberStepper(
@@ -71,13 +74,14 @@ fun NumberStepper(
     onChange: (Double?) -> Unit,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.displayMedium,
+    suffix: String? = null,
 ) {
     var field by remember { mutableStateOf(TextFieldValue(value?.let { Fmt.num(it) }.orEmpty())) }
     LaunchedEffect(value) {
         if (Fmt.parse(field.text) != value) field = TextFieldValue(value?.let { Fmt.num(it) }.orEmpty())
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (suffix == null) Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(
                 { onChange(((value ?: 0.0) - step).coerceAtLeast(0.0)) },
@@ -100,9 +104,19 @@ fun NumberStepper(
                 singleLine = true,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.Center) {
-                        if (field.text.isEmpty()) Text("–", style = style, color = MaterialTheme.colorScheme.outline)
-                        inner()
+                    val number = @Composable { modifier: Modifier ->
+                        Box(modifier, contentAlignment = Alignment.Center) {
+                            if (field.text.isEmpty()) Text("–", style = style, color = MaterialTheme.colorScheme.outline)
+                            inner()
+                        }
+                    }
+                    if (suffix == null) number(Modifier)
+                    else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        number(Modifier.weight(1f, fill = false).alignByBaseline().width(IntrinsicSize.Min))
+                        Text(
+                            suffix, Modifier.alignByBaseline().padding(start = 6.dp),
+                            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
             )

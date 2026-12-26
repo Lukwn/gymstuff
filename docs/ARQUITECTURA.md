@@ -10,9 +10,9 @@ descargar versiones de la app. Interfaz en español.
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`), búsqueda (`Search`, `SearchTerms`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json` con las instrucciones de `assets/instructions_es.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests. `WeekNotifier`: aviso del resumen semanal |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso de fin (que suena). `RestService`: servicio en primer plano que solo mueve su barra durante el descanso. `WorkoutNotice`: su contenido, sin Android, con tests. `WeekNotifier`: aviso del resumen semanal |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
@@ -25,13 +25,16 @@ descargar versiones de la app. Interfaz en español.
 - Unidades guardadas: kg, cm, metros, segundos, epoch ms. Se convierten solo al mostrar o leer, con `Fmt`.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Las series de un ejercicio con igual `setGroup` cuentan como una (`seriesCount`, `bySeries`); volumen y récords suman todas.
-- Comparar con la última vez: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
+- Referencia: cada ejercicio se compara con una sesión anterior, y `WorkoutRepo.reference` es el único sitio que la decide.
+  La automática es la última vez que se hizo, en el entreno que fuera; la
+  elegida a mano va en `WorkoutExercise.referenceId` y dura solo ese entreno.
+- Comparar con ella: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
   Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
-- Progresión (`domain/Progression.kt`): la sugerencia compara con la misma serie de la última vez (doble progresión sobre
-  el rango de `Calc.targetReps`). Parón de 14 días repite y de 28 baja. El salto es el del ejercicio, el visto en el
-  historial o el de Ajustes (`ui/workout/SuggestionLine.kt`).
+- Progresión (`domain/Progression.kt`): la sugerencia parte de la misma serie de la sesión de referencia y mira solo esa y
+  las anteriores (doble progresión sobre el rango de `Calc.targetReps`). Parón de 14 días repite y de 28 baja. El salto es
+  el del ejercicio, el visto en el historial o el de Ajustes (`ui/workout/Advice.kt`).
 - Estancado: ni la mejor marca ni el total de las 4 últimas sesiones superan a las 4 anteriores; `ui/home/Common.kt`
   aplica las exclusiones. Volumen semanal por músculo: `muscleWeeks` en `domain/Stats.kt`.
 - Un campo personal nuevo en `Exercise` hay que conservarlo en `CatalogRepo.sync` o se borra al actualizar la app.
@@ -101,6 +104,13 @@ músculo y material, con los términos de `domain/SearchTerms.kt`, aparte de las
 necesita los suyos. Tildes, guiones y espacios no cuentan (`SearchText`). Salen primero los que coinciden por nombre. El
 historial y el selector de objetivos usan lo mismo; el historial, solo nombres.
 
+## Instrucciones de los ejercicios
+
+- `assets/instructions_es.json`: clave del catálogo → pasos, uno por línea. Traducción propia de las de free-exercise-db, que
+  siguen en inglés en `exercises.json`; `CatalogTest` comprueba que están todas y con los mismos pasos.
+- Con unidades métricas y tuteo. Lo dudoso del original se traduce tal cual: no es una revisión técnica.
+- Al actualizar la app se cambian también en los ejercicios editados, salvo que el usuario haya escrito las suyas.
+
 ## Fichero de rutina
 
 JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json` son la lista de `routines` sin envoltorio.
@@ -166,6 +176,20 @@ descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
   publicar con `MY_PACKAGE_REPLACED` igual que la alarma del descanso.
 - Sin autenticar, GitHub admite 60 consultas a la hora por IP.
 - La versión de depuración es otro paquete (`.debug`), así que no puede instalar el APK publicado.
+
+## Notificación del entreno
+
+- **Plantilla estándar, sin `RemoteViews`:** Android no asciende a Live Update las notificaciones con diseño propio. El
+  descanso usa `ProgressStyle` (antes de Android 16, una barra normal) con una barra que se vacía; el título y el color
+  dicen si queda descanso (azul) o te has pasado (naranja).
+- **Isla:** HyperOS enseña `setShortCriticalText`. Durante el descanso solo lo pone `RestService`: sin él no queda un
+  tiempo congelado y el sistema usa el cronómetro.
+- **Servicio (`specialUse`):** solo durante el descanso y solo publica con la pantalla encendida. Reloj, alarma y aviso
+  no dependen de él: si Android no deja arrancarlo, la barra y ese texto no avanzan y todo lo demás sigue igual.
+- **Al soltarla:** `STOP_FOREGROUND_DETACH` hace que Android vuelva a publicar la notificación antigua unos milisegundos
+  después. `awaitDetached` espera a eso; sin ello, a veces tapa la nueva y se queda en «Descansando».
+- **Para probar la isla** hace falta una imagen de Android 16.1 o posterior: la 16.0 no asciende ninguna. Las alarmas a
+  menos de 5 s las retrasa Android, así que un descanso de prueba debe durar más.
 
 ## Reglas de código
 

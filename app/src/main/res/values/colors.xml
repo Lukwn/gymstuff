@@ -10,4 +10,6 @@
     <color name="obi_blue">#5AB4FF</color>
     <color name="obi_teal">#2FE0C8</color>
     <color name="obi_green">#93E24B</color>
+    <color name="rest_running">#1561B8</color>
+    <color name="rest_over">#AD4600</color>
 </resources>

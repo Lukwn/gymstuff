@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Vuelca assets/exercises.json en la base de datos y lo mantiene al día entre versiones de la app. */
+/** Vuelca el catálogo de `assets` en la base de datos y lo mantiene al día entre versiones de la app. */
 class CatalogRepo(private val context: Context, private val db: AppDatabase) {
     private val prefs = context.getSharedPreferences("catalog", Context.MODE_PRIVATE)
 
@@ -25,26 +25,35 @@ class CatalogRepo(private val context: Context, private val db: AppDatabase) {
         val stamp = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
         if (current.isNotEmpty() && prefs.getLong("stamp", 0) == stamp) return@withContext
 
-        val raw = context.assets.open("exercises.json").bufferedReader().use { it.readText() }
-        val fresh = json.decodeFromString<List<CatalogItem>>(raw).map { it.toEntity() }
+        val spanish = json.decodeFromString<Map<String, String>>(read("instructions_es.json"))
+        val items = json.decodeFromString<List<CatalogItem>>(read("exercises.json"))
+        val english = items.associate { it.key to it.instructions }
+        val fresh = items.map { it.copy(instructions = spanish[it.key] ?: it.instructions).toEntity() }
         val (known, new) = fresh.partition { it.catalogKey in current }
         db.exercises().insertAll(new)
-        // Conserva lo que haya cambiado el usuario.
         db.exercises().updateAll(known.mapNotNull { f ->
             val old = current.getValue(f.catalogKey)
-            if (old.isEdited) return@mapNotNull null
-            f.copy(
-                id = old.id, alias = old.alias, tracks = old.tracks, isFavorite = old.isFavorite, isArchived = old.isArchived,
-                note = old.note, photoPath = old.photoPath, importKey = old.importKey,
-                weightStepKg = old.weightStepKg, stallMutedAt = old.stallMutedAt, barKg = old.barKg,
-            ).takeIf { it != old }
+            refreshed(old, f, english[f.catalogKey]).takeIf { it != old }
         })
         prefs.edit().putLong("stamp", stamp).apply()
     }
 
+    private fun read(asset: String) = context.assets.open(asset).bufferedReader().use { it.readText() }
+
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
     }
+}
+
+/** [old] al día con el catálogo, conservando lo que haya cambiado el usuario. [english]: las instrucciones sin traducir. */
+internal fun refreshed(old: Exercise, fresh: Exercise, english: String?): Exercise = when {
+    !old.isEdited -> fresh.copy(
+        id = old.id, alias = old.alias, tracks = old.tracks, isFavorite = old.isFavorite, isArchived = old.isArchived,
+        note = old.note, photoPath = old.photoPath, importKey = old.importKey,
+        weightStepKg = old.weightStepKg, stallMutedAt = old.stallMutedAt, barKg = old.barKg,
+    )
+    old.instructions == english -> old.copy(instructions = fresh.instructions)
+    else -> old
 }
 
 @Serializable

@@ -32,11 +32,11 @@
 ### Entrenamiento y progresión
 - **Registro rápido de series:** peso, repeticiones, tiempo y/o distancia con incrementos configurables, selector de esfuerzo (*Calentamiento*, *Bajo*, *Medio*, *Alto*, *Máximo*), series agrupadas (p. ej. trabajo unilateral) y superseries con salto automático opcional.
 - **Progresión sugerida y comparación en vivo:** compara cada serie con su equivalente de la última sesión y sugiere el siguiente paso por doble progresión sobre el rango objetivo (repitiendo tras 14 días de parón y bajando tras 28).
-- **Descansos y notificación fija:** cuenta atrás automática configurable (entre series, tras calentamiento y al cambiar de ejercicio) con `AlarmManager` exacto, sonido/vibración y una sola notificación fija —compatible con *Live Updates* en Android 16— que mantiene el cronómetro y avisa al acabar sin servicio en primer plano.
+- **Descansos y notificación fija:** cuenta atrás automática configurable (entre series, tras calentamiento y al cambiar de ejercicio) con `AlarmManager` exacto, sonido/vibración y una sola notificación fija —compatible con *Live Updates* en Android 16— que dice cuánto queda, o cuánto te has pasado, con una barra que se vacía y el peso que toca.
 - **Inicio contextual:** calendario mensual con los días entrenados, sugerencia automática de la siguiente sesión de tu rutina activa y resumen del periodo con mapa muscular.
 
 ### Rutinas y catálogo de ejercicios
-- **Catálogo integrado de 897 ejercicios en español:** basado en los datos de *free-exercise-db* (Unlicense), con búsqueda en español e inglés y filtros por músculo, equipo y categoría, además de ejercicios propios con foto, músculos, mecánica, técnica y notas. Se presentan en grupos plegables por músculo.
+- **Catálogo integrado de 897 ejercicios en español, con su técnica paso a paso:** basado en los datos de *free-exercise-db* (Unlicense), con búsqueda en español e inglés y filtros por músculo, equipo y categoría, además de ejercicios propios con foto, músculos, mecánica, técnica y notas. Se presentan en grupos plegables por músculo.
 - **Rutinas flexibles y plantillas:** 5 plantillas listas para empezar (*Cuerpo completo*, *Torso y pierna*, *Empuje, tirón y pierna*, *Fuerza 5×5* y *En casa con mancuernas*), días y ejercicios reordenables, objetivos por ejercicio (`NxA-B`), superseries y descansos propios.
 - **Intercambio de rutinas en JSON (`gymstuff-rutina`):** importa y comparte rutinas en un formato abierto y legible; editar una rutina nunca modifica el historial pasado.
 

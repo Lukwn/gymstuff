@@ -32,7 +32,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -53,7 +58,7 @@ import dev.appgym.ui.theme.SlantRightShape
 import dev.appgym.ui.theme.gym
 import dev.appgym.ui.theme.overlapSlantStart
 
-private val height = 128.dp
+private val height = 100.dp
 
 /** La marca de [dev.appgym.ui.components.EditableBadge], en la otra esquina: la derecha se la lleva el corte. */
 private val editCornerStart = GenericShape { size, _ ->
@@ -75,34 +80,33 @@ internal fun PlateStrip(
     Row(Modifier.fillMaxWidth().height(height)) {
         val label = "Cambiar ilustración de ${exercise.name}, ${scene.loadText(load)}"
         Box(
-            Modifier.width(144.dp).fillMaxHeight().clip(SlantRightShape()).background(gym.obi)
+            Modifier.width(116.dp).fillMaxHeight().clip(SlantRightShape()).background(gym.obi)
                 .clickable(role = Role.Button, onClick = onIllustration)
                 .clearAndSetSemantics { contentDescription = label },
         ) {
             Illustration(
                 // Algo más grande que la franja, para que el corte no se lleve los discos de la derecha.
-                illustration, onObi = true, Modifier.align(Alignment.CenterStart).requiredSize(136.dp), small = false,
+                illustration, onObi = true, Modifier.align(Alignment.CenterStart).requiredSize(110.dp), small = false,
                 weightKg = weightKg ?: 0.0, barKg = exercise.barKg,
             )
             Box(Modifier.align(Alignment.BottomStart).size(20.dp).clip(editCornerStart).background(gym.ink), Alignment.BottomStart) {
                 Icon(Icons.Outlined.Edit, null, Modifier.padding(1.dp).size(9.dp), tint = gym.onInk)
             }
         }
-        // El corte mide un cuarto del alto (32 dp): solapar 27 deja un surco de 5.
+        // El corte mide un cuarto del alto (25 dp): solapar 20 deja un surco de 5.
         Column(
-            Modifier.weight(1f).fillMaxHeight().overlapSlantStart(27.dp).clip(SlantLeftShape()).background(gym.ink)
-                .padding(start = 34.dp, end = Gutter, top = 4.dp),
+            Modifier.weight(1f).fillMaxHeight().overlapSlantStart(20.dp).clip(SlantLeftShape()).background(gym.ink)
+                .padding(start = 27.dp, end = Gutter, top = 4.dp),
         ) {
             val headline = MaterialTheme.typography.displayMedium
             Box(Modifier.weight(1f).fillMaxWidth(), Alignment.CenterStart) {
-                Fitted(perSideText(load.perSide), headline, gym.onInk, lines = 2)
+                Fitted(AnnotatedString(perSideText(load.perSide)), headline, gym.onInk, lines = 2)
             }
             val notes = listOfNotNull(
                 "por lado".takeIf { scene.sides > 1 && load.perSide.isNotEmpty() },
                 weightKg?.let { shortfall(load, scene, unit) },
             ).joinToString(" · ")
-            if (notes.isNotEmpty()) Fitted(notes, MaterialTheme.typography.bodySmall, gym.onInk)
-            BarLine(scene, exercise.barKg, unit, onBar)
+            BarLine(scene, exercise.barKg, unit, notes, onBar)
         }
     }
 }
@@ -113,9 +117,9 @@ private fun shortfall(load: PlateLoad, scene: PlateScene, unit: WeightUnit): Str
     else -> null
 }
 
-/** Qué se está contando además de los discos; al tocarlo se cambia. */
+/** Las [notes] del peso y qué se está contando además de los discos; al tocarlo se cambia lo segundo. */
 @Composable
-private fun BarLine(scene: PlateScene, barKg: Double?, unit: WeightUnit, onBar: (Double?) -> Unit) {
+private fun BarLine(scene: PlateScene, barKg: Double?, unit: WeightUnit, notes: String, onBar: (Double?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val empty = emptyWeight(barKg, scene, unit)
     val weight = "${Fmt.num(empty)} ${unit.label}"
@@ -129,7 +133,12 @@ private fun BarLine(scene: PlateScene, barKg: Double?, unit: WeightUnit, onBar: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f, fill = false)) {
-            Fitted(text, MaterialTheme.typography.labelLarge, MaterialTheme.gym.onInk, lines = 2)
+            // Un solo texto: con letra grande encogen las dos líneas a la vez.
+            val lines = buildAnnotatedString {
+                if (notes.isNotEmpty()) withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(notes + "\n") }
+                append(text)
+            }
+            Fitted(lines, MaterialTheme.typography.labelLarge, MaterialTheme.gym.onInk, lines = 2)
             BarWeightMenu(open, { open = false }, scene, unit, onBar)
         }
         Icon(Icons.Outlined.ArrowDropDown, null, tint = MaterialTheme.gym.onInk)
@@ -138,7 +147,7 @@ private fun BarLine(scene: PlateScene, barKg: Double?, unit: WeightUnit, onBar: 
 
 /** Encoge antes que cortarse, con letra del sistema grande o combinaciones largas. */
 @Composable
-private fun Fitted(text: String, style: TextStyle, color: Color, lines: Int = 1) {
+private fun Fitted(text: AnnotatedString, style: TextStyle, color: Color, lines: Int = 1) {
     Text(
         text, style = style.copy(lineHeight = 1.1.em), color = color, maxLines = lines,
         autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = style.fontSize),
