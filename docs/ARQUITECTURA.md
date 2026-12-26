@@ -139,6 +139,7 @@ descarga el APK y abre el instalador del sistema. Nunca se consulta la red sin a
   `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `ExerciseBadge` (imagen de un
   ejercicio en las listas; `MuscleBadge` es su reserva), `EditableBadge` (la misma, tocable para cambiarla),
   `Subscreen`.
+- Para formularios, `FieldCell`, `TextCell`, `ChoiceSheet` y `MultiChoiceSheet` de `ui/library/ExerciseFields.kt`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.

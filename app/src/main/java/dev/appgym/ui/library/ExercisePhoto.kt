@@ -20,9 +20,12 @@ private const val PREFIX = "exercise_"
 
 private fun photoDir(context: Context) = File(context.filesDir, "photos")
 
+/** Ruta para una foto nueva; el fichero no se crea. */
+internal fun newExercisePhoto(context: Context): File = File(photoDir(context).apply { mkdirs() }, "$PREFIX${UUID.randomUUID()}.jpg")
+
 /** Copia la imagen elegida al almacenamiento de la app y devuelve su ruta. */
 internal fun copyExercisePhoto(context: Context, uri: Uri): String? {
-    val file = File(photoDir(context).apply { mkdirs() }, "$PREFIX${UUID.randomUUID()}.jpg")
+    val file = newExercisePhoto(context)
     return runCatching {
         context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use(input::copyTo) }
         file.absolutePath

@@ -1,29 +1,35 @@
 package dev.appgym.ui.library
 
+import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,37 +37,69 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import dev.appgym.App
 import dev.appgym.data.db.Exercise
+import dev.appgym.data.db.Tracks
 import dev.appgym.domain.Category
 import dev.appgym.domain.Equipment
+import dev.appgym.domain.Force
+import dev.appgym.domain.Level
+import dev.appgym.domain.Mechanic
 import dev.appgym.domain.Muscle
 import dev.appgym.ui.components.Gutter
-import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MuscleBadge
+import dev.appgym.ui.components.MuscleMap
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
-import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExercisePickerRoute
 import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.programs.describe
-import dev.appgym.ui.workout.TracksDialog
+import dev.appgym.ui.theme.SlantLeftShape
+import dev.appgym.ui.theme.SlantRightShape
+import dev.appgym.ui.theme.overlapSlantStart
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
-private class ExerciseEditVm(val app: App, id: Long, initialName: String, initialMuscle: Muscle?) : ViewModel() {
+private const val DRAFT_KEY = "exerciseDraft"
+
+private class ExerciseEditVm(
+    val app: App,
+    id: Long,
+    initialName: String,
+    initialMuscle: Muscle?,
+    state: SavedStateHandle,
+) : ViewModel() {
     var draft by mutableStateOf<Exercise?>(null)
-    var photoFailed by mutableStateOf(false)
+
+    /** Manda sobre `draft.muscle`, que al crear lleva un valor de relleno hasta que se elige. */
+    var muscle by mutableStateOf<Muscle?>(null)
+    var photoError by mutableStateOf<String?>(null)
+
+    /** Falso hasta saber cuál era la foto original; antes no se puede guardar. */
+    var loaded by mutableStateOf(false)
         private set
 
     private var originalPhoto: String? = null
@@ -69,22 +107,43 @@ private class ExerciseEditVm(val app: App, id: Long, initialName: String, initia
     private var saved = false
 
     init {
+        // Android puede cerrar el proceso con la cámara delante: el borrador se restaura sin esperar a la base de datos.
+        val kept = state.get<Bundle>(DRAFT_KEY)
+        val restored = kept?.getString("draft")?.let { Json.decodeFromString<Exercise>(it) }
+        if (restored != null) {
+            draft = restored
+            muscle = kept.getString("muscle")?.let(Muscle::valueOf)
+        }
+        state.setSavedStateProvider(DRAFT_KEY) {
+            Bundle().apply {
+                draft?.let { putString("draft", Json.encodeToString(it)) }
+                muscle?.let { putString("muscle", it.name) }
+            }
+        }
         viewModelScope.launch {
             val stored = if (id == 0L) null else app.db.exercises().get(id)
             originalPhoto = stored?.photoPath
-            draft = stored ?: Exercise(name = initialName, muscle = initialMuscle ?: Muscle.CHEST)
+            if (restored == null) {
+                draft = stored ?: Exercise(name = initialName, muscle = Muscle.CHEST)
+                muscle = if (stored != null) stored.muscle else initialMuscle
+            } else {
+                restored.photoPath?.takeIf { it != originalPhoto }?.let { copied += it }
+            }
+            loaded = true
         }
     }
 
     fun pickPhoto(uri: Uri) {
         viewModelScope.launch {
             val path = withContext(Dispatchers.IO) { copyExercisePhoto(app, uri) }
-            photoFailed = path == null
-            if (path != null) {
-                copied += path
-                draft = draft?.copy(photoPath = path)
-            }
+            if (path != null) addPhoto(path) else photoError = "No se pudo copiar la foto. Prueba con otra."
         }
+    }
+
+    fun addPhoto(path: String) {
+        photoError = null
+        copied += path
+        draft = draft?.copy(photoPath = path)
     }
 
     suspend fun save(exercise: Exercise): Long {
@@ -102,20 +161,78 @@ private class ExerciseEditVm(val app: App, id: Long, initialName: String, initia
     }
 }
 
+/** Campo cuya hoja está abierta. */
+private enum class Field { MUSCLE, SECONDARY, MECHANIC, CATEGORY, EQUIPMENT, FORCE, LEVEL, TRACKS }
+
+private enum class Measure(val label: String, val on: (Tracks) -> Boolean) {
+    WEIGHT("Peso", { it.weight }),
+    REPS("Repeticiones", { it.reps }),
+    TIME("Tiempo", { it.time }),
+    DISTANCE("Distancia", { it.distance }),
+}
+
 @Composable
-internal fun ExerciseEditScreen(nav: NavController, id: Long, initialName: String, initialMuscle: Muscle?) {
-    val vm = appViewModel { ExerciseEditVm(it, id, initialName, initialMuscle) }
+internal fun ExerciseEditScreen(
+    nav: NavController,
+    id: Long,
+    initialName: String,
+    initialMuscle: Muscle?,
+    state: SavedStateHandle,
+) {
+    val vm = appViewModel { ExerciseEditVm(it, id, initialName, initialMuscle, state) }
     val scope = rememberCoroutineScope()
-    var editingTracks by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val list = rememberLazyListState()
+    var open by rememberSaveable { mutableStateOf<Field?>(null) }
+    var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::pickPhoto) }
+    var capture by rememberSaveable { mutableStateOf<String?>(null) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(vm::pickPhoto) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val path = capture ?: return@rememberLauncherForActivityResult
+        capture = null
+        if (ok) vm.addPhoto(path) else deleteExercisePhoto(context, path)
+    }
     val draft = vm.draft
+    val muscle = vm.muscle
     val creating = id == 0L
 
-    fun save(exercise: Exercise) {
+    fun edit(change: Exercise.() -> Exercise) {
+        vm.draft = vm.draft?.run(change)
+    }
+
+    fun show(field: Field) {
+        focus.clearFocus()
+        open = field
+    }
+
+    fun takePicture() {
+        focus.clearFocus()
+        val file = newExercisePhoto(context)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        capture = file.absolutePath
+        vm.photoError = null
+        try {
+            camera.launch(uri)
+        } catch (_: ActivityNotFoundException) {
+            capture = null
+            vm.photoError = "No hay ninguna app de cámara disponible."
+        }
+    }
+
+    fun save() {
+        val exercise = vm.draft ?: return
+        val chosen = vm.muscle
+        if (exercise.name.isBlank() || chosen == null) {
+            tried = true
+            focus.clearFocus()
+            scope.launch { list.animateScrollToItem(if (exercise.name.isBlank()) 0 else 2) }
+            return
+        }
         saving = true
         scope.launch {
-            val savedId = vm.save(exercise)
+            val savedId = vm.save(exercise.copy(muscle = chosen))
             val previous = nav.previousBackStackEntry
             when {
                 !creating -> nav.popBackStack()
@@ -131,78 +248,204 @@ internal fun ExerciseEditScreen(nav: NavController, id: Long, initialName: Strin
     Screen(
         if (creating) "Nuevo ejercicio" else "Editar ejercicio",
         onBack = { nav.popBackStack() },
+        actions = {
+            if (draft != null) FavoriteButton(draft.isFavorite, draft.name.ifBlank { "el ejercicio" }) {
+                edit { copy(isFavorite = !isFavorite) }
+            }
+        },
         bottomBar = {
-            Button(
-                { draft?.let(::save) },
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
-                enabled = draft != null && draft.name.isNotBlank() && !saving,
-            ) { Text(if (creating) "Crear ejercicio" else "Guardar ejercicio") }
+            InkBar(if (creating) "Crear ejercicio" else "Guardar ejercicio", enabled = vm.loaded && !saving, onClick = ::save)
         },
     ) { padding ->
         if (draft == null) return@Screen Loading()
-        val field = Modifier.fillMaxWidth().padding(horizontal = Gutter)
-        val words = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // El relleno va fuera de la lista: con contentPadding, el campo con el foco quedaría detrás de la barra al abrir el teclado.
+        LazyColumn(Modifier.padding(padding), list, verticalArrangement = Arrangement.spacedBy(Seam)) {
             item {
-                OutlinedTextField(
-                    draft.name, { vm.draft = draft.copy(name = it) }, field,
-                    label = { Text("Nombre") }, singleLine = true, keyboardOptions = words,
+                TextCell(
+                    "Nombre *", draft.name, { edit { copy(name = it) } }, "Sin definir",
+                    style = MaterialTheme.typography.headlineMedium,
+                    singleLine = true,
+                    missing = "Falta el nombre".takeIf { tried && draft.name.isBlank() },
                 )
             }
             item {
-                Panel(padding = PaddingValues(0.dp)) {
-                    ChoiceRow("Músculo principal", draft.muscle, Muscle.entries, { it.label }) { vm.draft = draft.copy(muscle = it) }
-                    ChoiceRow("Equipo", draft.equipment, Equipment.entries, { it.label }) { vm.draft = draft.copy(equipment = it) }
-                    ChoiceRow("Categoría", draft.category, Category.entries, { it.label }) { vm.draft = draft.copy(category = it) }
-                    ListRow("Qué se mide", detail = draft.tracks.describe(), onClick = { editingTracks = true })
-                }
-            }
-            item { SectionTitle("Músculos secundarios") }
-            item {
-                FlowRow(field, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Muscle.entries.filter { it != draft.muscle }.forEach { muscle ->
-                        val on = muscle in draft.secondary
-                        FilterChip(
-                            on,
-                            { vm.draft = draft.copy(secondary = if (on) draft.secondary - muscle else draft.secondary + muscle) },
-                            { Text(muscle.label) },
-                        )
-                    }
-                }
-            }
-            item { SectionTitle("Técnica") }
-            item {
-                OutlinedTextField(
-                    draft.instructions, { vm.draft = draft.copy(instructions = it) }, field,
-                    label = { Text("Cómo se hace") }, supportingText = { Text("Un paso por línea") },
-                    minLines = 4, keyboardOptions = words,
+                ImageBlock(
+                    draft.photoPath, draft.name.ifBlank { "el ejercicio" }, vm.photoError,
+                    onCamera = ::takePicture,
+                    onGallery = {
+                        focus.clearFocus()
+                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onRemove = { edit { copy(photoPath = null) } },
                 )
             }
-            item { SectionTitle("Foto") }
-            draft.photoPath?.let { item { ExercisePhoto(it, draft.name) } }
             item {
-                Row(field.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                        Text(if (draft.photoPath == null) "Elegir foto" else "Cambiar foto")
-                    }
-                    if (draft.photoPath != null) TextButton({ vm.draft = draft.copy(photoPath = null) }) { Text("Quitar foto") }
-                }
-                if (vm.photoFailed) Text(
-                    "No se pudo copiar la foto. Prueba con otra.", field,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                FieldCell(
+                    "Músculo principal *", muscle?.label,
+                    missing = "Falta elegirlo".takeIf { tried },
+                    onClear = { vm.muscle = null },
+                ) { show(Field.MUSCLE) }
+            }
+            item {
+                FieldCell(
+                    "Músculos secundarios", draft.secondary.joinToString(", ") { it.label }.ifEmpty { null },
+                    maxLines = 3,
+                    onClear = { edit { copy(secondary = emptyList()) } },
+                ) { show(Field.SECONDARY) }
+            }
+            item { WorkedMuscles(muscle, draft.secondary) }
+            item {
+                CellPair(
+                    left = { modifier, shape ->
+                        FieldCell(
+                            "Mecánica", draft.mechanic?.label, modifier, shape,
+                            onClear = { edit { copy(mechanic = null) } },
+                        ) { show(Field.MECHANIC) }
+                    },
+                    right = { modifier, shape, start ->
+                        FieldCell("Categoría", draft.category.label, modifier, shape, startPadding = start) { show(Field.CATEGORY) }
+                    },
+                )
+            }
+            item {
+                CellPair(
+                    left = { modifier, shape ->
+                        FieldCell("Equipo", draft.equipment.label, modifier, shape) { show(Field.EQUIPMENT) }
+                    },
+                    right = { modifier, shape, start ->
+                        FieldCell(
+                            "Fuerza", draft.force?.label, modifier, shape, startPadding = start,
+                            onClear = { edit { copy(force = null) } },
+                        ) { show(Field.FORCE) }
+                    },
+                )
+            }
+            item {
+                CellPair(
+                    left = { modifier, shape ->
+                        FieldCell(
+                            "Nivel", draft.level?.label, modifier, shape,
+                            onClear = { edit { copy(level = null) } },
+                        ) { show(Field.LEVEL) }
+                    },
+                    right = { modifier, shape, start ->
+                        FieldCell(
+                            "Qué se mide", draft.tracks.describe(), modifier, shape, maxLines = 2, startPadding = start,
+                        ) { show(Field.TRACKS) }
+                    },
+                )
+            }
+            item {
+                TextCell(
+                    "Técnica", draft.instructions, { edit { copy(instructions = it) } }, "Un paso por línea",
+                    style = MaterialTheme.typography.bodyLarge,
+                    minLines = 3,
+                )
+            }
+            item {
+                TextCell(
+                    "Nota personal", draft.note, { edit { copy(note = it) } }, "Ajuste de la máquina, agarre, sensaciones",
+                    style = MaterialTheme.typography.bodyLarge,
+                    minLines = 2,
                 )
             }
         }
     }
 
-    if (editingTracks && draft != null) TracksDialog(draft.tracks, { editingTracks = false }) { vm.draft = draft.copy(tracks = it) }
+    if (draft == null) return
+    val close = { open = null }
+    val badge: @Composable (Muscle) -> Unit = { MuscleBadge(it, size = 40.dp) }
+    when (open) {
+        Field.MUSCLE -> ChoiceSheet("Músculo principal", Muscle.entries, { it.label }, muscle, close, badge) {
+            vm.muscle = it
+            edit { copy(secondary = secondary - it) }
+        }
+        Field.SECONDARY -> MultiChoiceSheet(
+            "Músculos secundarios", Muscle.entries.filter { it != muscle }, { it.label }, draft.secondary, close, badge,
+        ) { edit { copy(secondary = it) } }
+        Field.MECHANIC -> ChoiceSheet("Mecánica", Mechanic.entries, { it.label }, draft.mechanic, close) {
+            edit { copy(mechanic = it) }
+        }
+        Field.CATEGORY -> ChoiceSheet("Categoría", Category.entries, { it.label }, draft.category, close) {
+            edit { copy(category = it) }
+        }
+        Field.EQUIPMENT -> ChoiceSheet("Equipo", Equipment.entries, { it.label }, draft.equipment, close) {
+            edit { copy(equipment = it) }
+        }
+        Field.FORCE -> ChoiceSheet("Fuerza", Force.entries, { it.label }, draft.force, close) { edit { copy(force = it) } }
+        Field.LEVEL -> ChoiceSheet("Nivel", Level.entries, { it.label }, draft.level, close) { edit { copy(level = it) } }
+        Field.TRACKS -> MultiChoiceSheet(
+            "Qué se mide", Measure.entries, { it.label }, Measure.entries.filter { it.on(draft.tracks) }, close,
+            allowEmpty = false,
+        ) { picked ->
+            edit { copy(tracks = Tracks(Measure.WEIGHT in picked, Measure.REPS in picked, Measure.TIME in picked, Measure.DISTANCE in picked)) }
+        }
+        null -> {}
+    }
+}
+
+/** Aparte para que no se redibuje al escribir en los demás campos. */
+@Composable
+private fun WorkedMuscles(muscle: Muscle?, secondary: List<Muscle>) {
+    val load = remember(muscle, secondary) { secondary.associateWith { 0.45f } + listOfNotNull(muscle).associateWith { 1f } }
+    Panel(padding = PaddingValues(start = Gutter, top = 12.dp, end = Gutter, bottom = 16.dp)) {
+        FieldLabel("Músculos que trabaja")
+        MuscleMap(load, Modifier.padding(top = 10.dp).widthIn(max = 320.dp).align(Alignment.CenterHorizontally))
+    }
 }
 
 @Composable
-private fun <T> ChoiceRow(title: String, value: T, options: List<T>, label: (T) -> String, onPick: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        ListRow(title, detail = label(value), trailing = { Icon(Icons.Outlined.ArrowDropDown, null) }, onClick = { open = true })
-        OptionMenu(open, { open = false }, options, label, { it?.let(onPick) })
+private fun ImageBlock(
+    path: String?,
+    name: String,
+    error: String?,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(colors.surfaceContainerLow)) {
+        Row(Modifier.fillMaxWidth().padding(start = Gutter), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(vertical = if (path == null) 12.dp else 0.dp)) { FieldLabel("Imagen") }
+            if (path != null) IconButton(onRemove, Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.Close, "Quitar foto", Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+            }
+        }
+        if (path != null) ExercisePhoto(path, name)
+        if (error != null) Text(
+            error,
+            Modifier.padding(start = Gutter, top = if (path == null) 0.dp else 12.dp, end = Gutter, bottom = 12.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.error,
+        )
+        Row(Modifier.fillMaxWidth().padding(top = if (path == null) 0.dp else Seam).height(52.dp), Arrangement.spacedBy(Seam)) {
+            ImageSource(Icons.Outlined.PhotoCamera, "Cámara", SlantRightShape(0.20f), Modifier.weight(1f), onCamera)
+            ImageSource(Icons.Outlined.PhotoLibrary, "Galería", SlantLeftShape(0.20f), Modifier.weight(1f).overlapSlantStart(10.dp), onGallery)
+        }
+    }
+}
+
+@Composable
+private fun ImageSource(icon: ImageVector, text: String, shape: Shape, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxHeight().clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(icon, null, Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Dos celdas de la misma altura partidas en diagonal; [right] recibe además su margen inicial. */
+@Composable
+private fun CellPair(
+    left: @Composable (Modifier, Shape) -> Unit,
+    right: @Composable (Modifier, Shape, Dp) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Seam)) {
+        left(Modifier.weight(1f).fillMaxHeight(), SlantRightShape(0.20f))
+        right(Modifier.weight(1f).overlapSlantStart(13.dp).fillMaxHeight(), SlantLeftShape(0.20f), Gutter + 8.dp)
     }
 }
