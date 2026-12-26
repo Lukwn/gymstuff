@@ -26,7 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Fallo con un mensaje que se puede enseñar tal cual. */
-class UserError(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class UserError(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 data class Backup(val file: File, val date: Long, val size: Long) {
     val isAuto: Boolean get() = file.name.startsWith(BackupRepo.AUTO)
@@ -79,12 +79,39 @@ class BackupRepo(private val app: App) {
         file.copyTo(File(shareDirectory(app), file.name), overwrite = true)
     }
 
+    /** Fotos de progreso y de ejercicios. Tienen nombre único y no cambian una vez escritas. */
+    fun photoFiles(): List<File> = photos.listFiles { f -> f.isFile && f.name != ILLUSTRATION_PICKS }.orEmpty().toList()
+
+    /** Copia sin fotos, solo con su lista, para Drive. Devuelve las que hay que tener allí aparte. */
+    suspend fun createForDrive(target: File): List<File> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val others = photoFiles()
+            val manifest = File.createTempFile("fotos", ".json", app.cacheDir)
+            try {
+                manifest.writeText(encodeManifest(others.map { PhotoRef(it.name, it.length()) }))
+                val picks = File(photos, ILLUSTRATION_PICKS)
+                target.outputStream().use { out ->
+                    write(out) {
+                        if (picks.isFile) add("$PHOTOS/$ILLUSTRATION_PICKS", picks)
+                        add(PHOTO_MANIFEST, manifest)
+                    }
+                }
+            } finally {
+                manifest.delete()
+            }
+            others
+        }
+    }
+
+    /** Las fotos que una copia de Drive espera encontrar fuera de ella. */
+    suspend fun photosIn(zip: File): List<PhotoRef> = withContext(Dispatchers.IO) { readManifest(zip) }
+
     /**
      * Sustituye todos los datos. Si devuelve, la base queda cerrada y hay que reiniciar la app con [restart];
      * false = no se pudo sustituir y siguen los datos anteriores. Si lanza, no se ha tocado nada.
      */
-    suspend fun restore(file: File): Boolean = withContext(Dispatchers.IO) {
-        mutex.withLock { file.inputStream().use { restoreLocked(it) } }
+    suspend fun restore(file: File, photosFrom: File? = null): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock { file.inputStream().use { restoreLocked(it, photosFrom) } }
     }
 
     suspend fun restore(uri: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -109,13 +136,16 @@ class BackupRepo(private val app: App) {
         return target
     }
 
-    private fun write(out: OutputStream) {
+    private fun write(
+        out: OutputStream,
+        rest: ZipOutputStream.() -> Unit = { photos.listFiles { f -> f.isFile }.orEmpty().forEach { add("$PHOTOS/${it.name}", it) } },
+    ) {
         val snapshot = File.createTempFile("snapshot", ".db", app.cacheDir)
         try {
             copyDatabase(snapshot)
             ZipOutputStream(out.buffered()).use { zip ->
                 zip.add(AppDatabase.NAME, snapshot)
-                photos.listFiles { f -> f.isFile }.orEmpty().forEach { zip.add("$PHOTOS/${it.name}", it) }
+                zip.rest()
             }
         } finally {
             snapshot.delete()
@@ -164,7 +194,7 @@ class BackupRepo(private val app: App) {
             .forEach { it.delete() }
     }
 
-    private fun restoreLocked(input: InputStream): Boolean {
+    private fun restoreLocked(input: InputStream, photosFrom: File? = null): Boolean {
         val staging = File(app.filesDir, "restore")
         staging.deleteRecursively()
         if (!staging.mkdirs()) throw UserError("No hay espacio para preparar la restauración.")
@@ -173,8 +203,11 @@ class BackupRepo(private val app: App) {
             archive.outputStream().use { input.copyLimited(it, MAX_BYTES) }
             val newPhotos = File(staging, PHOTOS).apply { mkdirs() }
             val newDb = File(staging, AppDatabase.NAME)
-            unpack(archive, newDb, newPhotos)
+            val manifest = File(staging, PHOTO_MANIFEST)
+            unpack(archive, newDb, newPhotos, manifest)
             validate(newDb)
+            // Las copias de Drive no llevan las fotos: se recuperan de lo descargado o de las que ya hay.
+            if (manifest.isFile) fillPhotos(parseManifest(manifest.readText()), newPhotos, photosFrom, photos)
 
             createLocked(PREVIOUS)
             prune(PREVIOUS, KEEP_PREVIOUS)
@@ -184,7 +217,7 @@ class BackupRepo(private val app: App) {
         }
     }
 
-    private fun unpack(archive: File, db: File, photosDir: File) {
+    private fun unpack(archive: File, db: File, photosDir: File, manifest: File) {
         try {
             ZipFile(archive).use { zip ->
                 var remaining = MAX_BYTES
@@ -197,6 +230,7 @@ class BackupRepo(private val app: App) {
                     val photo = name.removePrefix("$PHOTOS/")
                     val target = when {
                         name == AppDatabase.NAME -> db
+                        name == PHOTO_MANIFEST -> manifest
                         name.startsWith("$PHOTOS/") && photo.isNotEmpty() && '/' !in photo && photo != "." -> File(photosDir, photo)
                         else -> continue
                     }

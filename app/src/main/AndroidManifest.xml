@@ -16,13 +16,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- Solo para buscar, descargar e instalar versiones nuevas cuando lo pide el usuario. -->
+    <!-- Buscar, descargar e instalar versiones cuando lo pide el usuario y, si lo conecta, las copias en Google Drive. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Desde Android 12, actualizarse a sí misma sin que el sistema pida confirmar. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- Gesto atrás predictivo: en Android 13 a 15 hay que pedirlo. -->
+    <!-- allowBackup: entre los datos de la app no hay credenciales, los tokens de Drive los guarda Google Play Services. -->
     <application
         android:enableOnBackInvokedCallback="true"
         android:name=".App"

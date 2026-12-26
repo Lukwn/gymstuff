@@ -238,6 +238,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
             app.restTimer.stop()
             app.scope.launch {
                 app.workouts.finish(workout, at)
+                app.drive.workoutFinished(id)
                 app.backup.auto()
             }
             nav.navigate(WorkoutResultsRoute(id)) { popUpTo<WorkoutRoute> { inclusive = true } }
