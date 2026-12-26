@@ -1,7 +1,8 @@
 # gymstuff: arquitectura y convenciones
 
 App Android de registro de entrenos. Kotlin, Jetpack Compose (Material 3), Room, DataStore, Navigation con rutas
-tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el móvil. Interfaz en español.
+tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el móvil; la red solo se usa para buscar y
+descargar versiones de la app. Interfaz en español.
 
 ## Mapa
 
@@ -9,7 +10,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK y abre el instalador) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
@@ -49,10 +50,22 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
   ninguna, el muñeco de músculos. `Illustrations.NONE` es elegir el muñeco; un id que ya no existe se ignora.
 - **Alcances:** `e<id>` el ejercicio en todas partes, `p<id>` un ejercicio de un día y `w<id>` uno de un entreno. Empezar un
   entreno copia `p` a `w`; repetirlo o duplicar un día o una rutina también las copia.
+  Por defecto se cambia la del ejercicio, también desde un día o un entreno; `p` y `w` son la excepción que se elige con
+  «Solo en este…». Al cambiar la general, si hay filas con otra elegida se pregunta si se cambian o se dejan: nunca se
+  borran en silencio.
+- **Sin equivalente:** los ejercicios propios e importados que no están en el catálogo no llevan ilustración hasta que el
+  usuario la elige; no se adivina por el nombre.
 - **Dónde se guardan:** en `filesDir/photos/ilustraciones.json`, no en Room. Está en `photos` porque la copia de seguridad ya
   incluye esa carpeta.
 - **Origen:** dibujos propios, renderizados por código a partir de modelos 3D propios. Las proporciones se miraron en fotos de
   fabricantes, sin copiar imágenes, textos ni logos. Las fuentes están fuera del repositorio.
+
+## Lista de ejercicios
+
+Biblioteca y selección comparten `ExerciseBrowser`: grupos plegables por músculo principal en la misma lista. Dentro de cada
+uno, primero lo usado hace menos y después por nombre. Buscando texto, o acotando a una lista (favoritos, recientes...) o a un
+músculo, sale todo seguido. El gesto atrás primero vuelve a los grupos, luego los pliega y por último sale. Los grupos
+abiertos se guardan en `BrowserVm`.
 
 ## Fichero de rutina
 
@@ -98,6 +111,19 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 - `status`, `effort`, `muscle`, `secondary`, `equipment`, `category` y `type` son nombres de enum. `effort` es `null` en un calentamiento.
 - Un cambio incompatible sube `version`.
 
+## Actualizar desde la app
+
+**Más → Actualizar gymstuff** consulta la última release del repositorio público (sin token), enseña sus notas,
+descarga el APK y abre el instalador del sistema. Nunca se consulta la red sin abrir esa pantalla.
+
+- La descarga va a un temporal y solo se renombra si cuadran el tamaño y el SHA-256 (cuando GitHub lo da). Después el
+  APK tiene que ser del mismo paquete, con la versión de la release y un `versionCode` mayor. La firma la exige Android
+  al instalar.
+- Se guarda en `cacheDir/update`: no entra en ninguna copia de seguridad y, si Android cierra la app al conceder el
+  permiso de instalar, al volver no hay que descargarlo otra vez.
+- Sin autenticar, GitHub admite 60 consultas a la hora por IP.
+- La versión de depuración es otro paquete (`.debug`), así que no puede instalar el APK publicado.
+
 ## Reglas de código
 
 - Cada pantalla: `@Composable private fun XxxScreen(...)` y, si lee datos, un `ViewModel` en el mismo fichero creado con
@@ -111,7 +137,8 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
   `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `ExerciseBadge` (imagen de un
-  ejercicio en las listas; `MuscleBadge` es su reserva), `Subscreen`.
+  ejercicio en las listas; `MuscleBadge` es su reserva), `EditableBadge` (la misma, tocable para cambiarla),
+  `Subscreen`.
 - Para formularios, `FieldCell`, `TextCell`, `ChoiceSheet` y `MultiChoiceSheet` de `ui/library/ExerciseFields.kt`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.
@@ -154,9 +181,11 @@ free-exercise-db (Unlicense, solo datos). El muñeco de músculos y las ilustrac
 
 ## Publicar
 
-Obtainium lee las versiones publicadas en GitHub. El repositorio es privado: en el móvil hace falta un token de solo lectura.
+La app se actualiza desde las releases de GitHub y depende de que la etiqueta sea `v` + `versionName`, el fichero se
+llame `gymstuff-<versión>.apk`, `versionCode` suba y la release no sea borrador ni prerelease. Las notas se ven dentro
+de la app, en Markdown sencillo (negritas y listas).
 
-1. Sube `versionCode` y `versionName` en `app/build.gradle.kts`. La etiqueta debe ser `v` + `versionName`.
+1. Sube `versionCode` y `versionName` en `app/build.gradle.kts`.
 2. Pasa los tests, compila la release y copia el APK como `gymstuff-<versión>.apk`.
 3. Con el commit ya en `master`: `gh release create v<versión> gymstuff-<versión>.apk --target master --title "gymstuff <versión>" --notes "..."`.
 

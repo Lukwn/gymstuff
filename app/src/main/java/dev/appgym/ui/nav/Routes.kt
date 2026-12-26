@@ -21,8 +21,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class ExercisePickerRoute(val dayId: Long = 0, val workoutId: Long = 0)
 @Serializable data class ExerciseRoute(val id: Long)
 @Serializable data class ExerciseEditRoute(val id: Long = 0)
-/** key: a qué se aplica, con las claves de `domain/Illustrations.kt`. */
-@Serializable data class IllustrationRoute(val key: String, val exerciseId: Long)
+/** entry = `planKey` o `workoutKey` de la fila desde la que se abre, para poder cambiarla solo ahí. */
+@Serializable data class IllustrationRoute(val exerciseId: Long, val entry: String? = null)
 
 // Entreno
 /** dayId = 0: sin rutina preseleccionada. dateMillis = 0: ahora. */
@@ -55,5 +55,6 @@ import kotlinx.serialization.Serializable
 // Ajustes
 @Serializable data object SettingsRoute
 @Serializable data object BackupRoute
+@Serializable data object UpdateRoute
 /** ai = true: directo al resumen para un chat de IA. */
 @Serializable data class ExportRoute(val ai: Boolean = false)

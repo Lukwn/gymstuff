@@ -29,6 +29,10 @@ data class Illustrations(
         return id?.takeIf { it in labels }
     }
 
+    /** De [entries], las que seguirían viéndose distintas si el ejercicio pasara a enseñar [shown] (null = muñeco). */
+    fun overriding(entries: Collection<String>, shown: String?): List<String> =
+        entries.filter { key -> picked(key)?.let { it != (shown ?: NONE) } == true }
+
     /** Con su grupo: hay varias «Barra recta». */
     fun label(id: String): String? = labels[id]
 
@@ -42,6 +46,10 @@ data class Illustrations(
         fun parse(raw: String): Illustrations = json.decodeFromString(raw)
     }
 }
+
+/** Elecciones tras guardar [id] en [key] (null la quita) y quitar las de [clear]. */
+fun Map<String, String>.choosing(key: String, id: String?, clear: Collection<String> = emptyList()): Map<String, String> =
+    (this - clear.toSet()).let { if (id == null) it - key else it + (key to id) }
 
 fun exerciseKey(id: Long) = "e$id"
 fun planKey(id: Long) = "p$id"

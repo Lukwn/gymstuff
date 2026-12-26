@@ -54,3 +54,33 @@ fun search(all: List<Indexed>, recentIds: List<Long>, query: String, filters: Fi
     }.sortedByDescending { item -> words.all { it in item.name } }.map { it.exercise }
     return if (filters.scope == ListScope.RECENT) found.sortedBy { recent.getValue(it.id) } else found
 }
+
+/** Con texto, o acotado a una lista o a un músculo, sale todo seguido. */
+fun isGrouped(query: String, filters: Filters) = query.isBlank() && filters.scope == null && filters.muscle == null
+
+/** Los [used] primeros ejercicios ya se han usado. */
+class MuscleGroup(val muscle: Muscle, val items: List<Exercise>, val used: Int) {
+    fun rows(open: Set<Muscle>): Int = if (muscle in open) 1 + items.size else 1
+}
+
+/** [found] por músculo principal, sin grupos vacíos: primero lo usado hace menos y el resto en el orden que traía. */
+fun groups(found: List<Exercise>, recentIds: List<Long>): List<MuscleGroup> {
+    val order = recentIds.withIndex().associate { it.value to it.index }
+    val byMuscle = found.groupBy { it.muscle }
+    return Muscle.entries.mapNotNull { muscle ->
+        byMuscle[muscle]?.let { items ->
+            MuscleGroup(muscle, items.sortedBy { order[it.id] ?: Int.MAX_VALUE }, items.count { it.id in order })
+        }
+    }
+}
+
+/** Puesto en la lista de la cabecera de [muscle]. El 0 es de los accesos a favoritos y recientes. */
+fun List<MuscleGroup>.headerIndex(muscle: Muscle, open: Set<Muscle>): Int =
+    1 + takeWhile { it.muscle != muscle }.sumOf { it.rows(open) }
+
+/** Grupo al que pertenece la fila [index]; null en los accesos. */
+fun List<MuscleGroup>.groupAt(index: Int, open: Set<Muscle>): Muscle? {
+    if (index < 1) return null
+    var end = 1
+    return firstOrNull { end += it.rows(open); index < end }?.muscle
+}

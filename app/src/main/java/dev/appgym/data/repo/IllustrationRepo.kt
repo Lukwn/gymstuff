@@ -2,6 +2,7 @@ package dev.appgym.data.repo
 
 import android.content.Context
 import dev.appgym.domain.Illustrations
+import dev.appgym.domain.choosing
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -39,8 +40,8 @@ class IllustrationRepo(private val context: Context, scope: CoroutineScope) {
         loading.start()
     }
 
-    /** [id] null quita la elección. */
-    suspend fun pick(key: String, id: String?) = update { if (id == null) it - key else it + (key to id) }
+    /** [id] null quita la elección; [clear] son otras claves cuya elección se quita a la vez. */
+    suspend fun pick(key: String, id: String?, clear: Collection<String> = emptyList()) = update { it.choosing(key, id, clear) }
 
     /** Hereda elecciones: cada par es origen → destino. */
     suspend fun copy(pairs: List<Pair<String, String>>) = update { picks ->

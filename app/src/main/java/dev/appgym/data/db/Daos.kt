@@ -31,6 +31,12 @@ interface ExerciseDao {
     @Query("SELECT COUNT(*) FROM workout_exercise WHERE exerciseId = :id")
     suspend fun usage(id: Long): Int
 
+    @Query("SELECT id FROM plan_exercise WHERE exerciseId = :id")
+    fun planIds(id: Long): Flow<List<Long>>
+
+    @Query("SELECT id FROM workout_exercise WHERE exerciseId = :id")
+    fun workoutEntryIds(id: Long): Flow<List<Long>>
+
     @Insert
     suspend fun insert(e: Exercise): Long
 

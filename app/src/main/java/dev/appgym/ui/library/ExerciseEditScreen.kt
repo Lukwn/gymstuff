@@ -85,7 +85,13 @@ import kotlinx.serialization.json.Json
 
 private const val DRAFT_KEY = "exerciseDraft"
 
-private class ExerciseEditVm(val app: App, id: Long, initialName: String, state: SavedStateHandle) : ViewModel() {
+private class ExerciseEditVm(
+    val app: App,
+    id: Long,
+    initialName: String,
+    initialMuscle: Muscle?,
+    state: SavedStateHandle,
+) : ViewModel() {
     var draft by mutableStateOf<Exercise?>(null)
 
     /** Manda sobre `draft.muscle`, que al crear lleva un valor de relleno hasta que se elige. */
@@ -119,7 +125,7 @@ private class ExerciseEditVm(val app: App, id: Long, initialName: String, state:
             originalPhoto = stored?.photoPath
             if (restored == null) {
                 draft = stored ?: Exercise(name = initialName, muscle = Muscle.CHEST)
-                muscle = stored?.muscle
+                muscle = if (stored != null) stored.muscle else initialMuscle
             } else {
                 restored.photoPath?.takeIf { it != originalPhoto }?.let { copied += it }
             }
@@ -166,8 +172,14 @@ private enum class Measure(val label: String, val on: (Tracks) -> Boolean) {
 }
 
 @Composable
-internal fun ExerciseEditScreen(nav: NavController, id: Long, initialName: String, state: SavedStateHandle) {
-    val vm = appViewModel { ExerciseEditVm(it, id, initialName, state) }
+internal fun ExerciseEditScreen(
+    nav: NavController,
+    id: Long,
+    initialName: String,
+    initialMuscle: Muscle?,
+    state: SavedStateHandle,
+) {
+    val vm = appViewModel { ExerciseEditVm(it, id, initialName, initialMuscle, state) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val focus = LocalFocusManager.current

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Timelapse
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import dev.appgym.ui.nav.CalculatorsRoute
 import dev.appgym.ui.nav.IntervalTimerRoute
 import dev.appgym.ui.nav.SettingsRoute
 import dev.appgym.ui.nav.StopwatchRoute
+import dev.appgym.ui.nav.UpdateRoute
 
 @Composable
 internal fun MoreScreen(nav: NavController) {
@@ -49,9 +51,11 @@ internal fun MoreScreen(nav: NavController) {
             }
             item {
                 SectionTitle("Acerca de")
+                Entry(Icons.Outlined.SystemUpdate, "Actualizar gymstuff", "Versión ${BuildConfig.VERSION_NAME} · Busca una nueva en GitHub") {
+                    nav.navigate(UpdateRoute)
+                }
                 Text(
-                    "Versión ${BuildConfig.VERSION_NAME}\n" +
-                        "Datos de ejercicios: free-exercise-db (Unlicense)\n" +
+                    "Datos de ejercicios: free-exercise-db (Unlicense)\n" +
                         "Tipografía Barlow (SIL Open Font License)",
                     Modifier.padding(horizontal = Gutter).padding(bottom = 24.dp),
                     style = MaterialTheme.typography.bodyMedium,

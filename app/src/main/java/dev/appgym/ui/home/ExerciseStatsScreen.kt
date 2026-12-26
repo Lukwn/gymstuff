@@ -12,7 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -51,6 +54,7 @@ import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
+import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.nav.WorkoutResultsRoute
 import dev.appgym.ui.workout.noPadding
 import java.time.LocalDate
@@ -130,7 +134,16 @@ internal fun ExerciseStatsScreen(nav: NavController, id: Long) {
     var metric by rememberSaveable { mutableStateOf<Metric?>(null) }
     var period by rememberSaveable { mutableStateOf(Period.ALL) }
 
-    Screen(state?.name ?: "Ejercicio", onBack = { nav.popBackStack() }) { padding ->
+    Screen(
+        state?.name ?: "Ejercicio",
+        onBack = { nav.popBackStack() },
+        actions = {
+            IconButton({
+                // Si se llegó desde la ficha se vuelve a ella en vez de apilar otra.
+                if (!nav.popBackStack(ExerciseRoute(id), inclusive = false)) nav.navigate(ExerciseRoute(id))
+            }) { Icon(Icons.Outlined.Info, "Ver ejercicio") }
+        },
+    ) { padding ->
         val data = state ?: return@Screen Loading()
         if (data.history.isEmpty()) return@Screen EmptyState(
             Icons.Outlined.FitnessCenter, "Aún no has hecho este ejercicio",
