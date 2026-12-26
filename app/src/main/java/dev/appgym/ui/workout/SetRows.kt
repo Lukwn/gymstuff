@@ -68,7 +68,7 @@ private fun SetRowBase(
             }
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
             .alpha(contentAlpha)
-            .heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 6.dp),
+            .heightIn(min = 52.dp).padding(horizontal = Gutter, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(number?.toString() ?: "C", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -122,14 +122,28 @@ internal fun SetRowView(
     }
 }
 
-/** Serie de la última vez que aún no se ha hecho hoy. */
+/** Serie de la sesión de referencia que aún no se ha hecho hoy. Con [suggestion], la que toca. */
 @Composable
-internal fun GhostRowView(number: Int?, set: WorkoutSet, unit: WeightUnit, groupBar: GroupBar?, selected: Boolean, onClick: () -> Unit) {
+internal fun GhostRowView(
+    number: Int?, set: WorkoutSet, unit: WeightUnit, groupBar: GroupBar?, selected: Boolean,
+    suggestion: String? = null, reason: String? = null, applied: Boolean = false, onClick: () -> Unit,
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SetRowBase(
-        number, groupBar, selected, "Copiar al editor", onClick,
-        Modifier.semantics { stateDescription = "De la última vez" }, contentAlpha = if (selected) 1f else 0.7f,
+        number, groupBar, selected, if (suggestion != null && !applied) "Usar la sugerencia" else "Copiar al editor", onClick,
+        Modifier.semantics { stateDescription = "De la sesión de referencia" + if (applied) ", sugerencia aplicada" else "" },
+        contentAlpha = if (selected || suggestion != null) 1f else 0.7f,
     ) {
-        Text(Fmt.set(set, unit), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(Fmt.set(set, unit), style = MaterialTheme.typography.headlineSmall, color = muted)
+                if (suggestion != null) Text(
+                    "→ $suggestion", style = MaterialTheme.typography.headlineSmall,
+                    color = if (applied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = muted)
+        }
         EffortMark(set.effort)
     }
 }
@@ -149,9 +163,9 @@ private fun summaryValues(sets: List<WorkoutSet>, unit: WeightUnit): List<String
     )
 }
 
-/** Totales de hoy y de la última vez. */
+/** Totales de hoy y de la sesión de referencia, que es la del día [lastLabel]. */
 @Composable
-internal fun SetsSummary(today: List<WorkoutSet>, last: List<WorkoutSet>, unit: WeightUnit) {
+internal fun SetsSummary(today: List<WorkoutSet>, last: List<WorkoutSet>, lastLabel: String, unit: WeightUnit) {
     val labels = listOf("Volumen", "Series", "Repeticiones", "Tiempo", "Distancia", "Media entre series")
     val now = summaryValues(today, unit)
     val old = summaryValues(last, unit)
@@ -165,7 +179,7 @@ internal fun SetsSummary(today: List<WorkoutSet>, last: List<WorkoutSet>, unit: 
                 val style = MaterialTheme.typography.labelMedium
                 Spacer(Modifier.weight(1.4f))
                 Text("Hoy", Modifier.weight(1f), style = style, color = muted, textAlign = TextAlign.End)
-                if (compare) Text("Última vez", Modifier.weight(1f), style = style, color = muted, textAlign = TextAlign.End)
+                if (compare) Text(lastLabel, Modifier.weight(1f), style = style, color = muted, textAlign = TextAlign.End)
             }
             rows.forEach { row ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

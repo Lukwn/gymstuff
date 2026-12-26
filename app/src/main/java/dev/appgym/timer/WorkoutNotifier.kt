@@ -89,7 +89,7 @@ class WorkoutNotifier(private val app: App) {
         val workout = full.workout
         val place = placeOf(full.exercises, viewed.value)
         val last = place?.let {
-            dao.previous(it.current.exercise.id, workout.id, workout.startedAt, 1).first().firstOrNull()?.sets
+            app.workouts.reference(workout, it.current.entry).first()?.row?.sets
         }.orEmpty()
         // get() y no state: con el proceso recién arrancado, state aún tiene los valores por defecto.
         val settings = app.settings.get()

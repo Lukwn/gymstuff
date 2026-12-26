@@ -9,6 +9,12 @@ import dev.appgym.data.db.WorkoutSet
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.planKey
 import dev.appgym.domain.workoutKey
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** Ciclo de vida de los entrenos: planificar, empezar, repetir y terminar. */
 class WorkoutRepo(private val db: AppDatabase, private val illustrations: IllustrationRepo) {
@@ -61,7 +67,7 @@ class WorkoutRepo(private val db: AppDatabase, private val illustrations: Illust
                 source.workout.copy(id = 0, status = status, startedAt = startedAt, finishedAt = null, note = "", importKey = null)
             )
             source.exercises.forEach { (entry) ->
-                val entryId = dao.insertExercise(entry.copy(id = 0, workoutId = id, finishedAt = null))
+                val entryId = dao.insertExercise(entry.copy(id = 0, workoutId = id, finishedAt = null, referenceId = null))
                 inherited += workoutKey(entry.id) to workoutKey(entryId)
             }
             id
@@ -69,6 +75,16 @@ class WorkoutRepo(private val db: AppDatabase, private val illustrations: Illust
         illustrations.copy(inherited)
         return copyId
     }
+
+    /** Con qué sesión se compara [entry]. Único sitio que lo decide: lo usan la pantalla, la sugerencia y la notificación. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun reference(workout: Workout, entry: WorkoutExercise): Flow<Reference?> =
+        dao.sessionsBefore(entry.exerciseId, workout.id, workout.startedAt).distinctUntilChanged().flatMapLatest { sessions ->
+            val picked = sessions.firstOrNull { it.entryId == entry.referenceId }
+            val session = picked ?: sessions.firstOrNull()
+            if (session == null) flowOf(null)
+            else dao.observeExercise(session.entryId).map { row -> row?.let { Reference(session, it, chosen = picked != null) } }
+        }
 
     suspend fun startPlanned(workout: Workout) =
         dao.update(workout.copy(status = WorkoutStatus.ACTIVE, startedAt = System.currentTimeMillis()))
