@@ -64,9 +64,11 @@ import dev.appgym.ui.theme.RailShellShape
 import dev.appgym.ui.theme.RailTabShape
 import dev.appgym.ui.theme.gym
 import dev.appgym.ui.tools.toolsGraph
+import dev.appgym.ui.week.weekGraph
 import dev.appgym.ui.workout.RestBar
 import dev.appgym.ui.workout.openWorkout
 import dev.appgym.ui.workout.workoutGraph
+import java.time.LocalDate
 import kotlinx.coroutines.channels.ReceiveChannel
 
 private class Tab(val route: Any, val label: String, val icon: ImageVector)
@@ -86,7 +88,7 @@ private fun tabOf(destination: NavDestination?) = tabs.firstOrNull { destination
 
 /** Navegación con muesca lateral de iconos integrada en el borde derecho y descanso común abajo. */
 @Composable
-fun AppNav(openWorkout: ReceiveChannel<Unit>) {
+fun AppNav(openWorkout: ReceiveChannel<Unit>, openWeek: ReceiveChannel<LocalDate>) {
     val nav = rememberNavController()
     val destination = nav.currentBackStackEntryAsState().value?.destination
     val current = tabOf(destination)
@@ -129,6 +131,7 @@ fun AppNav(openWorkout: ReceiveChannel<Unit>) {
                     bodyGraph(nav)
                     toolsGraph(nav)
                     settingsGraph(nav)
+                    weekGraph(nav)
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = current != null,
@@ -157,6 +160,9 @@ fun AppNav(openWorkout: ReceiveChannel<Unit>) {
     }
 
     LaunchedEffect(Unit) { for (tap in openWorkout) app.notifier.target()?.let(nav::openWorkout) }
+    LaunchedEffect(Unit) {
+        for (start in openWeek) nav.navigate(WeekRoute(start.toEpochDay())) { launchSingleTop = true }
+    }
 }
 
 @Composable

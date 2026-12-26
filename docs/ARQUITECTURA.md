@@ -12,7 +12,7 @@ descargar versiones de la app. Interfaz en español.
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json` con las instrucciones de `assets/instructions_es.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso de fin (que suena). `RestService`: servicio en primer plano que solo mueve su barra durante el descanso. `WorkoutNotice`: su contenido, sin Android, con tests |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso de fin (que suena). `RestService`: servicio en primer plano que solo mueve su barra durante el descanso. `WorkoutNotice`: su contenido, sin Android, con tests. `WeekNotifier`: aviso del resumen semanal |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
@@ -38,6 +38,20 @@ descargar versiones de la app. Interfaz en español.
 - Estancado: ni la mejor marca ni el total de las 4 últimas sesiones superan a las 4 anteriores; `ui/home/Common.kt`
   aplica las exclusiones. Volumen semanal por músculo: `muscleWeeks` en `domain/Stats.kt`.
 - Un campo personal nuevo en `Exercise` hay que conservarlo en `CatalogRepo.sync` o se borra al actualizar la app.
+
+## Resumen semanal
+
+- `domain/Week.kt` decide y `domain/WeekText.kt` redacta; `WeekRepo` junta los datos y recuerda lo visto. Pantallas en `ui/week`.
+- **Comparación:** con la media de hasta 4 semanas anteriores, desde la primera con entrenos o desde la vuelta de un parón
+  de 14 días o más. Con menos de 2 semanas solo se enseña lo hecho. Nada posterior a la semana cuenta.
+- **Titular:** sale de una nota interna que pondera según el objetivo (`UserGoal`) y que nunca se enseña. El peso corporal no
+  entra en ella, solo sale con «Bajar de peso» y nunca en la imagen que se comparte. Sin objetivo se usa el enfoque de salud.
+- **Historias:** las que no tienen datos se saltan. El consejo es la primera regla que valga, de `WeekTip`.
+- **Aviso:** `WeekNotifier`, el primer día de la semana a las 10:00, con alarma inexacta. Con un entreno en marcha espera a que
+  acabe; si el resumen ya se ha visto, no sale.
+- **Encuesta:** la abre Inicio una vez, si no hay objetivo guardado ni entreno en marcha. Cada respuesta se guarda al tocarla y
+  saltarla no cambia nada. Que está hecha y qué semana se ha visto van en las preferencias `week`, fuera de la copia de seguridad.
+- `Poster` (`ui/week/StoryKit.kt`) escala la composición para que quepa entera en cualquier móvil.
 
 ## Ilustraciones
 

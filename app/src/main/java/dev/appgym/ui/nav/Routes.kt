@@ -52,6 +52,12 @@ import kotlinx.serialization.Serializable
 @Serializable data object IntervalTimerRoute
 @Serializable data object CalculatorsRoute
 
+// Resumen semanal
+/** start = epochDay del primer día de la semana. */
+@Serializable data class WeekRoute(val start: Long)
+@Serializable data object WeeksRoute
+@Serializable data object SurveyRoute
+
 // Ajustes
 @Serializable data object SettingsRoute
 @Serializable data object BackupRoute

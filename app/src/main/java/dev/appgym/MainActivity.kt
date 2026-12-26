@@ -16,11 +16,15 @@ import dev.appgym.data.repo.ThemeMode
 import dev.appgym.ui.nav.AppNav
 import dev.appgym.ui.theme.AppTheme
 import dev.appgym.ui.theme.LauncherIcon
+import java.time.LocalDate
 import kotlinx.coroutines.channels.Channel
 
 class AppActivity : ComponentActivity() {
     /** Toques en la notificación del entreno. */
     private val openWorkout = Channel<Unit>(Channel.CONFLATED)
+
+    /** Toques en la notificación del resumen: el inicio de la semana que hay que abrir. */
+    private val openWeek = Channel<LocalDate>(Channel.CONFLATED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -42,7 +46,7 @@ class AppActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             LaunchedEffect(settings.accent) { LauncherIcon.sync(this@AppActivity, settings.accent) }
-            AppTheme(settings.theme, settings.accent) { AppNav(openWorkout) }
+            AppTheme(settings.theme, settings.accent) { AppNav(openWorkout, openWeek) }
         }
     }
 
@@ -52,10 +56,15 @@ class AppActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent) {
-        if (intent.action == ACTION_OPEN_WORKOUT) openWorkout.trySend(Unit)
+        when (intent.action) {
+            ACTION_OPEN_WORKOUT -> openWorkout.trySend(Unit)
+            ACTION_OPEN_WEEK -> openWeek.trySend(LocalDate.ofEpochDay(intent.getLongExtra(EXTRA_WEEK, 0)))
+        }
     }
 
     companion object {
         const val ACTION_OPEN_WORKOUT = "dev.appgym.OPEN_WORKOUT"
+        const val ACTION_OPEN_WEEK = "dev.appgym.OPEN_WEEK"
+        const val EXTRA_WEEK = "week"
     }
 }

@@ -250,8 +250,11 @@ class BackupRepo(private val app: App) {
         val oldDb = File(staging, "anterior.db")
         val oldPhotos = File(staging, "fotos-anteriores")
         app.restTimer.stop()
-        // La notificación observa la base: leerla ya cerrada tumbaría la app a mitad de la sustitución.
-        runBlocking { app.notifier.stop() }
+        // Las notificaciones observan la base: leerla ya cerrada tumbaría la app a mitad de la sustitución.
+        runBlocking {
+            app.notifier.stop()
+            app.weekNotifier.stop()
+        }
         app.db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
         app.db.close()
         // Desde aquí la base está cerrada: pase lo que pase hay que reiniciar.
