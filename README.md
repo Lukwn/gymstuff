@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Lukwn/gymstuff/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v0.6.0-FFD21F?labelColor=171717" alt="Latest Release" />
+    <img src="https://img.shields.io/badge/Release-v0.7.0-FFD21F?labelColor=171717" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(Kotlin)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+ Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%C2%B7%20M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
