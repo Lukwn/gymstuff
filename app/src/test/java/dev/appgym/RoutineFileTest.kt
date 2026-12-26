@@ -39,7 +39,7 @@ class RoutineFileTest {
     @Test
     fun `encoded routines decode to the same`() {
         val item = TemplateExercise(
-            name = "Remo", muscle = "LATS", secondary = listOf("BICEPS"), equipment = "CABLE", target = "3x8-10",
+            name = "Remo", alias = "Row", muscle = "LATS", secondary = listOf("BICEPS"), equipment = "CABLE", target = "3x8-10",
             superset = 1, note = "Lento", tracks = Tracks(weight = false), rests = Rests(work = 90),
         )
         val routines = listOf(Template("A", "B", "STRENGTH", listOf(TemplateDay("D", "n", listOf(item)))))
@@ -85,9 +85,9 @@ class RoutineFileTest {
         fun planned(position: Int, exercise: Exercise, rests: Rests = Rests()) =
             PlanExerciseFull(PlanExercise(dayId = 1, exerciseId = exercise.id, position = position, rests = rests), exercise)
 
-        val catalog = Exercise(id = 1, catalogKey = "Plank", name = "Plancha", muscle = Muscle.ABDOMINALS)
+        val catalog = Exercise(id = 1, catalogKey = "Plank", name = "Plancha", alias = "Plank", muscle = Muscle.ABDOMINALS)
         val custom = Exercise(
-            id = 2, name = "Remo", muscle = Muscle.LATS, secondary = listOf(Muscle.BICEPS), equipment = Equipment.CABLE,
+            id = 2, name = "Remo", alias = "Row", muscle = Muscle.LATS, secondary = listOf(Muscle.BICEPS), equipment = Equipment.CABLE,
         )
         val days = listOf(
             DayFull(ProgramDay(id = 2, programId = 1, name = "Dos", position = 1), emptyList()),
@@ -102,10 +102,12 @@ class RoutineFileTest {
         val (first, second) = template.days[0].exercises
         assertEquals("Plank", first.key)
         assertEquals("Plancha", first.name)
+        assertEquals("", first.alias)
         assertNull(first.muscle)
         assertNull(first.equipment)
         assertNull(first.rests)
         assertNull(second.key)
+        assertEquals("Row", second.alias)
         assertEquals("LATS", second.muscle)
         assertEquals(listOf("BICEPS"), second.secondary)
         assertEquals("CABLE", second.equipment)

@@ -5,8 +5,11 @@ import dev.appgym.domain.Category
 import dev.appgym.domain.Equipment
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Muscle
+import dev.appgym.domain.SearchText
+import dev.appgym.domain.matches
+import dev.appgym.domain.search
+import dev.appgym.domain.searchWords
 import java.text.Collator
-import java.text.Normalizer
 
 enum class ListScope(val label: String) { FAVORITES("Favoritos"), RECENT("Recientes"), MINE("Míos"), ARCHIVED("Archivados") }
 
@@ -17,15 +20,12 @@ data class Filters(
     val category: Category? = null,
 )
 
-private val marks = Regex("\\p{Mn}+")
-private val spaces = Regex("\\s+")
-
-/** Minúsculas y sin tildes, para comparar texto escrito a mano. */
-private fun fold(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
-
 class Indexed(val exercise: Exercise) {
-    val name = fold("${exercise.name} ${exercise.nameEn.orEmpty()}")
-    val text = "$name ${fold("${exercise.muscle.label} ${exercise.equipment.label}")}"
+    val name = SearchText(exercise.name, exercise.nameEn, exercise.alias)
+
+    /** Cada palabra en el nombre, el músculo o el equipo. */
+    fun matches(words: List<String>): Boolean =
+        words.all { it in name || it in exercise.muscle.search || it in exercise.equipment.search }
 }
 
 /** Orden alfabético español, con las tildes en su sitio. */
@@ -34,9 +34,12 @@ fun index(exercises: List<Exercise>): List<Indexed> {
     return exercises.sortedWith { a, b -> collator.compare(a.name, b.name) }.map(::Indexed)
 }
 
-/** Todas las palabras de [query], en cualquier orden, en el nombre (salen antes), el músculo o el equipo. Los archivados solo salen con su filtro. */
+/**
+ * Todas las palabras de [query], en cualquier orden, en español o en inglés: en el nombre o el alias (salen antes), el
+ * músculo o el equipo. Los archivados solo salen con su filtro.
+ */
 fun search(all: List<Indexed>, recentIds: List<Long>, query: String, filters: Filters): List<Exercise> {
-    val words = fold(query).split(spaces).filter { it.isNotEmpty() }
+    val words = searchWords(query)
     val recent = if (filters.scope == ListScope.RECENT) recentIds.withIndex().associate { it.value to it.index } else emptyMap()
     val found = all.filter { item ->
         val e = item.exercise
@@ -50,8 +53,8 @@ fun search(all: List<Indexed>, recentIds: List<Long>, query: String, filters: Fi
             (filters.muscle == null || e.muscle == filters.muscle) &&
             (filters.equipment == null || e.equipment == filters.equipment) &&
             (filters.category == null || e.category == filters.category) &&
-            words.all { it in item.text }
-    }.sortedByDescending { item -> words.all { it in item.name } }.map { it.exercise }
+            item.matches(words)
+    }.sortedByDescending { it.name.matches(words) }.map { it.exercise }
     return if (filters.scope == ListScope.RECENT) found.sortedBy { recent.getValue(it.id) } else found
 }
 

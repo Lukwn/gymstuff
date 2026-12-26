@@ -14,6 +14,7 @@ import dev.appgym.timer.Phase
 import dev.appgym.timer.Rest
 import dev.appgym.timer.noticeOf
 import dev.appgym.timer.placeOf
+import dev.appgym.timer.restChip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -81,7 +82,7 @@ class WorkoutNoticeTest {
         assertNull(placeOf(list, 0))
         assertNull(placeOf(list, 1))
         assertEquals(
-            Notice("Torso", "Todos los ejercicios hechos", "Todos los ejercicios hechos", "", 1000, Phase.TRAINING),
+            Notice("Torso", "Todos los ejercicios hechos", "", 1000, Phase.TRAINING),
             notice(list),
         )
     }
@@ -95,36 +96,29 @@ class WorkoutNoticeTest {
     @Test
     fun `training shows the same series of last time`() {
         val last = listOf(set(0, effort = Effort.WARMUP.value), set(1, reps = 12), set(2, reps = 9))
-        val list = listOf(exercise(1, "Remo", sets = listOf(set(0, reps = 11))))
-        assertEquals(
-            Notice(
-                "Remo",
-                "Serie 2 de 3 · última vez 40 kg × 9",
-                "Serie 2 de 3 · objetivo 3x8-12\nÚltima vez: 40 kg × 12, 40 kg × 9\nHoy: 40 kg × 11",
-                "Torso", 1000, Phase.TRAINING,
-            ),
-            notice(list, last),
-        )
+        val notice = notice(listOf(exercise(1, "Remo", sets = listOf(set(0, reps = 11)))), last)
+        assertEquals("Remo", notice.title)
+        assertEquals("Serie 2 de 3 · 40 kg × 9", notice.text)
+        assertEquals("Serie 2", notice.chip)
+        assertEquals("Torso", notice.workout)
+        assertEquals(1000L, notice.clockAt)
+        assertEquals(0L, notice.restMs)
     }
 
     @Test
     fun `training without that series last time says only the series`() {
-        val list = listOf(exercise(1, "Remo", sets = sets(1), target = ""))
-        assertEquals(
-            Notice("Remo", "Serie 2", "Serie 2\nÚltima vez: 40 kg × 10\nHoy: 40 kg × 10", "Torso", 1000, Phase.TRAINING),
-            notice(list, sets(1)),
-        )
+        val notice = notice(listOf(exercise(1, "Remo", sets = sets(1), target = "")), sets(1))
+        assertEquals("Serie 2", notice.text)
     }
 
     @Test
     fun `a complete exercise points to the next one`() {
         val list = listOf(exercise(1, "Remo", sets = sets(3)), exercise(2, "Press"))
-        val notice = noticeOf(workout, true, placeOf(list, 1), emptyList(), null, 2000, WeightUnit.KG)
-        assertEquals("Series completas · sigue Press", notice.text)
-        assertEquals(
-            "Series completas · sigue Press · objetivo 3x8-12\nHoy: 40 kg × 10, 40 kg × 10, 40 kg × 10",
-            notice.details,
-        )
+        fun at(restEndsAt: Long?) =
+            noticeOf(workout, true, placeOf(list, 1), sets(3), restEndsAt?.let { Rest(0, it, "") }, 2000, WeightUnit.KG)
+        assertEquals("Series completas · sigue Press", at(null).text)
+        assertNull(at(null).chip)
+        assertEquals("Sigue Press · Series completas · Remo", at(5000).text)
     }
 
     @Test
@@ -132,8 +126,8 @@ class WorkoutNoticeTest {
         val last = listOf(set(0, group = 1), set(1, reps = 9, group = 1), set(2, group = 2), set(3, reps = 8, group = 2))
         fun text(vararg today: WorkoutSet) = notice(listOf(exercise(1, "Curl", sets = today.toList(), target = "2x10")), last).text
         val first = arrayOf(set(0, group = 5), set(1, group = 5))
-        assertEquals("Serie 1 de 2 · última vez 40 kg × 10 + 40 kg × 9", text(set(0)))
-        assertEquals("Serie 2 de 2 · última vez 40 kg × 10 + 40 kg × 8", text(*first))
+        assertEquals("Serie 1 de 2 · 40 kg × 10 + 40 kg × 9", text(set(0)))
+        assertEquals("Serie 2 de 2 · 40 kg × 10 + 40 kg × 8", text(*first))
     }
 
     @Test
@@ -143,33 +137,62 @@ class WorkoutNoticeTest {
             workout, true, placeOf(listOf(exercise(1, "Curl", sets = today.toList(), target = "1x10"), exercise(2, "Press")), 1),
             last, null, 2000, WeightUnit.KG,
         ).text
-        assertEquals("Serie 1 de 1 · última vez 40 kg × 10 + 40 kg × 10", text(set(0)))
+        assertEquals("Serie 1 de 1 · 40 kg × 10 + 40 kg × 10", text(set(0)))
         assertEquals("Series completas · sigue Press", text(set(0, group = 1), set(1, group = 1)))
     }
 
     @Test
-    fun `resting counts down to the end of the rest`() {
-        val list = listOf(exercise(1, "Remo", sets = sets(2)))
-        assertEquals(
-            Notice(
-                "Descanso",
-                "Remo · serie 3 de 3",
-                "Remo · serie 3 de 3\nHoy: 40 kg × 10, 40 kg × 10",
-                "Torso", 5000, Phase.RESTING,
-            ),
-            notice(list, restEndsAt = 5000),
-        )
-        assertEquals(Notice("Descanso", "Torso", "Torso", "", 5000, Phase.RESTING), notice(emptyList(), restEndsAt = 5000))
+    fun `resting says what comes next`() {
+        val notice = notice(listOf(exercise(1, "Remo", sets = sets(2))), sets(3), restEndsAt = 5000)
+        assertEquals("Descansando", notice.title)
+        assertEquals("Toca 40 kg × 10 · Serie 3 de 3 · Remo", notice.text)
+        assertNull(notice.chip)
+        assertEquals(5000L, notice.clockAt)
+        assertEquals(5000L, notice.restMs)
     }
 
     @Test
-    fun `after the rest it says so and keeps the same text`() {
+    fun `resting without a reference says only where you are`() {
+        val notice = notice(listOf(exercise(1, "Remo", sets = sets(2))), restEndsAt = 5000)
+        assertEquals("Serie 3 de 3 · Remo", notice.text)
+    }
+
+    @Test
+    fun `resting without exercises names the workout`() {
+        assertEquals(
+            Notice("Descansando", "Torso", "", 5000, Phase.RESTING, restMs = 5000),
+            notice(emptyList(), restEndsAt = 5000),
+        )
+    }
+
+    @Test
+    fun `after the rest it says you are over and keeps the text`() {
         val list = listOf(exercise(1, "Remo", sets = sets(2)))
         val resting = notice(list, restEndsAt = 5000)
         assertEquals(
-            resting.copy(title = "Descanso terminado", phase = Phase.RESTED),
+            resting.copy(title = "Te has pasado del descanso", phase = Phase.RESTED, chip = "Pasado"),
             notice(list, restEndsAt = 5000, now = 9000),
         )
+    }
+
+    @Test
+    fun `the art carries the heaviest weight of the reference series`() {
+        val list = listOf(exercise(1, "Remo", sets = sets(1)))
+        val last = listOf(set(0), set(1, group = 1).copy(weightKg = 50.0), set(2, group = 1).copy(weightKg = 45.0))
+        assertEquals(50.0, notice(list, last).art?.weightKg)
+        assertEquals(1L, notice(list, last).art?.entryId)
+        // Sin esa serie en la referencia, el de la última de hoy.
+        assertEquals(40.0, notice(list).art?.weightKg)
+        assertNull(notice(listOf(exercise(1))).art?.weightKg)
+        assertNull(notice(emptyList()).art)
+    }
+
+    @Test
+    fun `the chip rounds the time left up and never goes negative`() {
+        assertEquals("1:23", restChip(82_001, 0))
+        assertEquals("0:05", restChip(5000, 0))
+        assertEquals("0:01", restChip(5000, 4999))
+        assertEquals("0:00", restChip(5000, 9000))
     }
 
     @Test
@@ -181,7 +204,7 @@ class WorkoutNoticeTest {
     @Test
     fun `a workout without exercises asks for the first one`() {
         assertEquals(
-            Notice("Torso", "Añade el primer ejercicio", "Añade el primer ejercicio", "", 1000, Phase.TRAINING),
+            Notice("Torso", "Añade el primer ejercicio", "", 1000, Phase.TRAINING),
             notice(emptyList()),
         )
     }

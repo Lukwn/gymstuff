@@ -12,8 +12,10 @@ import dev.appgym.data.repo.IllustrationRepo
 import dev.appgym.data.repo.SettingsRepo
 import dev.appgym.data.repo.UpdateNotice
 import dev.appgym.data.repo.UpdateRepo
+import dev.appgym.data.repo.WeekRepo
 import dev.appgym.data.repo.WorkoutRepo
 import dev.appgym.timer.RestTimer
+import dev.appgym.timer.WeekNotifier
 import dev.appgym.timer.WorkoutNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,11 +47,15 @@ class App : Application() {
     }
     val restTimer by lazy { RestTimer(this) }
     val notifier by lazy { WorkoutNotifier(this) }
+    val week by lazy { WeekRepo(this) }
+    val weekNotifier by lazy { WeekNotifier(this) }
 
     override fun onCreate() {
         super.onCreate()
         notifier.createChannels()
         notifier.watch()
+        weekNotifier.createChannel()
+        weekNotifier.watch()
         illustrations.load()
         scope.launch { catalog.sync() }
     }

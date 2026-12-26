@@ -40,6 +40,34 @@ class ExerciseSearchTest {
     }
 
     @Test
+    fun `encuentra por musculo y material en ingles`() {
+        assertEquals(listOf(3L), ids("barbell"))
+        assertEquals(listOf(3L), ids("quads"))
+        assertEquals(listOf(1L), ids("dumbbell curl"))
+    }
+
+    @Test
+    fun `en ingles tambien salen antes los que coinciden por nombre`() {
+        val found = search(
+            index(
+                listOf(
+                    Exercise(1, name = "Aperturas", muscle = Muscle.CHEST),
+                    Exercise(2, name = "Press", nameEn = "Chest Press", muscle = Muscle.CHEST),
+                ),
+            ),
+            emptyList(), "chest", Filters(),
+        )
+        assertEquals(listOf(2L, 1L), found.map { it.id })
+    }
+
+    @Test
+    fun `encuentra por el alias`() {
+        val own = index(listOf(Exercise(1, name = "Jalón raro", alias = "Pull-down, tirón", muscle = Muscle.LATS)))
+        assertEquals(listOf(1L), search(own, emptyList(), "pulldown", Filters()).map { it.id })
+        assertEquals(listOf(1L), search(own, emptyList(), "tiron", Filters()).map { it.id })
+    }
+
+    @Test
     fun `los archivados solo salen con su filtro`() {
         assertEquals(listOf(1L), ids("curl"))
         assertEquals(listOf(4L), ids("curl", Filters(ListScope.ARCHIVED)))

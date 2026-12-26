@@ -41,7 +41,9 @@ class RestTimer(private val app: App) {
         val rest = _state.value ?: return
         val now = System.currentTimeMillis()
         val ends = maxOf(rest.endsAt, now) + seconds * 1000L
-        if (ends <= now) stop() else apply(rest.copy(endsAt = ends))
+        // Ya acabado, es un descanso nuevo: la barra vuelve a ir de lleno a vacío.
+        val started = if (rest.endsAt <= now) now else rest.startedAt
+        if (ends <= now) stop() else apply(rest.copy(startedAt = started, endsAt = ends))
     }
 
     fun stop() {

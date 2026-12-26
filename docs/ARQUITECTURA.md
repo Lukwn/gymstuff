@@ -8,11 +8,11 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
 
 | Paquete | Contenido |
 |---|---|
-| `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`) y formato (`Fmt`). Kotlin puro, con tests |
+| `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`), búsqueda (`Search`, `SearchTerms`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) y copias en Drive (`DriveClient`: API REST, sin Android; `DriveAuth`: permiso; `DriveRepo`: estado, subida y restauración; `DriveWorker`; `PhotoManifest`) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json` con las instrucciones de `assets/instructions_es.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) y copias en Drive (`DriveClient`: API REST, sin Android; `DriveAuth`: permiso; `DriveRepo`: estado, subida y restauración; `DriveWorker`; `PhotoManifest`) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso de fin (que suena). `RestService`: servicio en primer plano que solo mueve su barra durante el descanso. `WorkoutNotice`: su contenido, sin Android, con tests. `WeekNotifier`: aviso del resumen semanal |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
@@ -25,16 +25,33 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
 - Unidades guardadas: kg, cm, metros, segundos, epoch ms. Se convierten solo al mostrar o leer, con `Fmt`.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Las series de un ejercicio con igual `setGroup` cuentan como una (`seriesCount`, `bySeries`); volumen y récords suman todas.
-- Comparar con la última vez: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
+- Referencia: cada ejercicio se compara con una sesión anterior, y `WorkoutRepo.reference` es el único sitio que la decide.
+  La automática es la última vez que se hizo, en el entreno que fuera; la
+  elegida a mano va en `WorkoutExercise.referenceId` y dura solo ese entreno.
+- Comparar con ella: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
   Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
-- Progresión (`domain/Progression.kt`): la sugerencia compara con la misma serie de la última vez (doble progresión sobre
-  el rango de `Calc.targetReps`). Parón de 14 días repite y de 28 baja. El salto es el del ejercicio, el visto en el
-  historial o el de Ajustes (`ui/workout/SuggestionLine.kt`).
+- Progresión (`domain/Progression.kt`): la sugerencia parte de la misma serie de la sesión de referencia y mira solo esa y
+  las anteriores (doble progresión sobre el rango de `Calc.targetReps`). Parón de 14 días repite y de 28 baja. El salto es
+  el del ejercicio, el visto en el historial o el de Ajustes (`ui/workout/Advice.kt`).
 - Estancado: ni la mejor marca ni el total de las 4 últimas sesiones superan a las 4 anteriores; `ui/home/Common.kt`
   aplica las exclusiones. Volumen semanal por músculo: `muscleWeeks` en `domain/Stats.kt`.
 - Un campo personal nuevo en `Exercise` hay que conservarlo en `CatalogRepo.sync` o se borra al actualizar la app.
+
+## Resumen semanal
+
+- `domain/Week.kt` decide y `domain/WeekText.kt` redacta; `WeekRepo` junta los datos y recuerda lo visto. Pantallas en `ui/week`.
+- **Comparación:** con la media de hasta 4 semanas anteriores, desde la primera con entrenos o desde la vuelta de un parón
+  de 14 días o más. Con menos de 2 semanas solo se enseña lo hecho. Nada posterior a la semana cuenta.
+- **Titular:** sale de una nota interna que pondera según el objetivo (`UserGoal`) y que nunca se enseña. El peso corporal no
+  entra en ella, solo sale con «Bajar de peso» y nunca en la imagen que se comparte. Sin objetivo se usa el enfoque de salud.
+- **Historias:** las que no tienen datos se saltan. El consejo es la primera regla que valga, de `WeekTip`.
+- **Aviso:** `WeekNotifier`, el primer día de la semana a las 10:00, con alarma inexacta. Con un entreno en marcha espera a que
+  acabe; si el resumen ya se ha visto, no sale.
+- **Encuesta:** la abre Inicio una vez, si no hay objetivo guardado ni entreno en marcha. Cada respuesta se guarda al tocarla y
+  saltarla no cambia nada. Que está hecha y qué semana se ha visto van en las preferencias `week`, fuera de la copia de seguridad.
+- `Poster` (`ui/week/StoryKit.kt`) escala la composición para que quepa entera en cualquier móvil.
 
 ## Ilustraciones
 
@@ -82,6 +99,18 @@ uno, primero lo usado hace menos y después por nombre. Buscando texto, o acotan
 músculo, sale todo seguido. El gesto atrás primero vuelve a los grupos, luego los pliega y por último sale. Los grupos
 abiertos se guardan en `BrowserVm`.
 
+Se busca siempre en español y en inglés, sea cual sea el idioma de la app: nombre, `nameEn`, `alias` (ejercicios propios),
+músculo y material, con los términos de `domain/SearchTerms.kt`, aparte de las etiquetas; un valor nuevo de esos enums
+necesita los suyos. Tildes, guiones y espacios no cuentan (`SearchText`). Salen primero los que coinciden por nombre. El
+historial y el selector de objetivos usan lo mismo; el historial, solo nombres.
+
+## Instrucciones de los ejercicios
+
+- `assets/instructions_es.json`: clave del catálogo → pasos, uno por línea. Traducción propia de las de free-exercise-db, que
+  siguen en inglés en `exercises.json`; `CatalogTest` comprueba que están todas y con los mismos pasos.
+- Con unidades métricas y tuteo. Lo dudoso del original se traduce tal cual: no es una revisión técnica.
+- Al actualizar la app se cambian también en los ejercicios editados, salvo que el usuario haya escrito las suyas.
+
 ## Fichero de rutina
 
 JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json` son la lista de `routines` sin envoltorio.
@@ -96,8 +125,8 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
     }]}
 
 - Rutina: `name`, `description`, `goal`, `days`. Día: `name`, `note`, `exercises`.
-- Ejercicio: `key` (clave del catálogo), `name`, `muscle`, `secondary`, `equipment`, `target`, `superset`, `note`,
-  `tracks` (`weight`, `reps`, `time`, `distance`) y `rests` (`work`, `warmup`, `afterExercise`).
+- Ejercicio: `key` (clave del catálogo), `name`, `alias` (otros nombres, solo en los propios), `muscle`, `secondary`, `equipment`,
+  `target`, `superset`, `note`, `tracks` (`weight`, `reps`, `time`, `distance`) y `rests` (`work`, `warmup`, `afterExercise`).
 - `muscle`, `secondary`, `equipment` y `goal` son nombres de los enums de `domain/Enums.kt`.
 - `target` es texto como el del plan: "NxA-B". Los descansos van en segundos (1 a 3600); sin ellos, los de Ajustes.
 - Cada ejercicio se busca por `key` y luego por nombre (sin mayúsculas ni tildes). Si no existe y trae `name` y
@@ -114,7 +143,7 @@ El JSON es el formato `gymstuff-historial`, versión 1:
     {"format": "gymstuff-historial", "version": 1, "exportedAt", "period": {"from", "to"},
      "units": {"weight": "kg", "distance": "m", "time": "s", "length": "cm"},
      "included": {"workoutNotes", "measures", "personalNotes"},
-     "exercises": [{"id", "key", "name", "nameEn", "muscle", "secondary", "equipment", "category", "note"}],
+     "exercises": [{"id", "key", "name", "nameEn", "alias", "muscle", "secondary", "equipment", "category", "note"}],
      "workouts": [{"id", "name", "routine", "status", "startedAt", "finishedAt", "durationSec", "workSets", "volumeKg",
        "note", "exercises": [{"exerciseId", "name", "target", "superset", "note",
          "sets": [{"weightKg", "reps", "timeSec", "distanceM", "effort", "warmup", "group", "completedAt", "note"}]}]}],
@@ -171,6 +200,20 @@ descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
   publicar con `MY_PACKAGE_REPLACED` igual que la alarma del descanso.
 - Sin autenticar, GitHub admite 60 consultas a la hora por IP.
 - La versión de depuración es otro paquete (`.debug`), así que no puede instalar el APK publicado.
+
+## Notificación del entreno
+
+- **Plantilla estándar, sin `RemoteViews`:** Android no asciende a Live Update las notificaciones con diseño propio. El
+  descanso usa `ProgressStyle` (antes de Android 16, una barra normal) con una barra que se vacía; el título y el color
+  dicen si queda descanso (azul) o te has pasado (naranja).
+- **Isla:** HyperOS enseña `setShortCriticalText`. Durante el descanso solo lo pone `RestService`: sin él no queda un
+  tiempo congelado y el sistema usa el cronómetro.
+- **Servicio (`specialUse`):** solo durante el descanso y solo publica con la pantalla encendida. Reloj, alarma y aviso
+  no dependen de él: si Android no deja arrancarlo, la barra y ese texto no avanzan y todo lo demás sigue igual.
+- **Al soltarla:** `STOP_FOREGROUND_DETACH` hace que Android vuelva a publicar la notificación antigua unos milisegundos
+  después. `awaitDetached` espera a eso; sin ello, a veces tapa la nueva y se queda en «Descansando».
+- **Para probar la isla** hace falta una imagen de Android 16.1 o posterior: la 16.0 no asciende ninguna. Las alarmas a
+  menos de 5 s las retrasa Android, así que un descanso de prueba debe durar más.
 
 ## Reglas de código
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,8 +48,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import dev.appgym.App
+import dev.appgym.app
 import dev.appgym.data.db.DayFull
 import dev.appgym.data.db.Workout
 import dev.appgym.domain.DoneRef
@@ -76,7 +80,10 @@ import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ProgramsRoute
 import dev.appgym.ui.nav.StartWorkoutRoute
+import dev.appgym.ui.nav.HomeRoute
 import dev.appgym.ui.nav.StatisticsRoute
+import dev.appgym.ui.nav.SurveyRoute
+import dev.appgym.ui.nav.WeekRoute
 import dev.appgym.ui.nav.WorkoutRoute
 import dev.appgym.ui.theme.SlantBottomShape
 import dev.appgym.ui.theme.SlantLeftShape
@@ -86,15 +93,21 @@ import dev.appgym.ui.theme.SlantTopShape
 import dev.appgym.ui.theme.gym
 import dev.appgym.ui.theme.overlapSlantStart
 import dev.appgym.ui.theme.overlapSlantTop
+import dev.appgym.ui.week.WeekBanner
 import dev.appgym.ui.workout.rememberNow
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
 
@@ -122,6 +135,19 @@ private class HomeVm(app: App) : ViewModel() {
     private val log = combine(app.db.workouts().headers(), app.db.workouts().setRows()) { headers, rows ->
         workoutItems(headers, rows) to rows
     }.flowOn(Dispatchers.Default).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1)
+
+    /** Si toca la encuesta; null mientras se decide. */
+    val needsSurvey = flow {
+        emit(!app.week.surveyDone.value && app.settings.get().goal == null && app.db.workouts().activeId() == null)
+    }.state(null)
+
+    /** El resumen de la última semana completa mientras no se haya abierto ni quitado. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val lastWeek = combine(app.week.seen, app.settings.flow) { seen, settings ->
+        app.week.lastWeekStart(LocalDate.now(), settings.firstDayOfWeek).takeIf { it != seen }
+    }.distinctUntilChanged().flatMapLatest { start ->
+        if (start == null) flowOf(null) else app.week.summary(start)
+    }.state(null)
 
     val state = combine(log, app.db.programs().all(), app.settings.state) { (items, _), programs, settings ->
         val done = items.filter { it.workout.status == WorkoutStatus.DONE }
@@ -160,9 +186,22 @@ internal fun HomeScreen(nav: NavController) {
     val vm = appViewModel { HomeVm(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
+    val lastWeek by vm.lastWeek.collectAsStateWithLifecycle()
+    val needsSurvey by vm.needsSurvey.collectAsStateWithLifecycle()
+    val week = LocalContext.current.app.week
+    val surveyDone by week.surveyDone.collectAsStateWithLifecycle()
     var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     var selected by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
 
+    if (!surveyDone && needsSurvey != false) {
+        LaunchedEffect(needsSurvey) {
+            // Solo desde Inicio: un aviso pulsado manda antes que la encuesta.
+            if (needsSurvey == true && nav.currentBackStackEntry?.destination?.hasRoute(HomeRoute::class) == true) {
+                nav.navigate(SurveyRoute) { launchSingleTop = true }
+            }
+        }
+        return Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    }
     val data = state ?: return Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { Loading() }
     val date = LocalDate.ofEpochDay(selected)
 
@@ -173,6 +212,9 @@ internal fun HomeScreen(nav: NavController) {
             verticalArrangement = Arrangement.spacedBy(Seam),
         ) {
             item { HeroPoster(data) }
+            lastWeek?.takeIf { data.active == null }?.let { s ->
+                item { WeekBanner(s, { nav.navigate(WeekRoute(s.start.toEpochDay())) }) { week.markSeen(s.start) } }
+            }
             item {
                 WeekStrip(date, data.firstDay, data.days) {
                     selected = it.toEpochDay()

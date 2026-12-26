@@ -137,7 +137,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
     Screen(
         exercise.name,
         onBack = { nav.popBackStack() },
-        subtitle = exercise.nameEn?.takeIf { it.isNotBlank() && it != exercise.name },
+        subtitle = (exercise.nameEn ?: exercise.alias).takeIf { it.isNotBlank() && it != exercise.name },
         actions = {
             FavoriteButton(exercise.isFavorite, exercise.name) { toggleFavorite(app, id) }
             OverflowMenu(buildList {

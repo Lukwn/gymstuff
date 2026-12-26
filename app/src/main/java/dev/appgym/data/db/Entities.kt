@@ -1,5 +1,6 @@
 package dev.appgym.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -50,6 +51,8 @@ data class Exercise(
     val catalogKey: String? = null,
     val name: String,
     val nameEn: String? = null,
+    /** Otros nombres de un ejercicio propio, para encontrarlo al buscar. */
+    @ColumnInfo(defaultValue = "") val alias: String = "",
     val muscle: Muscle,
     val secondary: List<Muscle> = emptyList(),
     val equipment: Equipment = Equipment.OTHER,
@@ -168,6 +171,8 @@ data class WorkoutExercise(
     @Embedded(prefix = "track_") val tracks: Tracks = Tracks(),
     @Embedded(prefix = "rest_") val rests: Rests = Rests(),
     val finishedAt: Long? = null,
+    /** La sesión anterior (otra fila de esta tabla) elegida para comparar; null = la automática. */
+    val referenceId: Long? = null,
 )
 
 @Entity(
@@ -277,6 +282,9 @@ data class WorkoutFull(
 ) {
     val exercises: List<WorkoutExerciseFull> get() = unsorted.sortedBy { it.entry.position }
 }
+
+/** Una vez anterior que se hizo un ejercicio. */
+data class PastSession(val entryId: Long, val workoutId: Long, val name: String, val startedAt: Long)
 
 /** Una serie con el contexto que necesitan las estadísticas. Solo entrenos DONE. */
 data class SetRow(

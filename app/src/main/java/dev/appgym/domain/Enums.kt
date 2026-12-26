@@ -51,6 +51,14 @@ enum class Force(val label: String) { PUSH("Empuje"), PULL("Tirón"), STATIC("Es
 
 enum class Level(val label: String) { BEGINNER("Principiante"), INTERMEDIATE("Intermedio"), EXPERT("Avanzado") }
 
+/** Lo que busca quien entrena: decide qué enseña el resumen semanal. */
+enum class UserGoal(val label: String) {
+    STRENGTH("Fuerza"),
+    HYPERTROPHY("Hipertrofia"),
+    WEIGHT_LOSS("Bajar de peso"),
+    HEALTH("Salud"),
+}
+
 enum class ProgramGoal(val label: String) {
     STRENGTH("Fuerza"),
     HYPERTROPHY("Volumen"),

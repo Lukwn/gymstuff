@@ -1,6 +1,5 @@
 package dev.appgym.domain
 
-import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -197,14 +196,4 @@ fun muscleWeeks(series: List<Triple<LocalDate, Muscle, List<Muscle>>>, today: Lo
     return (now.keys + before.keys)
         .map { MuscleWeek(it, now[it] ?: 0.0, if (weeks > 0) (before[it] ?: 0.0) / weeks else null) }
         .sortedWith(compareByDescending<MuscleWeek> { it.sets }.thenByDescending { it.average ?: 0.0 })
-}
-
-private val marks = Regex("\\p{Mn}+")
-
-private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(marks, "").lowercase()
-
-/** Búsqueda sin distinguir mayúsculas ni tildes; una consulta vacía coincide con todo. */
-fun matches(query: String, texts: List<String>): Boolean {
-    val q = plain(query.trim())
-    return q.isEmpty() || texts.any { q in plain(it) }
 }

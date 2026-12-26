@@ -1,7 +1,5 @@
 package dev.appgym.domain
 
-import java.text.Normalizer
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -32,12 +30,8 @@ object GymUpIdentity {
     }
 
     /** Minúsculas, sin tildes y con los espacios colapsados. */
-    fun normalize(name: String): String = Normalizer.normalize(name.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(MARKS, "")
-        .replace(SPACES, " ")
-        .trim()
+    fun normalize(name: String): String = fold(name).replace(SPACES, " ").trim()
 
-    private val MARKS = Regex("\\p{Mn}+")
     private val SPACES = Regex("\\s+")
 
     /** Trozos de una clave de ese tipo; null si no lo es. El id de GymUp es el tercero. */

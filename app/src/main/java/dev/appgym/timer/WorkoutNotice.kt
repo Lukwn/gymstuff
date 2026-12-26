@@ -1,5 +1,6 @@
 package dev.appgym.timer
 
+import dev.appgym.data.db.Exercise
 import dev.appgym.data.db.Workout
 import dev.appgym.data.db.WorkoutExerciseFull
 import dev.appgym.data.db.WorkoutSet
@@ -50,17 +51,31 @@ private fun Place.withGroup(last: List<WorkoutSet>): Place {
 /** [RESTED]: el descanso ya acabó pero sigue a la vista. */
 enum class Phase { TRAINING, RESTING, RESTED }
 
-/** Lo que enseña la notificación del entreno. [clockAt] es el inicio del entreno, o el fin del descanso si lo hay. */
+/** La imagen de la notificación: la del ejercicio en curso, con los discos de [weightKg]. */
+data class NoticeArt(val exercise: Exercise, val entryId: Long, val weightKg: Double?)
+
+/**
+ * Lo que enseña la notificación del entreno. [clockAt] es el inicio del entreno, o el fin del descanso si lo hay, y
+ * [restMs] lo que dura ese descanso. [chip] es el texto corto de la isla; el de la cuenta atrás lo da [restChip].
+ */
 data class Notice(
     val title: String,
     val text: String,
-    val details: String,
     val workout: String,
     val clockAt: Long,
     val phase: Phase,
+    val chip: String? = null,
+    val restMs: Long = 0,
+    val art: NoticeArt? = null,
 )
 
-/** [at] es de [placeOf]. [last] son las series de la última vez que se hizo el ejercicio, en orden. */
+/** Lo que queda de descanso, redondeado hacia arriba al segundo: "1:23". */
+fun restChip(endsAt: Long, now: Long): String {
+    val seconds = ((endsAt - now).coerceAtLeast(0) + 999) / 1000
+    return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
+
+/** [at] es de [placeOf]. [last] son las series de la sesión de referencia del ejercicio, en orden. */
 fun noticeOf(
     workout: Workout,
     hasExercises: Boolean,
@@ -78,15 +93,17 @@ fun noticeOf(
         else -> Phase.RESTED
     }
     val resting = phase != Phase.TRAINING
-    val restTitle = if (phase == Phase.RESTED) "Descanso terminado" else "Descanso"
+    val restTitle = if (phase == Phase.RESTED) "Te has pasado del descanso" else "Descansando"
     val clockAt = rest?.endsAt ?: workout.startedAt
+    val restMs = rest?.totalMs ?: 0
+    val passed = "Pasado".takeIf { phase == Phase.RESTED }
     if (place == null) {
         val text = when {
             resting -> workout.name
             hasExercises -> "Todos los ejercicios hechos"
             else -> "Añade el primer ejercicio"
         }
-        return Notice(if (resting) restTitle else workout.name, text, text, "", clockAt, phase)
+        return Notice(if (resting) restTitle else workout.name, text, "", clockAt, phase, passed, restMs)
     }
 
     val name = place.current.exercise.name
@@ -95,19 +112,21 @@ fun noticeOf(
         place.planned != null -> "Serie ${place.set} de ${place.planned}"
         else -> "Serie ${place.set}"
     }
-    val following = place.next?.takeIf { place.complete }?.let { " · sigue ${it.exercise.name}" }.orEmpty()
-    val before = last.filter { it.isWork }
-    val sameSet = before.bySeries().getOrNull(place.set - 1)?.takeUnless { place.complete }
-    val text =
-        if (resting) "$name · ${stage.replaceFirstChar { it.lowercase() }}"
-        else stage + following + sameSet?.let { " · última vez ${Fmt.group(it, unit)}" }.orEmpty()
-    val target = place.current.entry.target
-    // Con comas: las notificaciones juntan los espacios con los que las separa Fmt.sets.
-    fun list(sets: List<WorkoutSet>) = sets.bySeries().joinToString { Fmt.group(it, unit) }
-    val details = buildList {
-        add(if (resting) text else stage + following + if (target.isBlank()) "" else " · objetivo $target")
-        if (before.isNotEmpty()) add("Última vez: ${list(before)}")
-        if (place.current.sets.isNotEmpty()) add("Hoy: ${list(place.current.sets)}")
-    }.joinToString("\n")
-    return Notice(if (resting) restTitle else name, text, details, workout.name, clockAt, phase)
+    val following = place.next?.takeIf { place.complete }?.exercise?.name
+    val sameSet = last.filter { it.isWork }.bySeries().getOrNull(place.set - 1)?.takeUnless { place.complete }
+    val goal = sameSet?.let { Fmt.group(it, unit) }
+    val weight = if (sameSet != null) sameSet.mapNotNull { it.weightKg }.maxOrNull()
+    else place.current.sets.lastOrNull()?.weightKg
+    val art = NoticeArt(place.current.exercise, place.current.entry.id, weight)
+    if (!resting) {
+        val text = listOfNotNull(stage, goal, following?.let { "sigue $it" }).joinToString(" · ")
+        val chip = "Serie ${place.set}".takeUnless { place.complete }
+        return Notice(name, text, workout.name, clockAt, phase, chip, art = art)
+    }
+    // El nombre, al final: la barra solo deja una línea y es lo que se puede cortar.
+    val extra = goal?.let { "Toca $it" } ?: following?.let { "Sigue $it" }
+    return Notice(
+        restTitle, listOfNotNull(extra, stage, name).joinToString(" · "),
+        workout.name, clockAt, phase, passed, restMs, art,
+    )
 }
