@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="rest_running">#6CB6FF</color>
+    <color name="rest_over">#FF9F43</color>
+</resources>

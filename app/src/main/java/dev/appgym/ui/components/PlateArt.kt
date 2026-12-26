@@ -59,7 +59,7 @@ private val sheets = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
     override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
 }
 
-private fun decode(assets: AssetManager, path: String): Bitmap? =
+internal fun decode(assets: AssetManager, path: String): Bitmap? =
     runCatching { assets.open(path).use(BitmapFactory::decodeStream) }.getOrNull()
 
 /** Los discos nuevos a partir de [from] van entrando según avanza [progress]. */
@@ -116,7 +116,7 @@ internal fun PlateArt(
 }
 
 /** Misma composición que la función `compone` con la que se revisan las hojas. */
-private class Painter(
+internal class Painter(
     val canvas: NativeCanvas, val sheet: Bitmap, val paint: Paint, val side: Float, val offset: Int,
 ) {
     private val source = Rect()

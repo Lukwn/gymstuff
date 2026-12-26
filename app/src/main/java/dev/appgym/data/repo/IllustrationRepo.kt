@@ -38,6 +38,12 @@ class IllustrationRepo(private val context: Context, scope: CoroutineScope) {
         current.value = index.copy(picks = picks, plates = plates)
     }
 
+    /** Para quien no puede esperar a que [state] se rellene. */
+    suspend fun loaded(): Illustrations {
+        loading.join()
+        return current.value
+    }
+
     private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
 
     fun load() {

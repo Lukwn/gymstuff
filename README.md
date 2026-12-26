@@ -32,7 +32,7 @@
 ### Entrenamiento y progresión
 - **Registro rápido de series:** peso, repeticiones, tiempo y/o distancia con incrementos configurables, selector de esfuerzo (*Calentamiento*, *Bajo*, *Medio*, *Alto*, *Máximo*), series agrupadas (p. ej. trabajo unilateral) y superseries con salto automático opcional.
 - **Progresión sugerida y comparación en vivo:** compara cada serie con su equivalente de la última sesión y sugiere el siguiente paso por doble progresión sobre el rango objetivo (repitiendo tras 14 días de parón y bajando tras 28).
-- **Descansos y notificación fija:** cuenta atrás automática configurable (entre series, tras calentamiento y al cambiar de ejercicio) con `AlarmManager` exacto, sonido/vibración y una sola notificación fija —compatible con *Live Updates* en Android 16— que mantiene el cronómetro y avisa al acabar sin servicio en primer plano.
+- **Descansos y notificación fija:** cuenta atrás automática configurable (entre series, tras calentamiento y al cambiar de ejercicio) con `AlarmManager` exacto, sonido/vibración y una sola notificación fija —compatible con *Live Updates* en Android 16— que dice cuánto queda, o cuánto te has pasado, con una barra que se vacía y el peso que toca.
 - **Inicio contextual:** calendario mensual con los días entrenados, sugerencia automática de la siguiente sesión de tu rutina activa y resumen del periodo con mapa muscular.
 
 ### Rutinas y catálogo de ejercicios
