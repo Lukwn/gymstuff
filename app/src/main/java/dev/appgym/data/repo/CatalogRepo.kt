@@ -34,7 +34,7 @@ class CatalogRepo(private val context: Context, private val db: AppDatabase) {
             val old = current.getValue(f.catalogKey)
             if (old.isEdited) return@mapNotNull null
             f.copy(
-                id = old.id, tracks = old.tracks, isFavorite = old.isFavorite, isArchived = old.isArchived,
+                id = old.id, alias = old.alias, tracks = old.tracks, isFavorite = old.isFavorite, isArchived = old.isArchived,
                 note = old.note, photoPath = old.photoPath, importKey = old.importKey,
                 weightStepKg = old.weightStepKg, stallMutedAt = old.stallMutedAt, barKg = old.barKg,
             ).takeIf { it != old }

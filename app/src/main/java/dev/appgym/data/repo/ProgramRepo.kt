@@ -178,6 +178,7 @@ class ProgramRepo(private val app: App) {
         val muscle = enumOrNull<Muscle>(item.muscle) ?: return null
         val exercise = Exercise(
             name = name,
+            alias = item.alias.trim(),
             muscle = muscle,
             secondary = item.secondary.mapNotNull { enumOrNull<Muscle>(it) }.distinct() - muscle,
             equipment = enumOrNull<Equipment>(item.equipment) ?: Equipment.OTHER,

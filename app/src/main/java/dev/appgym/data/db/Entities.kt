@@ -1,5 +1,6 @@
 package dev.appgym.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -50,6 +51,8 @@ data class Exercise(
     val catalogKey: String? = null,
     val name: String,
     val nameEn: String? = null,
+    /** Otros nombres de un ejercicio propio, para encontrarlo al buscar. */
+    @ColumnInfo(defaultValue = "") val alias: String = "",
     val muscle: Muscle,
     val secondary: List<Muscle> = emptyList(),
     val equipment: Equipment = Equipment.OTHER,

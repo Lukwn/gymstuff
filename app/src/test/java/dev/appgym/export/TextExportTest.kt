@@ -62,6 +62,7 @@ class TextExportTest {
         assertEquals(JsonNull, root["personalNotes"])
         assertEquals("kg", root.getValue("units").jsonObject.getValue("weight").jsonPrimitive.content)
         assertEquals(JsonNull, root.first("exercises")["note"])
+        assertEquals(JsonNull, root.first("exercises")["alias"])
         val workout = root.first("workouts")
         assertEquals(
             setOf("id", "name", "routine", "status", "startedAt", "finishedAt", "durationSec", "workSets", "volumeKg", "note", "exercises"),

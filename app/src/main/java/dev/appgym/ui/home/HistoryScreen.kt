@@ -26,10 +26,12 @@ import dev.appgym.App
 import dev.appgym.data.db.Program
 import dev.appgym.data.repo.allSets
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.SearchText
 import dev.appgym.domain.Totals
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.matches
+import dev.appgym.domain.searchWords
 import dev.appgym.domain.sessionOf
 import dev.appgym.domain.totals
 import dev.appgym.ui.components.ChipRow
@@ -47,7 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-private class Entry(val item: WorkoutItem, val texts: List<String>)
+private class Entry(val item: WorkoutItem, val texts: List<SearchText>)
 
 private class Month(val month: YearMonth, val totals: Totals, val items: List<WorkoutItem>)
 
@@ -65,10 +67,14 @@ private class HistoryVm(app: App) : ViewModel() {
     val program = MutableStateFlow<Long?>(null)
 
     private val entries = app.db.workouts().all().map { list ->
+        val names = HashMap<Long, SearchText>()
         list.map { full ->
             val w = full.workout
             val session = sessionOf(w.id, Fmt.localDate(w.startedAt), w.durationSec ?: 0, full.allSets)
-            Entry(WorkoutItem(w, session), listOf(w.name) + full.unsorted.map { it.exercise.name })
+            val texts = listOf(SearchText(w.name)) + full.unsorted.map { (_, e) ->
+                names.getOrPut(e.id) { SearchText(e.name, e.nameEn, e.alias) }
+            }
+            Entry(WorkoutItem(w, session), texts)
         }
     }
 
@@ -76,8 +82,12 @@ private class HistoryVm(app: App) : ViewModel() {
         val used = entries.mapTo(HashSet()) { it.item.workout.programId }
         val options = programs.map { it.program }.filter { it.id in used }
         val selected = programId?.takeIf { id -> options.any { it.id == id } }
+        val words = searchWords(query)
         val found = entries
-            .filter { (selected == null || it.item.workout.programId == selected) && matches(query, it.texts) }
+            .filter { entry ->
+                (selected == null || entry.item.workout.programId == selected) &&
+                    (words.isEmpty() || entry.texts.any { it.matches(words) })
+            }
             .map { it.item }
         val (done, pending) = found.partition { it.workout.status == WorkoutStatus.DONE }
         HistoryData(

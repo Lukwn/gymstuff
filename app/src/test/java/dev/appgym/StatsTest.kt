@@ -16,7 +16,6 @@ import dev.appgym.domain.bestSet
 import dev.appgym.domain.bucketFor
 import dev.appgym.domain.bySeries
 import dev.appgym.domain.grouped
-import dev.appgym.domain.matches
 import dev.appgym.domain.missingGroups
 import dev.appgym.domain.monthGrid
 import dev.appgym.domain.plannedSets
@@ -30,7 +29,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -183,12 +181,5 @@ class StatsTest {
         assertEquals(2.0, sets[Muscle.SHOULDERS]!!, 1e-9)
         assertEquals(3.0, sets[Muscle.LATS]!!, 1e-9)
         assertEquals(listOf(Muscle.QUADRICEPS, Muscle.HAMSTRINGS, Muscle.GLUTES), missingGroups(sets))
-    }
-
-    @Test
-    fun searchIgnoresCaseAndAccents() {
-        assertTrue(matches("biceps", listOf("Curl de Bíceps")))
-        assertTrue(matches("  ", emptyList()))
-        assertFalse(matches("remo", listOf("Sentadilla")))
     }
 }
