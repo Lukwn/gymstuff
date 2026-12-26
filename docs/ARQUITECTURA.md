@@ -203,6 +203,7 @@ de la app, en Markdown sencillo (negritas y listas).
 1. Sube `versionCode` y `versionName` en `app/build.gradle.kts`.
 2. Pasa los tests, compila la release y copia el APK como `gymstuff-<versión>.apk`.
 3. Con el commit ya en `master`: `gh release create v<versión> gymstuff-<versión>.apk --target master --title "gymstuff <versión>" --notes "..."`.
+4. Quita los worktrees y las ramas ya fusionados (ver `CLAUDE.md`).
 
 La clave está en `~/.android/gymstuff-release.jks` y sus datos en `gymstuff-release.properties`, junto a ella. Si se pierde
 o cambia, Android no deja actualizar: hay que desinstalar. La 0.1.4 y anteriores iban firmadas con la clave de depuración.
