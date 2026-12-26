@@ -148,7 +148,7 @@ terminar cada entreno se sube una copia a la carpeta `gymstuff` del Drive del us
   creados por la app. Google guarda y renueva los tokens; la app no guarda credenciales ni usa la librería cliente de Drive.
 - **Registro en Google Cloud:** un proyecto con la Drive API activada, público externo y en producción (en «Testing» el
   permiso caduca a los 7 días), con un cliente Android para `dev.appgym` y otro para `dev.appgym.debug`, cada uno con el
-  SHA-1 de su clave. La app no lleva ningún identificador de cliente. Google borra un cliente que lleve 6 meses sin usarse.
+  SHA-1 de su clave. Para publicarlo hacen falta la página del repositorio y [`PRIVACIDAD.md`](PRIVACIDAD.md). La app no lleva ningún identificador de cliente. Google borra un cliente que lleve 6 meses sin usarse.
 
 ## Actualizar desde la app
 
