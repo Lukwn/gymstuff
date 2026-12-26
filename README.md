@@ -5,7 +5,7 @@
 <h1 align="center">gymstuff</h1>
 
 <p align="center">
-  App <strong>Android nativa</strong> para registrar entrenos de fuerza y progreso corporal, con los <strong>datos solo en el móvil</strong> y sin cuentas ni suscripciones, con estética de <strong>viñetas</strong> hermana de <strong>mangastuff</strong>.
+  App <strong>Android nativa</strong> para registrar entrenos de fuerza y progreso corporal, con los <strong>datos en el móvil</strong> y sin cuentas propias ni suscripciones, con estética de <strong>viñetas</strong> hermana de <strong>mangastuff</strong>.
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(Kotlin)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+ Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%C2%B7%20M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
-  <img src="https://img.shields.io/badge/Datos-100%25%20local%20(Room)-171717?logo=sqlite&logoColor=white" alt="100% local Room" />
+  <img src="https://img.shields.io/badge/Datos-en%20el%20m%C3%B3vil%20(Room)-171717?logo=sqlite&logoColor=white" alt="Datos en el móvil con Room" />
 </p>
 
 <p align="center">
@@ -47,7 +47,8 @@
 - **Herramientas integradas:** cronómetro con vueltas, temporizador de intervalos y **8 calculadoras** (*1RM*, *Discos por lado*, *IMC*, *Gasto diario*, *Grasa corporal*, *Pulso y zonas*, *Calorías quemadas* y *Proporciones*).
 
 ### Datos locales, copias y exportación
-- **Privacidad:** todos los datos viven en SQLite (Room) y DataStore en el móvil, y la app no los envía a ningún servidor ni recoge telemetría. Solo se conecta a GitHub cuando abres **Más → Actualizar gymstuff**, para buscar y descargar versiones.
+- **Privacidad:** los datos viven en SQLite (Room) y DataStore en el móvil, sin servidor propio ni telemetría. La app se conecta a GitHub cuando abres **Más → Actualizar gymstuff**, para buscar y descargar versiones, y a Google Drive solo si lo conectas.
+- **Copias en Google Drive (opcional):** al terminar cada entreno se guarda una copia en la carpeta `gymstuff` de tu Drive, con reintento en segundo plano, y se restaura desde la app. Las fotos suben solo con wifi y la app solo ve los ficheros que crea ella.
 - **Copias de seguridad en `.zip`:** copias manuales, guardado/restauración en cualquier carpeta o nube del sistema y copia automática al terminar cada entreno (conserva las 5 últimas).
 - **Exportación en 5 formatos:** Excel (`.xlsx`), CSV, JSON (`gymstuff-historial`), página web HTML y **Markdown** pensado para pegar o compartir directamente con un chat de IA.
 - **Importación desde GymUp:** importa todo tu historial desde una o varias copias de seguridad de GymUp ordenándolas por fecha.
@@ -70,12 +71,14 @@ flowchart LR
 
     subgraph CORE["Núcleo y repositorios"]
         DOM["domain/<br/>(Kotlin puro · Progresión · Cálculos · Stats)"]
-        REPO["data/repo/<br/>(Workout · Program · Catalog · Backup · GymUp)"]
+        REPO["data/repo/<br/>(Workout · Program · Catalog · Backup · Drive · GymUp)"]
         EXP["data/export/<br/>(XLSX · CSV · JSON · HTML · Markdown)"]
         TMR["timer/<br/>(RestTimer · WorkoutNotifier · AlarmManager)"]
     end
 
-    subgraph LOCAL["Almacenamiento local (100 % dispositivo)"]
+    DRIVE["Google Drive<br/>(Opcional · drive.file)"]
+
+    subgraph LOCAL["Almacenamiento local (dispositivo)"]
         ROOM["Room / SQLite<br/>(AppDatabase v3 · AutoMigration)"]
         DS["DataStore<br/>(Preferencias)"]
         ASSETS["assets/<br/>(exercises.json · programs.json)"]
@@ -89,6 +92,7 @@ flowchart LR
     REPO --> ROOM
     REPO --> DS
     REPO --> ASSETS
+    REPO -. copias .-> DRIVE
     EXP --> ROOM
     TMR --> ROOM
 ```
@@ -98,7 +102,7 @@ flowchart LR
 | Carpeta | Descripción |
 | :--- | :--- |
 | [`app/src/main/java/dev/appgym/domain/`](app/src/main/java/dev/appgym/domain/) | Lógica de negocio en Kotlin puro: enums, fórmulas (`Calc`, `BodyCalc`), progresión, comparación de series, estadísticas y mapeo de GymUp. |
-| [`app/src/main/java/dev/appgym/data/`](app/src/main/java/dev/appgym/data/) | Base de datos Room (`db/`), repositorios, copias `.zip` e importación (`repo/`) y exportación del historial en 5 formatos (`export/`). |
+| [`app/src/main/java/dev/appgym/data/`](app/src/main/java/dev/appgym/data/) | Base de datos Room (`db/`), repositorios, copias `.zip` en el móvil y en Drive e importación (`repo/`) y exportación del historial en 5 formatos (`export/`). |
 | [`app/src/main/java/dev/appgym/timer/`](app/src/main/java/dev/appgym/timer/) | Cuenta atrás de descanso con `AlarmManager` y notificación fija del entreno (`WorkoutNotifier`). |
 | [`app/src/main/java/dev/appgym/ui/`](app/src/main/java/dev/appgym/ui/) | Pantallas en Jetpack Compose agrupadas por sección (`home`, `programs`, `library`, `workout`, `body`, `tools`, `settings`), `nav/`, `theme/` y `components/`. |
 | [`app/src/main/assets/`](app/src/main/assets/) | Catálogo integrado ([`exercises.json`](app/src/main/assets/exercises.json), 897 ejercicios) y plantillas de rutinas ([`programs.json`](app/src/main/assets/programs.json)). |

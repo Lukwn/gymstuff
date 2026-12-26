@@ -149,7 +149,7 @@ internal fun SettingsScreen(onBack: () -> Unit) {
             }
             item {
                 SectionTitle("Copias")
-                SwitchRow("Copia automática", s.autoBackup, "Al terminar cada entreno; se guardan las 5 últimas") { v ->
+                SwitchRow("Copia automática", s.autoBackup, "En este móvil, al terminar cada entreno; se guardan las 5 últimas") { v ->
                     change { it.copy(autoBackup = v) }
                 }
             }

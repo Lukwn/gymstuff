@@ -1,33 +1,49 @@
 package dev.appgym.ui.workout
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.WorkoutFull
+import dev.appgym.data.repo.DriveError
+import dev.appgym.data.repo.DriveState
+import dev.appgym.data.repo.DriveStatus
 import dev.appgym.data.repo.allSets
 import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
@@ -37,8 +53,10 @@ import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.bySeries
 import dev.appgym.domain.muscleLoad
 import dev.appgym.domain.seriesCount
+import dev.appgym.domain.shouldWarnDrive
 import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.EditableBadge
+import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MuscleMap
@@ -48,6 +66,7 @@ import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Stat
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
+import dev.appgym.ui.nav.DriveRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.nav.WorkoutResultsRoute
@@ -83,6 +102,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
     val vm = appViewModel { ResultsVm(it, id) }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val drive by vm.app.drive.state.collectAsStateWithLifecycle()
     val (data, unit, records) = state ?: return Screen("Resultados", onBack = { nav.popBackStack() }) { Loading() }
     val work = data.allSets.filter { it.effort != Effort.WARMUP.value }
     val volume = work.sumOf { Calc.volume(it.weightKg, it.reps) }
@@ -100,7 +120,11 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
             }) { Icon(Icons.Outlined.Share, "Compartir") }
         },
     ) { padding ->
+        val uploaded = drive.connected && drive.workoutId == id
+        val warn = uploaded && shouldWarnDrive(drive.missed) && drive.status != DriveStatus.DONE
+        val openDrive = { nav.navigate(DriveRoute) }
         LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (warn) item { DriveWarning(drive, openDrive) }
             item {
                 Panel {
                     val stats = buildList {
@@ -121,6 +145,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
                     }
                 }
             }
+            if (uploaded && !warn && drive.status != DriveStatus.IDLE) item { DriveLine(drive, openDrive) }
             if (records.isNotEmpty()) {
                 item { SectionTitle(if (records.size == 1) "1 récord nuevo" else "${records.size} récords nuevos") }
                 item {
@@ -158,6 +183,40 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+}
+
+@Composable
+private fun DriveWarning(drive: DriveState, onReview: () -> Unit) {
+    Panel(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.errorContainer) {
+        Text("Llevas ${drive.missed} entrenos sin copia en Drive", style = MaterialTheme.typography.titleSmall)
+        drive.error?.let { Text(it.message, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall) }
+        TextButton(onReview, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) {
+            Text("Revisar")
+        }
+    }
+}
+
+/** Cómo va la copia en Drive de este entreno. */
+@Composable
+private fun DriveLine(drive: DriveState, onFailed: () -> Unit) {
+    val failed = drive.status == DriveStatus.FAILED
+    val (icon, text) = when (drive.status) {
+        DriveStatus.UPLOADING -> Icons.Outlined.CloudUpload to "Subiendo copia a Drive"
+        DriveStatus.DONE -> Icons.Outlined.CloudDone to "Copia en Drive"
+        DriveStatus.FAILED -> Icons.Outlined.CloudOff to "No se pudo subir la copia a Drive"
+        else -> Icons.Outlined.CloudQueue to
+            if (drive.error == null || drive.error == DriveError.OFFLINE) "Copia en Drive pendiente de conexión"
+            else "Copia en Drive pendiente: se reintentará sola"
+    }
+    val click = if (failed) Modifier.clickable(onClick = onFailed).heightIn(min = 48.dp) else Modifier
+    Row(
+        Modifier.fillMaxWidth().then(click).padding(horizontal = Gutter).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -1,8 +1,8 @@
 # gymstuff: arquitectura y convenciones
 
 App Android de registro de entrenos. Kotlin, Jetpack Compose (Material 3), Room, DataStore, Navigation con rutas
-tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el móvil; la red solo se usa para buscar y
-descargar versiones de la app. Interfaz en español.
+tipadas. Un solo módulo (`app`), sin framework de inyección. Datos en el móvil; la red solo se usa para buscar y
+descargar versiones de la app y, si el usuario lo conecta, para las copias en su Google Drive. Interfaz en español.
 
 ## Mapa
 
@@ -10,7 +10,7 @@ descargar versiones de la app. Interfaz en español.
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) y copias en Drive (`DriveClient`: API REST, sin Android; `DriveAuth`: permiso; `DriveRepo`: estado, subida y restauración; `DriveWorker`; `PhotoManifest`) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
@@ -125,6 +125,30 @@ El JSON es el formato `gymstuff-historial`, versión 1:
 - Unidades fijas, sin depender de Ajustes. Fechas ISO-8601 con desfase; `from` y `to`, `yyyy-MM-dd`.
 - `status`, `effort`, `muscle`, `secondary`, `equipment`, `category` y `type` son nombres de enum. `effort` es `null` en un calentamiento.
 - Un cambio incompatible sube `version`.
+
+## Copias en Google Drive
+
+Opcional, en **Más → Copias e importación → Google Drive** (`DriveRoute`, que se puede abrir desde cualquier sitio). Al
+terminar cada entreno se sube una copia a la carpeta `gymstuff` del Drive del usuario; la versión de depuración usa
+`gymstuff-debug`, porque los dos clientes comparten proyecto y verían las mismas copias.
+
+- **Qué se sube:** un ZIP `gymstuff-yyyyMMdd-HHmmss.zip` con la base, `photos/ilustraciones.json` y `fotos.json`
+  (`[{"name", "size"}]`). Las fotos tienen nombre único y no cambian, así que van sueltas en la subcarpeta `fotos`, una
+  vez cada una y solo con wifi (trabajo `drive-photos`). No se borran nunca de Drive: las copias antiguas las necesitan.
+- **Restaurar:** se descargan el ZIP y las fotos que no estén en el móvil; si faltan en Drive, se pregunta. Un ZIP de Drive
+  restaurado a mano como fichero conserva las fotos que ya hay en el móvil.
+- **Limpieza:** se quedan las 10 copias más recientes y la última de cada mes; el resto va a la papelera. Solo se listan,
+  limpian y borran ficheros marcados con `appProperties` `tipo=copia` (además, `trabajo` y `motivo`).
+- **Estado:** `DriveState`, en las SharedPreferences `drive`. `missed` cuenta los entrenos terminados desde la última copia
+  subida; con más de 3 se avisa en los resultados y en la pantalla de Drive. Sin notificaciones ni diálogos.
+- **Reintentos:** WorkManager (trabajo único `drive`, con red y espera exponencial). Los fallos de red, saturación o
+  desconocidos se reintentan; los de permiso, espacio o registro quedan como fallidos. Un reintento no vuelve a subir una
+  copia que ya tiene su `trabajo`.
+- **Permiso:** `AuthorizationClient` de Google Play Services con el scope `drive.file`, que solo da acceso a los ficheros
+  creados por la app. Google guarda y renueva los tokens; la app no guarda credenciales ni usa la librería cliente de Drive.
+- **Registro en Google Cloud:** un proyecto con la Drive API activada, público externo y en producción (en «Testing» el
+  permiso caduca a los 7 días), con un cliente Android para `dev.appgym` y otro para `dev.appgym.debug`, cada uno con el
+  SHA-1 de su clave. La app no lleva ningún identificador de cliente. Google borra un cliente que lleve 6 meses sin usarse.
 
 ## Actualizar desde la app
 

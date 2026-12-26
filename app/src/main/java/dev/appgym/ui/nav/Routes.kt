@@ -55,6 +55,8 @@ import kotlinx.serialization.Serializable
 // Ajustes
 @Serializable data object SettingsRoute
 @Serializable data object BackupRoute
+/** Copias en Google Drive: conectar, restaurar. Se puede abrir desde cualquier sitio. */
+@Serializable data object DriveRoute
 @Serializable data object UpdateRoute
 /** ai = true: directo al resumen para un chat de IA. */
 @Serializable data class ExportRoute(val ai: Boolean = false)

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileOpen
@@ -48,10 +49,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.appgym.app
+import dev.appgym.data.repo.DriveState
+import dev.appgym.data.repo.DriveStatus
 import dev.appgym.data.repo.Backup
 import dev.appgym.data.repo.ImportPhase
 import dev.appgym.data.repo.ImportProgress
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.shouldWarnDrive
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
@@ -74,9 +80,10 @@ private sealed interface Pending {
 }
 
 @Composable
-internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit) {
+internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit, onDrive: () -> Unit) {
     val vm = appViewModel { BackupVm(it) }
     val context = LocalContext.current
+    val drive by context.app.drive.state.collectAsStateWithLifecycle()
     val free = vm.busy == null
     var pending by remember { mutableStateOf<Pending?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -115,6 +122,7 @@ internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit) {
                 }
                 LazyColumn {
                     item {
+                        Action(Icons.Outlined.Cloud, "Google Drive", driveSummary(drive), free, onDrive)
                         Button(
                             vm::create,
                             Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
@@ -215,8 +223,17 @@ private fun ImportBar(progress: ImportProgress, cancelling: Boolean, onCancel: (
     }
 }
 
+private fun driveSummary(state: DriveState): String = when {
+    !state.connected -> "Sin conectar · Copia sola al terminar cada entreno"
+    state.status == DriveStatus.FAILED || shouldWarnDrive(state.missed) -> "Hay que revisarlo"
+    state.status == DriveStatus.UPLOADING -> "Subiendo copia"
+    state.status == DriveStatus.PENDING -> "Copia pendiente de subir"
+    state.lastOk > 0 -> "Última copia: ${Fmt.day(state.lastOk)} · ${Fmt.time(state.lastOk)}"
+    else -> "Conectado"
+}
+
 @Composable
-private fun RestoreDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun RestoreDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     ConfirmDialog(
         "Restaurar copia",
         "Se sustituirán todos tus datos (entrenos, rutinas, medidas, notas y fotos) por los de la copia. " +
