@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,7 +96,11 @@ fun AppNav(openWorkout: ReceiveChannel<Unit>) {
     val rest by app.restTimer.state.collectAsStateWithLifecycle()
     val railInset = if (current != null) 54.dp else 0.dp
 
-    CompositionLocalProvider(LocalRailInset provides railInset) {
+    // Inicio no usa Scaffold: sin esto, sus textos heredan el negro por defecto también en oscuro.
+    CompositionLocalProvider(
+        LocalRailInset provides railInset,
+        LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+    ) {
         Column(Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background)) {
             Box(
                 Modifier
