@@ -38,10 +38,10 @@ import dev.appgym.domain.weekStart
 import dev.appgym.ui.components.Bar
 import dev.appgym.ui.components.BarChart
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
@@ -145,7 +145,7 @@ internal fun ProgressScreen(nav: NavController) {
                     ListRow(
                         s.exercise.name,
                         detail = "Mejor serie: ${Fmt.set(s.best, data.unit)} · ${Fmt.day(s.best.startedAt)}",
-                        leading = { MuscleBadge(s.exercise.muscle) },
+                        leading = { ExerciseBadge(s.exercise) },
                         trailing = { TextButton({ muteStall(vm.app, s.exercise.id) }) { Text("Ignorar") } },
                         onClick = { nav.navigate(ExerciseStatsRoute(s.exercise.id)) },
                     )
@@ -177,7 +177,7 @@ internal fun ProgressScreen(nav: NavController) {
                     ListRow(
                         t.exercise.name,
                         detail = if (t.sessions == 1) "1 sesión" else "${t.sessions} sesiones",
-                        leading = { MuscleBadge(t.exercise.muscle) },
+                        leading = { ExerciseBadge(t.exercise) },
                         trailing = t.oneRepMax?.let { best ->
                             {
                                 Text(

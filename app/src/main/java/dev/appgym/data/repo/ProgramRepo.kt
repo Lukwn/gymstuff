@@ -15,6 +15,7 @@ import dev.appgym.domain.GymUpIdentity
 import dev.appgym.domain.Muscle
 import dev.appgym.domain.ProgramGoal
 import dev.appgym.domain.enumOrNull
+import dev.appgym.domain.planKey
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -35,15 +36,15 @@ class ProgramRepo(private val app: App) {
         dao.upsert(Program(name = name, description = description, goal = goal, position = nextPosition()))
     }
 
-    suspend fun duplicate(programId: Long): Long? = db.withTransaction {
-        val source = dao.get(programId) ?: return@withTransaction null
+    suspend fun duplicate(programId: Long): Long? = inheriting { inherited ->
+        val source = dao.get(programId) ?: return@inheriting null
         val id = dao.upsert(
             source.program.copy(
                 id = 0, name = "${source.program.name} (copia)", position = nextPosition(),
                 createdAt = System.currentTimeMillis(), importKey = null,
             )
         )
-        source.days.forEach { copyDay(it, it.day.copy(programId = id)) }
+        source.days.forEach { copyDay(it, it.day.copy(programId = id), inherited) }
         id
     }
 
@@ -52,10 +53,10 @@ class ProgramRepo(private val app: App) {
     }
 
     /** La copia queda al final de la misma rutina. */
-    suspend fun duplicateDay(dayId: Long): Long? = db.withTransaction {
-        val source = dao.getDay(dayId) ?: return@withTransaction null
+    suspend fun duplicateDay(dayId: Long): Long? = inheriting { inherited ->
+        val source = dao.getDay(dayId) ?: return@inheriting null
         val day = source.day
-        copyDay(source, day.copy(name = "${day.name} (copia)", position = nextDayPosition(day.programId)))
+        copyDay(source, day.copy(name = "${day.name} (copia)", position = nextDayPosition(day.programId)), inherited)
     }
 
     /** Añade ejercicios al final del día con lo que mide cada uno por defecto. */
@@ -208,9 +209,19 @@ class ProgramRepo(private val app: App) {
         }
     }
 
-    private suspend fun copyDay(source: DayFull, target: ProgramDay): Long {
+    /** Transacción que copia días; al acabar, las copias heredan las ilustraciones apuntadas en la lista. */
+    private suspend fun inheriting(copy: suspend (MutableList<Pair<String, String>>) -> Long?): Long? {
+        val inherited = mutableListOf<Pair<String, String>>()
+        val id = db.withTransaction { copy(inherited) }
+        app.illustrations.copy(inherited)
+        return id
+    }
+
+    private suspend fun copyDay(source: DayFull, target: ProgramDay, inherited: MutableList<Pair<String, String>>): Long {
         val id = dao.upsertDay(target.copy(id = 0, importKey = null))
-        source.exercises.forEach { dao.upsertPlan(it.plan.copy(id = 0, dayId = id)) }
+        source.exercises.forEach { (plan) ->
+            inherited += planKey(plan.id) to planKey(dao.upsertPlan(plan.copy(id = 0, dayId = id)))
+        }
         return id
     }
 

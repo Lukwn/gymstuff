@@ -36,9 +36,10 @@ import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.bySeries
 import dev.appgym.domain.muscleLoad
 import dev.appgym.domain.seriesCount
+import dev.appgym.domain.workoutKey
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.MuscleMap
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
@@ -141,7 +142,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
             items(data.exercises.filter { it.sets.isNotEmpty() }, key = { it.entry.id }) { e ->
                 ListRow(
                     e.exercise.name, detail = Fmt.sets(e.sets, unit),
-                    leading = { MuscleBadge(e.exercise.muscle) },
+                    leading = { ExerciseBadge(e.exercise, entry = workoutKey(e.entry.id)) },
                     onClick = { nav.navigate(ExerciseStatsRoute(e.exercise.id)) },
                 )
             }

@@ -9,7 +9,7 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
@@ -34,6 +34,25 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 - Estancado: ni la mejor marca ni el total de las 4 últimas sesiones superan a las 4 anteriores; `ui/home/Common.kt`
   aplica las exclusiones. Volumen semanal por músculo: `muscleWeeks` en `domain/Stats.kt`.
 - Un campo personal nuevo en `Exercise` hay que conservarlo en `CatalogRepo.sync` o se borra al actualizar la app.
+
+## Ilustraciones
+
+- **Ficheros:** `assets/illustrations.json` tiene los grupos con sus ilustraciones (`groups`) y la de cada ejercicio del
+  catálogo (`exercises`: clave → id). Cada id tiene dos imágenes en `assets/illustrations/`: `<id>.webp` (720 px, ficha) y
+  `<id>_s.webp` (180 px, listas), con transparencia. `IllustrationsTest` comprueba que todo cuadra.
+- **Qué ejercicios:** solo los que se reconocen por su material (498 de 897). Estiramientos, saltos y abdominales de suelo se
+  quedan con el muñeco de músculos, que dice más que un dibujo genérico repetido. `MuscleBadge` lleva el contorno negro, los grises
+  y el acento de las ilustraciones, porque salen mezclados en las listas.
+- **Color:** los grises llevan R = G = B y la pieza de acento va solo en el canal verde. `illustrationMatrix` la tiñe del
+  acento sobre fondo neutro (listas) y lo deja todo en grises sobre fondo obi (ficha).
+- **Prioridad:** elección de la entrada (día o entreno), foto propia, elección del ejercicio, la del catálogo y, sin
+  ninguna, el muñeco de músculos. `Illustrations.NONE` es elegir el muñeco; un id que ya no existe se ignora.
+- **Alcances:** `e<id>` el ejercicio en todas partes, `p<id>` un ejercicio de un día y `w<id>` uno de un entreno. Empezar un
+  entreno copia `p` a `w`; repetirlo o duplicar un día o una rutina también las copia.
+- **Dónde se guardan:** en `filesDir/photos/ilustraciones.json`, no en Room. Está en `photos` porque la copia de seguridad ya
+  incluye esa carpeta.
+- **Origen:** dibujos propios, renderizados por código a partir de modelos 3D propios. Las proporciones se miraron en fotos de
+  fabricantes, sin copiar imágenes, textos ni logos. Las fuentes están fuera del repositorio.
 
 ## Fichero de rutina
 
@@ -91,7 +110,8 @@ El JSON es el formato `gymstuff-historial`, versión 1:
   `BackHandler` solo si de verdad retiene.
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
-  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `MuscleBadge`, `Subscreen`.
+  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `ExerciseBadge` (imagen de un
+  ejercicio en las listas; `MuscleBadge` es su reserva), `Subscreen`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.
@@ -122,7 +142,7 @@ en Barlow.
 ## Propiedad intelectual
 
 GymUp sirvió de referencia funcional. No se copia de ella código, textos, imágenes ni nombres. Los ejercicios salen de
-free-exercise-db (Unlicense, solo datos) y los dibujos son propios.
+free-exercise-db (Unlicense, solo datos). El muñeco de músculos y las ilustraciones son propios (ver «Ilustraciones»).
 
 ## Compilar
 

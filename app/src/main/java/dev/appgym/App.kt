@@ -5,6 +5,7 @@ import android.content.Context
 import dev.appgym.data.db.AppDatabase
 import dev.appgym.data.repo.BackupRepo
 import dev.appgym.data.repo.CatalogRepo
+import dev.appgym.data.repo.IllustrationRepo
 import dev.appgym.data.repo.SettingsRepo
 import dev.appgym.data.repo.WorkoutRepo
 import dev.appgym.timer.RestTimer
@@ -20,7 +21,8 @@ class App : Application() {
 
     val db by lazy { AppDatabase.open(this) }
     val settings by lazy { SettingsRepo(this, scope) }
-    val workouts by lazy { WorkoutRepo(db) }
+    val illustrations by lazy { IllustrationRepo(this, scope) }
+    val workouts by lazy { WorkoutRepo(db, illustrations) }
     val catalog by lazy { CatalogRepo(this, db) }
     val backup by lazy { BackupRepo(this) }
     val restTimer by lazy { RestTimer(this) }
@@ -30,6 +32,7 @@ class App : Application() {
         super.onCreate()
         notifier.createChannels()
         notifier.watch()
+        illustrations.load()
         scope.launch { catalog.sync() }
     }
 }

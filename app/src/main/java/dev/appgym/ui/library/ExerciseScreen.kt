@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -56,8 +59,11 @@ import dev.appgym.data.repo.AppSettings
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Metric
 import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.exerciseKey
 import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.Illustration
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
@@ -70,9 +76,11 @@ import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.illustrations
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
+import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.theme.SlantLeftShape
 import dev.appgym.ui.theme.SlantParallelogramShape
 import dev.appgym.ui.theme.SlantRightShape
@@ -105,6 +113,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
     val vm = appViewModel { ExerciseVm(it, id) }
     val current by vm.detail.collectAsStateWithLifecycle()
     val settings by vm.app.settings.state.collectAsStateWithLifecycle()
+    val art = illustrations()
     val scope = rememberCoroutineScope()
     /** Veces usado; distinto de null = pidiendo confirmación para eliminar. */
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -114,6 +123,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
     val app = vm.app
     val dao = app.db.exercises()
     fun update(updated: Exercise) = app.scope.launch { dao.update(updated) }
+    fun chooseIllustration() = nav.navigate(IllustrationRoute(exerciseKey(id), id))
 
     Screen(
         exercise.name,
@@ -123,6 +133,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             FavoriteButton(exercise.isFavorite, exercise.name) { toggleFavorite(app, id) }
             OverflowMenu(buildList {
                 add(MenuItem("Editar", Icons.Outlined.Edit) { nav.navigate(ExerciseEditRoute(id)) })
+                add(MenuItem("Elegir ilustración", Icons.Outlined.Image) { chooseIllustration() })
                 add(
                     MenuItem(
                         if (exercise.isArchived) "Desarchivar" else "Archivar",
@@ -141,7 +152,14 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
         val steps = remember(exercise.instructions) { exercise.instructions.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
         LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(Seam)) {
             if (exercise.isArchived) item { Tag("Archivado", modifier = Modifier.padding(horizontal = Gutter)) }
-            exercise.photoPath?.let { item { ExercisePhoto(it, exercise.name) } }
+            item {
+                val illustration = art.resolve(id, exercise.catalogKey)
+                when {
+                    exercise.photoPath != null -> ExercisePhoto(exercise.photoPath, exercise.name)
+                    illustration != null -> Artwork(illustration, art.label(illustration)) { chooseIllustration() }
+                    else -> GhostButton("Elegir ilustración", { chooseIllustration() }, Modifier.padding(horizontal = Gutter))
+                }
+            }
             item { Muscles(exercise) }
             item { Facts(exercise) }
             if (exercise.tracks.weight) item {
@@ -188,9 +206,22 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             app.scope.launch {
                 dao.delete(exercise)
                 exercise.photoPath?.let { deleteExercisePhoto(context, it) }
+                app.illustrations.pick(exerciseKey(id), null)
             }
             nav.popBackStack()
         }
+    }
+}
+
+@Composable
+private fun Artwork(id: String, description: String?, onEdit: () -> Unit) {
+    val gym = MaterialTheme.gym
+    Box(Modifier.fillMaxWidth().aspectRatio(1f).background(gym.obi)) {
+        Illustration(id, onObi = true, Modifier.fillMaxSize(), small = false, description = description)
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(48.dp).background(gym.ink).clickable(role = Role.Button, onClick = onEdit),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Outlined.Edit, "Cambiar ilustración", tint = gym.onInk) }
     }
 }
 

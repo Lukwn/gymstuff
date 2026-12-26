@@ -65,11 +65,11 @@ import dev.appgym.domain.Equipment
 import dev.appgym.domain.Muscle
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.LocalRailInset
-import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.state
 import dev.appgym.ui.theme.SlantLeftShape
@@ -219,7 +219,7 @@ internal fun ExerciseBrowser(
                         .background(if (selected == true) colors.surfaceContainerHigh else colors.surfaceContainerLow)
                         .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected }),
                     detail = "${exercise.muscle.label} · ${exercise.equipment.label}",
-                    leading = { MuscleBadge(exercise.muscle) },
+                    leading = { ExerciseBadge(exercise) },
                     trailing = { trailing(exercise) },
                     onClick = { onClick(exercise) },
                 )
