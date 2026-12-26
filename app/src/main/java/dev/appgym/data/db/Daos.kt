@@ -11,6 +11,8 @@ import androidx.room.Upsert
 import dev.appgym.domain.MeasureType
 import kotlinx.coroutines.flow.Flow
 
+data class MaxWeight(val exerciseId: Long, val weightKg: Double)
+
 @Dao
 interface ExerciseDao {
     @Query("SELECT * FROM exercise ORDER BY name COLLATE NOCASE")
@@ -51,6 +53,9 @@ interface ExerciseDao {
 
     @Query("UPDATE exercise SET weightStepKg = :kg WHERE id = :id")
     suspend fun setWeightStep(id: Long, kg: Double?)
+
+    @Query("UPDATE exercise SET barKg = :kg WHERE id = :id")
+    suspend fun setBarWeight(id: Long, kg: Double?)
 
     @Query("UPDATE exercise SET stallMutedAt = :at WHERE id = :id")
     suspend fun muteStall(id: Long, at: Long)
@@ -146,6 +151,15 @@ interface WorkoutDao {
 
     @Query(SET_ROWS + " AND e.id = :exerciseId ORDER BY w.startedAt, s.completedAt")
     fun setRowsOf(exerciseId: Long): Flow<List<SetRow>>
+
+    /** La serie más pesada de cada ejercicio en entrenos terminados. */
+    @Query(
+        """SELECT we.exerciseId AS exerciseId, MAX(s.weightKg) AS weightKg
+           FROM workout_set s JOIN workout_exercise we ON we.id = s.workoutExerciseId
+           JOIN workout w ON w.id = we.workoutId
+           WHERE w.status = 'DONE' AND s.weightKg IS NOT NULL GROUP BY we.exerciseId"""
+    )
+    fun maxWeights(): Flow<List<MaxWeight>>
 
     @Insert suspend fun insert(w: Workout): Long
     @Insert suspend fun insertExercise(e: WorkoutExercise): Long

@@ -65,6 +65,13 @@ class BodyCalcTest {
     }
 
     @Test
+    fun platesOneSide() {
+        val load = BodyCalc.plates(70.0, 0.0, kgPlates, sides = 1)!!
+        assertEquals(listOf(25.0, 25.0, 20.0), load.perSide)
+        assertEquals(70.0, load.total, 1e-9)
+    }
+
+    @Test
     fun bmi() {
         assertEquals(24.69, BodyCalc.bmi(80.0, 180.0)!!, 0.01)
         assertEquals("Peso normal", BodyCalc.bmiCategory(24.69))

@@ -159,6 +159,10 @@
      "label": "Elevaciones laterales"
     },
     {
+     "id": "remo_t_apoyo",
+     "label": "Remo en T con apoyo"
+    },
+    {
      "id": "remo_apoyo",
      "label": "Remo con apoyo de pecho"
     },
@@ -837,7 +841,7 @@
   "Lying_Leg_Curls": "femoral_tumbado",
   "Lying_Rear_Delt_Raise": "mancuernas_plano",
   "Lying_Supine_Dumbbell_Curl": "mancuernas_plano",
-  "Lying_T-Bar_Row": "remo_apoyo",
+  "Lying_T-Bar_Row": "remo_t_apoyo",
   "Lying_Triceps_Press": "banco_z",
   "Machine_Bench_Press": "press_pecho_maquina",
   "Machine_Bicep_Curl": "scott_maquina",
@@ -1041,7 +1045,7 @@
   "Suspended_Row": "trx",
   "Suspended_Split_Squat": "trx",
   "Svend_Press": "disco",
-  "T-Bar_Row_with_Handle": "remo_t",
+  "T-Bar_Row_with_Handle": "remo_t_apoyo",
   "Tate_Press": "mancuernas_plano",
   "Thigh_Abductor": "abductor",
   "Thigh_Adductor": "aductor",

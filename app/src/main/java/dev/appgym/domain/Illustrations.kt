@@ -17,6 +17,8 @@ data class Illustrations(
     val exercises: Map<String, String> = emptyMap(),
     /** [exerciseKey], [planKey] o [workoutKey] → id o [NONE]. */
     val picks: Map<String, String> = emptyMap(),
+    /** Las capas para dibujar los discos (assets/plates.json). */
+    val plates: PlateIndex = PlateIndex(),
 ) {
     private val labels by lazy { groups.flatMap { g -> g.items.map { it.id to "${g.label} · ${it.label}" } }.toMap() }
 

@@ -31,9 +31,13 @@ enum class CardioActivity(val label: String, val met: Double) {
 
 enum class GoalStatus(val label: String) { ACTIVE("En curso"), REACHED("Conseguido"), EXPIRED("Vencido") }
 
-/** Carga por lado; [total] es lo que de verdad se puede montar, nunca por encima del objetivo. */
+/**
+ * Carga por lado; [total] es lo que de verdad se puede montar, nunca por encima del objetivo.
+ * [missing] negativo: el objetivo no llega a lo que se pesa sin discos.
+ */
 data class PlateLoad(val perSide: List<Double>, val total: Double, val missing: Double) {
     val exact: Boolean get() = missing == 0.0
+    val below: Boolean get() = missing < 0
 }
 
 data class PercentRow(val percent: Int, val weight: Double, val reps: Int)
@@ -77,13 +81,13 @@ object BodyCalc {
 
     /**
      * Discos por lado, con existencias ilimitadas de cada medida de [plates]. Busca la carga más alta que no pase
-     * del objetivo y, entre iguales, la de menos discos. Sirve en cualquier unidad.
+     * del objetivo y, entre iguales, la de menos discos. Sirve en cualquier unidad. [sides]: sitios que se cargan.
      */
-    fun plates(target: Double?, bar: Double?, plates: List<Double>): PlateLoad? {
+    fun plates(target: Double?, bar: Double?, plates: List<Double>, sides: Int = 2): PlateLoad? {
         if (target == null || bar == null || bar < 0 || target < bar || target <= 0 || target > 2000) return null
         fun units(v: Double) = (v * 100).roundToInt()
         val sizes = plates.map(::units).filter { it > 0 }.sortedDescending()
-        val side = (units(target) - units(bar)) / 2
+        val side = (units(target) - units(bar)) / sides
         val count = IntArray(side + 1) { Int.MAX_VALUE }
         val used = IntArray(side + 1)
         count[0] = 0
@@ -97,7 +101,7 @@ object BodyCalc {
         while (count[best] == Int.MAX_VALUE) best--
         val loaded = generateSequence(best) { (it - used[it]).takeIf { rest -> rest >= 0 && it > 0 } }
             .filter { it > 0 }.map { used[it] / 100.0 }.toList().sortedDescending()
-        val total = units(bar) + best * 2
+        val total = units(bar) + best * sides
         return PlateLoad(loaded, total / 100.0, (units(target) - total) / 100.0)
     }
 

@@ -8,7 +8,7 @@ descargar versiones de la app. Interfaz en español.
 
 | Paquete | Contenido |
 |---|---|
-| `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`) y formato (`Fmt`). Kotlin puro, con tests |
+| `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK y abre el instalador) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
@@ -59,6 +59,21 @@ descargar versiones de la app. Interfaz en español.
   incluye esa carpeta.
 - **Origen:** dibujos propios, renderizados por código a partir de modelos 3D propios. Las proporciones se miraron en fotos de
   fabricantes, sin copiar imágenes, textos ni logos. Las fuentes están fuera del repositorio.
+
+### Discos
+
+- **Ficheros:** 24 ilustraciones tienen además una hoja de capas, `assets/plates/<id>.webp` (cuadro de 720 px) y
+  `<id>_s.webp` (180 px), con el índice `assets/plates.json`: grosor de cada disco dibujado (`thickness`, en kg) y por
+  escena el peso en vacío (`empty`, `bar`), la capa `base` y los ejes que se cargan, en orden de pintado. El formato de
+  cada pieza está en `domain/Plates.kt`; la composición, en `ui/components/PlateArt.kt`.
+- **Peso en vacío:** el del ejercicio (`Exercise.barKg`) y, sin él, el de la escena: 20 kg la barra libre (45 lb), 10 la
+  corta y la Z (25 lb), 0 multipower, máquinas y remo en T. Con menos peso se dibuja sin discos; si no cuadra, lo más cercano
+  por debajo. El disco se elige en la unidad del usuario y se dibuja con el de kg más parecido.
+- **Discos del gimnasio:** `platesKg` y `platesLb` en Ajustes (los de 25 kg no van por defecto); los usan los dibujos y la
+  calculadora.
+- **Qué peso se ve:** en las listas, la serie más pesada del ejercicio (`App.maxWeights`, entrenos `DONE`); en un entreno,
+  la más pesada de ese entreno si ya la hay; en la franja del ejercicio en curso, el que se está escribiendo.
+- **Origen:** como las ilustraciones; las fuentes están fuera del repositorio.
 
 ## Lista de ejercicios
 
@@ -138,7 +153,7 @@ descarga el APK y abre el instalador del sistema. Nunca se consulta la red sin a
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
   `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `ExerciseBadge` (imagen de un
   ejercicio en las listas; `MuscleBadge` es su reserva), `EditableBadge` (la misma, tocable para cambiarla),
-  `Subscreen`.
+  `PlateArt` (a través de `Illustration`), `PlateChips`, `Subscreen`.
 - Para formularios, `FieldCell`, `TextCell`, `ChoiceSheet` y `MultiChoiceSheet` de `ui/library/ExerciseFields.kt`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.

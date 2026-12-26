@@ -14,6 +14,10 @@ import dev.appgym.timer.WorkoutNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class App : Application() {
@@ -27,6 +31,12 @@ class App : Application() {
     val catalog by lazy { CatalogRepo(this, db) }
     val backup by lazy { BackupRepo(this) }
     val updates by lazy { UpdateRepo(this) }
+
+    /** kg de la serie más pesada de cada ejercicio, para los discos de las listas. */
+    val maxWeights: StateFlow<Map<Long, Double>> by lazy {
+        db.workouts().maxWeights().map { rows -> rows.associate { it.exerciseId to it.weightKg } }
+            .stateIn(scope, SharingStarted.Lazily, emptyMap())
+    }
     val restTimer by lazy { RestTimer(this) }
     val notifier by lazy { WorkoutNotifier(this) }
 
