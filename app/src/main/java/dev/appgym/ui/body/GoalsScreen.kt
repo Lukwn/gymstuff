@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +51,9 @@ import dev.appgym.domain.GoalType
 import dev.appgym.domain.MeasureType
 import dev.appgym.domain.Records
 import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.matches
+import dev.appgym.domain.search
+import dev.appgym.domain.searchWords
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.DatePickerSheet
@@ -66,22 +70,33 @@ import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
+import dev.appgym.ui.library.Filters
+import dev.appgym.ui.library.Indexed
+import dev.appgym.ui.library.index
+import dev.appgym.ui.library.search
 import dev.appgym.ui.theme.gym
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.text.Normalizer
 import java.time.LocalDate
 
 private class GoalsData(
     val goals: List<Goal>,
     val rows: List<SetRow>,
     val measures: List<BodyMeasure>,
-    val exercises: List<Exercise>,
-)
+    val indexed: List<Indexed>,
+) {
+    val exercises: List<Exercise> = indexed.map { it.exercise }
+}
 
 private class GoalsVm(val app: App) : ViewModel() {
+    /** Fuera de la composición: ordena y pliega todo el catálogo. */
+    private val indexed = app.db.exercises().all().map(::index).flowOn(Dispatchers.Default)
+
     val data = combine(
-        app.db.body().goals(), app.db.workouts().setRows(), app.db.body().measures(), app.db.exercises().all(), ::GoalsData,
+        app.db.body().goals(), app.db.workouts().setRows(), app.db.body().measures(), indexed, ::GoalsData,
     ).state(null)
 }
 
@@ -272,10 +287,20 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
         onClose = { picking = Picking.NONE },
         content = { current ->
             val exercises = current == Picking.EXERCISE
+            val find: (String) -> List<Option> = remember(data.indexed, exercises) {
+                { query ->
+                    if (exercises) {
+                        search(data.indexed, emptyList(), query, Filters())
+                            .map { Option(it.id.toString(), it.name, it.muscle.label) }
+                    } else {
+                        val words = searchWords(query)
+                        MeasureType.entries.filter { it.search.matches(words) }.map { Option(it.name, it.label) }
+                    }
+                }
+            }
             SearchPicker(
                 title = if (exercises) "Elegir ejercicio" else "Elegir medida",
-                options = if (exercises) data.exercises.filter { !it.isArchived }.map { Option(it.id.toString(), it.name, it.muscle.label) }
-                else MeasureType.entries.map { Option(it.name, it.label) },
+                find = find,
                 onClose = { picking = Picking.NONE },
             ) { key ->
                 if (exercises) exerciseId = key.toLong() else measure = MeasureType.valueOf(key)
@@ -361,15 +386,10 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
 
 private class Option(val key: String, val title: String, val detail: String? = null)
 
-private val accents = Regex("\\p{Mn}+")
-
-private fun plain(text: String) = Normalizer.normalize(text, Normalizer.Form.NFD).replace(accents, "").lowercase()
-
 @Composable
-private fun SearchPicker(title: String, options: List<Option>, onClose: () -> Unit, onPick: (String) -> Unit) {
+private fun SearchPicker(title: String, find: (String) -> List<Option>, onClose: () -> Unit, onPick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val words = plain(query).split(' ').filter { it.isNotBlank() }
-    val shown = options.filter { option -> words.all { it in plain(option.title) } }
+    val shown = remember(find, query) { find(query) }
     Screen(title, onBack = onClose) { padding ->
         LazyColumn(contentPadding = padding) {
             item {

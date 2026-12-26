@@ -8,7 +8,7 @@ descargar versiones de la app. Interfaz en español.
 
 | Paquete | Contenido |
 |---|---|
-| `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`) y formato (`Fmt`). Kotlin puro, con tests |
+| `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`), búsqueda (`Search`, `SearchTerms`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
@@ -85,6 +85,11 @@ uno, primero lo usado hace menos y después por nombre. Buscando texto, o acotan
 músculo, sale todo seguido. El gesto atrás primero vuelve a los grupos, luego los pliega y por último sale. Los grupos
 abiertos se guardan en `BrowserVm`.
 
+Se busca siempre en español y en inglés, sea cual sea el idioma de la app: nombre, `nameEn`, `alias` (ejercicios propios),
+músculo y material, con los términos de `domain/SearchTerms.kt`, aparte de las etiquetas; un valor nuevo de esos enums
+necesita los suyos. Tildes, guiones y espacios no cuentan (`SearchText`). Salen primero los que coinciden por nombre. El
+historial y el selector de objetivos usan lo mismo; el historial, solo nombres.
+
 ## Fichero de rutina
 
 JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json` son la lista de `routines` sin envoltorio.
@@ -99,8 +104,8 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
     }]}
 
 - Rutina: `name`, `description`, `goal`, `days`. Día: `name`, `note`, `exercises`.
-- Ejercicio: `key` (clave del catálogo), `name`, `muscle`, `secondary`, `equipment`, `target`, `superset`, `note`,
-  `tracks` (`weight`, `reps`, `time`, `distance`) y `rests` (`work`, `warmup`, `afterExercise`).
+- Ejercicio: `key` (clave del catálogo), `name`, `alias` (otros nombres, solo en los propios), `muscle`, `secondary`, `equipment`,
+  `target`, `superset`, `note`, `tracks` (`weight`, `reps`, `time`, `distance`) y `rests` (`work`, `warmup`, `afterExercise`).
 - `muscle`, `secondary`, `equipment` y `goal` son nombres de los enums de `domain/Enums.kt`.
 - `target` es texto como el del plan: "NxA-B". Los descansos van en segundos (1 a 3600); sin ellos, los de Ajustes.
 - Cada ejercicio se busca por `key` y luego por nombre (sin mayúsculas ni tildes). Si no existe y trae `name` y
@@ -117,7 +122,7 @@ El JSON es el formato `gymstuff-historial`, versión 1:
     {"format": "gymstuff-historial", "version": 1, "exportedAt", "period": {"from", "to"},
      "units": {"weight": "kg", "distance": "m", "time": "s", "length": "cm"},
      "included": {"workoutNotes", "measures", "personalNotes"},
-     "exercises": [{"id", "key", "name", "nameEn", "muscle", "secondary", "equipment", "category", "note"}],
+     "exercises": [{"id", "key", "name", "nameEn", "alias", "muscle", "secondary", "equipment", "category", "note"}],
      "workouts": [{"id", "name", "routine", "status", "startedAt", "finishedAt", "durationSec", "workSets", "volumeKg",
        "note", "exercises": [{"exerciseId", "name", "target", "superset", "note",
          "sets": [{"weightKg", "reps", "timeSec", "distanceM", "effort", "warmup", "group", "completedAt", "note"}]}]}],

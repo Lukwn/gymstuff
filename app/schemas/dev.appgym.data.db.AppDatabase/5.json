@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "6a9e6de5839d066d2f51c653e4ea78cc",
+    "identityHash": "b28669cf2fa0bb0c49235f68f79c61b5",
     "entities": [
       {
         "tableName": "exercise",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `catalogKey` TEXT, `name` TEXT NOT NULL, `nameEn` TEXT, `muscle` TEXT NOT NULL, `secondary` TEXT NOT NULL, `equipment` TEXT NOT NULL, `category` TEXT NOT NULL, `mechanic` TEXT, `force` TEXT, `level` TEXT, `instructions` TEXT NOT NULL, `isFavorite` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `isEdited` INTEGER NOT NULL, `note` TEXT NOT NULL, `photoPath` TEXT, `gymupId` INTEGER, `importKey` TEXT, `weightStepKg` REAL, `stallMutedAt` INTEGER, `barKg` REAL, `track_weight` INTEGER NOT NULL, `track_reps` INTEGER NOT NULL, `track_time` INTEGER NOT NULL, `track_distance` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `catalogKey` TEXT, `name` TEXT NOT NULL, `nameEn` TEXT, `alias` TEXT NOT NULL DEFAULT '', `muscle` TEXT NOT NULL, `secondary` TEXT NOT NULL, `equipment` TEXT NOT NULL, `category` TEXT NOT NULL, `mechanic` TEXT, `force` TEXT, `level` TEXT, `instructions` TEXT NOT NULL, `isFavorite` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, `isEdited` INTEGER NOT NULL, `note` TEXT NOT NULL, `photoPath` TEXT, `gymupId` INTEGER, `importKey` TEXT, `weightStepKg` REAL, `stallMutedAt` INTEGER, `barKg` REAL, `track_weight` INTEGER NOT NULL, `track_reps` INTEGER NOT NULL, `track_time` INTEGER NOT NULL, `track_distance` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -29,6 +29,13 @@
             "fieldPath": "nameEn",
             "columnName": "nameEn",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "alias",
+            "columnName": "alias",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
           },
           {
             "fieldPath": "muscle",
@@ -605,7 +612,7 @@
       },
       {
         "tableName": "workout_exercise",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workoutId` INTEGER NOT NULL, `exerciseId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `superset` INTEGER, `target` TEXT NOT NULL, `note` TEXT NOT NULL, `finishedAt` INTEGER, `referenceId` INTEGER, `track_weight` INTEGER NOT NULL, `track_reps` INTEGER NOT NULL, `track_time` INTEGER NOT NULL, `track_distance` INTEGER NOT NULL, `rest_work` INTEGER, `rest_warmup` INTEGER, `rest_afterExercise` INTEGER, FOREIGN KEY(`workoutId`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`exerciseId`) REFERENCES `exercise`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workoutId` INTEGER NOT NULL, `exerciseId` INTEGER NOT NULL, `position` INTEGER NOT NULL, `superset` INTEGER, `target` TEXT NOT NULL, `note` TEXT NOT NULL, `finishedAt` INTEGER, `track_weight` INTEGER NOT NULL, `track_reps` INTEGER NOT NULL, `track_time` INTEGER NOT NULL, `track_distance` INTEGER NOT NULL, `rest_work` INTEGER, `rest_warmup` INTEGER, `rest_afterExercise` INTEGER, FOREIGN KEY(`workoutId`) REFERENCES `workout`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`exerciseId`) REFERENCES `exercise`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -651,11 +658,6 @@
           {
             "fieldPath": "finishedAt",
             "columnName": "finishedAt",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "referenceId",
-            "columnName": "referenceId",
             "affinity": "INTEGER"
           },
           {
@@ -1096,7 +1098,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6a9e6de5839d066d2f51c653e4ea78cc')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b28669cf2fa0bb0c49235f68f79c61b5')"
     ]
   }
 }
