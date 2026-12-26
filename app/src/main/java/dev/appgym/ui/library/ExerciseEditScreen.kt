@@ -59,7 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class ExerciseEditVm(val app: App, id: Long, initialName: String) : ViewModel() {
+private class ExerciseEditVm(val app: App, id: Long, initialName: String, initialMuscle: Muscle?) : ViewModel() {
     var draft by mutableStateOf<Exercise?>(null)
     var photoFailed by mutableStateOf(false)
         private set
@@ -72,7 +72,7 @@ private class ExerciseEditVm(val app: App, id: Long, initialName: String) : View
         viewModelScope.launch {
             val stored = if (id == 0L) null else app.db.exercises().get(id)
             originalPhoto = stored?.photoPath
-            draft = stored ?: Exercise(name = initialName, muscle = Muscle.CHEST)
+            draft = stored ?: Exercise(name = initialName, muscle = initialMuscle ?: Muscle.CHEST)
         }
     }
 
@@ -103,8 +103,8 @@ private class ExerciseEditVm(val app: App, id: Long, initialName: String) : View
 }
 
 @Composable
-internal fun ExerciseEditScreen(nav: NavController, id: Long, initialName: String) {
-    val vm = appViewModel { ExerciseEditVm(it, id, initialName) }
+internal fun ExerciseEditScreen(nav: NavController, id: Long, initialName: String, initialMuscle: Muscle?) {
+    val vm = appViewModel { ExerciseEditVm(it, id, initialName, initialMuscle) }
     val scope = rememberCoroutineScope()
     var editingTracks by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }

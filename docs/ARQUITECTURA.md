@@ -54,6 +54,13 @@ tipadas. Un solo módulo (`app`), sin framework de inyección. Datos solo en el 
 - **Origen:** dibujos propios, renderizados por código a partir de modelos 3D propios. Las proporciones se miraron en fotos de
   fabricantes, sin copiar imágenes, textos ni logos. Las fuentes están fuera del repositorio.
 
+## Lista de ejercicios
+
+Biblioteca y selección comparten `ExerciseBrowser`: grupos plegables por músculo principal en la misma lista. Dentro de cada
+uno, primero lo usado hace menos y después por nombre. Buscando texto, o acotando a una lista (favoritos, recientes...) o a un
+músculo, sale todo seguido. El gesto atrás primero vuelve a los grupos, luego los pliega y por último sale. Los grupos
+abiertos se guardan en `BrowserVm`.
+
 ## Fichero de rutina
 
 JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json` son la lista de `routines` sin envoltorio.

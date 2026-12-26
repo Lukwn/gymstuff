@@ -36,7 +36,7 @@
 - **Inicio contextual:** calendario mensual con los días entrenados, sugerencia automática de la siguiente sesión de tu rutina activa y resumen del periodo con mapa muscular.
 
 ### Rutinas y catálogo de ejercicios
-- **Catálogo integrado de 897 ejercicios en español:** basado en los datos de *free-exercise-db* (Unlicense), con búsqueda y filtros por músculo, equipo y categoría, además de ejercicios propios con foto.
+- **Catálogo integrado de 897 ejercicios en español:** basado en los datos de *free-exercise-db* (Unlicense), con búsqueda y filtros por músculo, equipo y categoría, además de ejercicios propios con foto. Se presentan en grupos plegables por músculo.
 - **Rutinas flexibles y plantillas:** 5 plantillas listas para empezar (*Cuerpo completo*, *Torso y pierna*, *Empuje, tirón y pierna*, *Fuerza 5×5* y *En casa con mancuernas*), días y ejercicios reordenables, objetivos por ejercicio (`NxA-B`), superseries y descansos propios.
 - **Intercambio de rutinas en JSON (`gymstuff-rutina`):** importa y comparte rutinas en un formato abierto y legible; editar una rutina nunca modifica el historial pasado.
 

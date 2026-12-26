@@ -2,6 +2,7 @@
 
 package dev.appgym.ui.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -84,17 +85,29 @@ import kotlinx.coroutines.flow.map
 /** Lo buscado y lo que ha salido, juntos para saber cuándo volver arriba. */
 internal data class Criteria(val query: String, val filters: Filters)
 
-internal class Results(val criteria: Criteria, val items: List<Exercise>)
+internal class Results(val criteria: Criteria, val items: List<Exercise>, val groups: List<MuscleGroup>?)
 
 internal class BrowserVm(val app: App) : ViewModel() {
     var query by mutableStateOf("")
     var filters by mutableStateOf(Filters())
 
+    /** Grupos desplegados, en el orden en que se abrieron. */
+    var open by mutableStateOf(emptySet<Muscle>())
+
+    /** Músculo que se está mirando, para proponerlo al crear un ejercicio. */
+    val muscle get() = filters.muscle ?: open.lastOrNull().takeIf { isGrouped(query, filters) }
+
+    fun backToGroups() {
+        query = ""
+        filters = filters.copy(scope = null, muscle = null)
+    }
+
     private val dao = app.db.exercises()
     private val all = dao.all().map(::index).flowOn(Dispatchers.Default)
 
     val results = combine(all, dao.recentIds(), snapshotFlow { Criteria(query, filters) }) { list, recent, criteria ->
-        Results(criteria, search(list, recent, criteria.query, criteria.filters))
+        val found = search(list, recent, criteria.query, criteria.filters)
+        Results(criteria, found, if (isGrouped(criteria.query, criteria.filters)) groups(found, recent) else null)
     }.flowOn(Dispatchers.Default).state(null)
 }
 
@@ -117,6 +130,10 @@ internal fun ExerciseBrowser(
     val filters = vm.filters
     val hasFilters = filters.muscle != null || filters.equipment != null || filters.category != null || filters.scope != null
     var showFilters by rememberSaveable { mutableStateOf(false) }
+
+    val filtering = showFilters || hasFilters
+
+    BackHandler(vm.query.isNotEmpty() || filters.scope != null || filters.muscle != null) { vm.backToGroups() }
 
     Column(Modifier.fillMaxSize().padding(padding)) {
         Row(Modifier.fillMaxWidth().height(52.dp)) {
@@ -166,7 +183,7 @@ internal fun ExerciseBrowser(
                     .fillMaxHeight()
                     .overlapSlantStart(8.dp)
                     .clip(SlantLeftShape())
-                    .background(if (hasFilters || showFilters) gym.obi else colors.surfaceContainerHigh)
+                    .background(if (filtering) gym.obi else colors.surfaceContainerHigh)
                     .clickable(role = Role.Button) { showFilters = !showFilters }
                     .padding(start = 6.dp)
                     .semantics { contentDescription = "Filtros" },
@@ -176,12 +193,12 @@ internal fun ExerciseBrowser(
                     Icons.Outlined.Tune,
                     null,
                     Modifier.size(20.dp),
-                    tint = if (hasFilters || showFilters) gym.onObi else colors.onSurface,
+                    tint = if (filtering) gym.onObi else colors.onSurface,
                 )
             }
         }
 
-        if (showFilters || hasFilters) {
+        if (filtering) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -202,6 +219,14 @@ internal fun ExerciseBrowser(
         }
 
         val found = results ?: return@Column Loading()
+        // La lista de grupos conserva su sitio mientras se busca.
+        val groupState = rememberSaveable(found.criteria.filters.equipment, found.criteria.filters.category, saver = LazyListState.Saver) {
+            LazyListState()
+        }
+        if (!found.groups.isNullOrEmpty()) {
+            GroupedList(vm, found.groups, groupState, showShortcuts = !filtering, bottomSpace, isSelected, trailing, onClick)
+            return@Column
+        }
         // Cada búsqueda empieza arriba; al volver de un detalle se conserva la posición.
         val listState = rememberSaveable(found.criteria, saver = LazyListState.Saver) { LazyListState() }
         LazyColumn(
@@ -212,20 +237,33 @@ internal fun ExerciseBrowser(
         ) {
             if (found.items.isEmpty()) item { NoResults(found.criteria, onCreate) }
             items(found.items, key = { it.id }, contentType = { "exercise" }) { exercise ->
-                val selected = isSelected?.invoke(exercise)
-                ListRow(
-                    exercise.name,
-                    modifier = Modifier
-                        .background(if (selected == true) colors.surfaceContainerHigh else colors.surfaceContainerLow)
-                        .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected }),
-                    detail = "${exercise.muscle.label} · ${exercise.equipment.label}",
-                    leading = { ExerciseBadge(exercise) },
-                    trailing = { trailing(exercise) },
-                    onClick = { onClick(exercise) },
-                )
+                ExerciseRow(exercise, "${exercise.muscle.label} · ${exercise.equipment.label}", isSelected, trailing, onClick)
             }
         }
     }
+}
+
+@Composable
+internal fun ExerciseRow(
+    exercise: Exercise,
+    detail: String,
+    isSelected: ((Exercise) -> Boolean)?,
+    trailing: @Composable RowScope.(Exercise) -> Unit,
+    onClick: (Exercise) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val selected = isSelected?.invoke(exercise)
+    ListRow(
+        exercise.name,
+        modifier = modifier
+            .background(if (selected == true) colors.surfaceContainerHigh else colors.surfaceContainerLow)
+            .then(if (selected == null) Modifier else Modifier.semantics { this.selected = selected }),
+        detail = detail,
+        leading = { ExerciseBadge(exercise) },
+        trailing = { trailing(exercise) },
+        onClick = { onClick(exercise) },
+    )
 }
 
 @Composable
