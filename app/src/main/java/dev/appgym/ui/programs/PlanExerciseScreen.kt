@@ -177,7 +177,7 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
                         "Ilustración",
                         detail = art.describe(row.exercise, key),
                         leading = { ExerciseBadge(row.exercise, entry = key) },
-                        onClick = { nav.navigate(IllustrationRoute(key, row.exercise.id)) },
+                        onClick = { nav.navigate(IllustrationRoute(row.exercise.id, key)) },
                     )
                 }
             }
