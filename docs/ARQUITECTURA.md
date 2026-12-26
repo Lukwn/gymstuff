@@ -10,7 +10,7 @@ descargar versiones de la app. Interfaz en español.
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`), búsqueda (`Search`, `SearchTerms`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json` con las instrucciones de `assets/instructions_es.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
@@ -89,6 +89,13 @@ Se busca siempre en español y en inglés, sea cual sea el idioma de la app: nom
 músculo y material, con los términos de `domain/SearchTerms.kt`, aparte de las etiquetas; un valor nuevo de esos enums
 necesita los suyos. Tildes, guiones y espacios no cuentan (`SearchText`). Salen primero los que coinciden por nombre. El
 historial y el selector de objetivos usan lo mismo; el historial, solo nombres.
+
+## Instrucciones de los ejercicios
+
+- `assets/instructions_es.json`: clave del catálogo → pasos, uno por línea. Traducción propia de las de free-exercise-db, que
+  siguen en inglés en `exercises.json`; `CatalogTest` comprueba que están todas y con los mismos pasos.
+- Con unidades métricas y tuteo. Lo dudoso del original se traduce tal cual: no es una revisión técnica.
+- Al actualizar la app se cambian también en los ejercicios editados, salvo que el usuario haya escrito las suyas.
 
 ## Fichero de rutina
 
