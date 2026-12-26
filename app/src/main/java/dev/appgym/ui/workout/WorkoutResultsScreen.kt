@@ -37,7 +37,7 @@ import dev.appgym.domain.bySeries
 import dev.appgym.domain.muscleLoad
 import dev.appgym.domain.seriesCount
 import dev.appgym.domain.workoutKey
-import dev.appgym.ui.components.ExerciseBadge
+import dev.appgym.ui.components.EditableBadge
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MuscleMap
@@ -48,6 +48,7 @@ import dev.appgym.ui.components.Stat
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseStatsRoute
+import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.nav.WorkoutResultsRoute
 import dev.appgym.ui.nav.WorkoutRoute
 import dev.appgym.ui.theme.gym
@@ -142,7 +143,10 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
             items(data.exercises.filter { it.sets.isNotEmpty() }, key = { it.entry.id }) { e ->
                 ListRow(
                     e.exercise.name, detail = Fmt.sets(e.sets, unit),
-                    leading = { ExerciseBadge(e.exercise, entry = workoutKey(e.entry.id)) },
+                    leading = {
+                        val key = workoutKey(e.entry.id)
+                        EditableBadge(e.exercise, key, { nav.navigate(IllustrationRoute(e.exercise.id, key)) })
+                    },
                     onClick = { nav.navigate(ExerciseStatsRoute(e.exercise.id)) },
                 )
             }

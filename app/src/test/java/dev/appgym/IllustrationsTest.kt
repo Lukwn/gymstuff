@@ -4,10 +4,12 @@ import androidx.compose.ui.graphics.Color
 import dev.appgym.domain.IllustrationGroup
 import dev.appgym.domain.IllustrationItem
 import dev.appgym.domain.Illustrations
+import dev.appgym.domain.choosing
 import dev.appgym.domain.exerciseKey
 import dev.appgym.domain.planKey
 import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.illustrationMatrix
+import dev.appgym.ui.library.othersText
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -58,6 +60,55 @@ class IllustrationsTest {
         assertEquals("cuerda", shown(exerciseKey(1) to "cuerda", workoutKey(3) to "retirada"))
         assertEquals("recta", shown(exerciseKey(1) to "retirada"))
         assertNull(art.copy(picks = mapOf(workoutKey(3) to "retirada")).picked(workoutKey(3)))
+    }
+
+    @Test
+    fun `cambiar la general llega a las filas sin elección y respeta las demás`() {
+        val picks = mapOf(workoutKey(3) to "asa", exerciseKey(2) to "asa", workoutKey(9) to "asa")
+        val next = art.copy(picks = picks.choosing(exerciseKey(1), "cuerda"))
+        assertEquals("asa", next.resolve(1, "Pushdown", workoutKey(3)))
+        assertEquals("cuerda", next.resolve(1, "Pushdown", workoutKey(4)))
+
+        val all = picks.choosing(exerciseKey(1), "cuerda", clear = listOf(workoutKey(3)))
+        assertEquals("cuerda", art.copy(picks = all).resolve(1, "Pushdown", workoutKey(3)))
+        assertEquals(mapOf(exerciseKey(1) to "cuerda", exerciseKey(2) to "asa", workoutKey(9) to "asa"), all)
+    }
+
+    @Test
+    fun `solo estorban las filas que seguirían viéndose distintas`() {
+        val chosen = art.copy(
+            picks = mapOf(
+                workoutKey(1) to "asa", workoutKey(2) to "cuerda", planKey(3) to "retirada", planKey(4) to Illustrations.NONE,
+            ),
+        )
+        val rows = listOf(workoutKey(1), workoutKey(2), planKey(3), planKey(4), workoutKey(5))
+        assertEquals(listOf(workoutKey(1), planKey(4)), chosen.overriding(rows, "cuerda"))
+        assertEquals(listOf(workoutKey(1), workoutKey(2)), chosen.overriding(rows, null))
+    }
+
+    @Test
+    fun `elegir null quita la elección`() {
+        val picks = mapOf(exerciseKey(1) to "asa", workoutKey(3) to "cuerda")
+        assertEquals(mapOf(workoutKey(3) to "cuerda"), picks.choosing(exerciseKey(1), null))
+    }
+
+    @Test
+    fun `el aviso de las otras elegidas cuenta entrenos y días`() {
+        val end = " Puedes cambiarla también ahí o dejarla como está."
+        assertEquals(
+            "En 2 entrenos y 1 día de rutina elegiste otra ilustración, incluido este entreno.$end",
+            othersText(listOf(workoutKey(1), workoutKey(2), planKey(3)), workoutKey(1)),
+        )
+        assertEquals("En 1 entreno elegiste otra ilustración.$end", othersText(listOf(workoutKey(1)), null))
+        assertEquals("En 3 días de rutina elegiste otra ilustración.$end", othersText((1L..3L).map(::planKey), workoutKey(1)))
+        assertEquals(
+            "En 1 entreno y 1 día de rutina elegiste otra ilustración, incluido este día.$end",
+            othersText(listOf(workoutKey(1), planKey(1)), planKey(1)),
+        )
+        assertEquals(
+            "En este entreno elegiste otra ilustración. Puedes cambiarla también o dejarla como está.",
+            othersText(listOf(workoutKey(1)), workoutKey(1)),
+        )
     }
 
     /** Aplica la matriz como Android: filas RGBA por la columna del píxel. */

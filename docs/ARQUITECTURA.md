@@ -50,6 +50,11 @@ descargar versiones de la app. Interfaz en español.
   ninguna, el muñeco de músculos. `Illustrations.NONE` es elegir el muñeco; un id que ya no existe se ignora.
 - **Alcances:** `e<id>` el ejercicio en todas partes, `p<id>` un ejercicio de un día y `w<id>` uno de un entreno. Empezar un
   entreno copia `p` a `w`; repetirlo o duplicar un día o una rutina también las copia.
+  Por defecto se cambia la del ejercicio, también desde un día o un entreno; `p` y `w` son la excepción que se elige con
+  «Solo en este…». Al cambiar la general, si hay filas con otra elegida se pregunta si se cambian o se dejan: nunca se
+  borran en silencio.
+- **Sin equivalente:** los ejercicios propios e importados que no están en el catálogo no llevan ilustración hasta que el
+  usuario la elige; no se adivina por el nombre.
 - **Dónde se guardan:** en `filesDir/photos/ilustraciones.json`, no en Room. Está en `photos` porque la copia de seguridad ya
   incluye esa carpeta.
 - **Origen:** dibujos propios, renderizados por código a partir de modelos 3D propios. Las proporciones se miraron en fotos de
@@ -125,7 +130,8 @@ descarga el APK y abre el instalador del sistema. Nunca se consulta la red sin a
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
   `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `ExerciseBadge` (imagen de un
-  ejercicio en las listas; `MuscleBadge` es su reserva), `Subscreen`.
+  ejercicio en las listas; `MuscleBadge` es su reserva), `EditableBadge` (la misma, tocable para cambiarla),
+  `Subscreen`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.
 - Escrituras que deben sobrevivir a cerrar la pantalla: `context.app.scope`.

@@ -57,8 +57,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -86,7 +84,7 @@ import dev.appgym.domain.matchSets
 import dev.appgym.domain.seriesCount
 import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.ConfirmDialog
-import dev.appgym.ui.components.ExerciseBadge
+import dev.appgym.ui.components.EditableBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
@@ -137,7 +135,7 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     var dialog by remember { mutableStateOf<EntryDialog?>(null) }
 
     fun save(entry: WorkoutExercise) = app.scope.launch { app.db.workouts().updateExercise(entry) }
-    fun chooseIllustration(row: WorkoutExerciseFull) = nav.navigate(IllustrationRoute(workoutKey(row.entry.id), row.exercise.id))
+    fun chooseIllustration(row: WorkoutExerciseFull) = nav.navigate(IllustrationRoute(row.exercise.id, workoutKey(row.entry.id)))
     fun goTo(i: Int) = scope.launch { pager.animateScrollToPage(i) }
 
     fun rest(seconds: Int?, fallback: Int, next: WorkoutExerciseFull) {
@@ -287,12 +285,7 @@ private fun EntryPage(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ExerciseBadge(
-                        row.exercise,
-                        Modifier.clickable(role = Role.Button, onClick = onIllustration)
-                            .clearAndSetSemantics { contentDescription = "Cambiar ilustración" },
-                        entry = workoutKey(row.entry.id),
-                    )
+                    EditableBadge(row.exercise, workoutKey(row.entry.id), onIllustration)
                     if (row.entry.target.isNotBlank()) Tag("Objetivo ${row.entry.target}", MaterialTheme.colorScheme.primary)
                     Tag("Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}")
                     if (row.exercise.note.isNotBlank()) Tag(row.exercise.note)

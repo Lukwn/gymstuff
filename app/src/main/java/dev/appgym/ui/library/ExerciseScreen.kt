@@ -5,12 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,12 +64,12 @@ import dev.appgym.domain.Metric
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.exerciseKey
 import dev.appgym.ui.components.ConfirmDialog
-import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Illustration
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
+import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.MuscleMap
 import dev.appgym.ui.components.NoteField
 import dev.appgym.ui.components.OverflowMenu
@@ -85,6 +88,7 @@ import dev.appgym.ui.theme.SlantLeftShape
 import dev.appgym.ui.theme.SlantParallelogramShape
 import dev.appgym.ui.theme.SlantRightShape
 import dev.appgym.ui.theme.gym
+import dev.appgym.ui.theme.overlapSlantStart
 import dev.appgym.ui.workout.noPadding
 import dev.appgym.ui.workout.pastSessions
 import dev.appgym.ui.workout.weightStepKg
@@ -123,7 +127,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
     val app = vm.app
     val dao = app.db.exercises()
     fun update(updated: Exercise) = app.scope.launch { dao.update(updated) }
-    fun chooseIllustration() = nav.navigate(IllustrationRoute(exerciseKey(id), id))
+    fun chooseIllustration() = nav.navigate(IllustrationRoute(id))
 
     Screen(
         exercise.name,
@@ -133,7 +137,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             FavoriteButton(exercise.isFavorite, exercise.name) { toggleFavorite(app, id) }
             OverflowMenu(buildList {
                 add(MenuItem("Editar", Icons.Outlined.Edit) { nav.navigate(ExerciseEditRoute(id)) })
-                add(MenuItem("Elegir ilustración", Icons.Outlined.Image) { chooseIllustration() })
+                add(MenuItem("Cambiar ilustración", Icons.Outlined.Image) { chooseIllustration() })
                 add(
                     MenuItem(
                         if (exercise.isArchived) "Desarchivar" else "Archivar",
@@ -157,7 +161,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
                 when {
                     exercise.photoPath != null -> ExercisePhoto(exercise.photoPath, exercise.name)
                     illustration != null -> Artwork(illustration, art.label(illustration)) { chooseIllustration() }
-                    else -> GhostButton("Elegir ilustración", { chooseIllustration() }, Modifier.padding(horizontal = Gutter))
+                    else -> NoArtwork(exercise) { chooseIllustration() }
                 }
             }
             item { Muscles(exercise) }
@@ -218,10 +222,46 @@ private fun Artwork(id: String, description: String?, onEdit: () -> Unit) {
     val gym = MaterialTheme.gym
     Box(Modifier.fillMaxWidth().aspectRatio(1f).background(gym.obi)) {
         Illustration(id, onObi = true, Modifier.fillMaxSize(), small = false, description = description)
+        Row(
+            Modifier.align(Alignment.BottomEnd).height(48.dp).clip(SlantLeftShape()).background(gym.ink)
+                .clickable(role = Role.Button, onClick = onEdit)
+                .clearAndSetSemantics { contentDescription = "Cambiar ilustración" }
+                .padding(start = 22.dp, end = Gutter),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp), tint = gym.onInk)
+            Text("Cambiar", style = MaterialTheme.typography.headlineSmall, color = gym.onInk)
+        }
+    }
+}
+
+/** Hueco de la ilustración cuando no hay ninguna: toda la franja lleva a elegirla. */
+@Composable
+private fun NoArtwork(exercise: Exercise, onClick: () -> Unit) {
+    val gym = MaterialTheme.gym
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 88.dp).height(IntrinsicSize.Min)
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Row(
+            Modifier.weight(1f).fillMaxHeight().clip(SlantRightShape()).background(gym.obi)
+                .padding(start = Gutter, end = 24.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MuscleBadge(exercise.muscle)
+            Column {
+                Text("Sin ilustración", style = MaterialTheme.typography.headlineSmall, color = gym.onObi)
+                Text("Elige una y se verá en todos tus entrenos.", style = MaterialTheme.typography.bodySmall, color = gym.onObi)
+            }
+        }
+        // El corte mide un cuarto del alto: con 88 dp, solapar 17 deja el surco de [Seam].
         Box(
-            Modifier.align(Alignment.BottomEnd).size(48.dp).background(gym.ink).clickable(role = Role.Button, onClick = onEdit),
+            Modifier.fillMaxHeight().overlapSlantStart(17.dp).clip(SlantLeftShape()).background(gym.ink)
+                .padding(start = 28.dp, end = Gutter),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.Edit, "Cambiar ilustración", tint = gym.onInk) }
+        ) { Text("Elegir", style = MaterialTheme.typography.headlineSmall, color = gym.onInk) }
     }
 }
 
