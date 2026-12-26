@@ -54,7 +54,18 @@ data class AppSettings(
     val autoNextInSuperset: Boolean = true,
     /** Copia automática al terminar cada entreno. */
     val autoBackup: Boolean = true,
-)
+    /** Discos que hay en el gimnasio, en cada unidad. */
+    val platesKg: List<Double> = listOf(20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
+    val platesLb: List<Double> = listOf(45.0, 35.0, 25.0, 10.0, 5.0, 2.5),
+) {
+    fun plates(unit: WeightUnit = weightUnit): List<Double> = if (unit == WeightUnit.KG) platesKg else platesLb
+
+    fun togglePlate(unit: WeightUnit, size: Double): AppSettings {
+        val now = plates(unit)
+        val next = (if (size in now) now - size else now + size).sortedDescending()
+        return if (unit == WeightUnit.KG) copy(platesKg = next) else copy(platesLb = next)
+    }
+}
 
 private val Context.store by preferencesDataStore("settings")
 

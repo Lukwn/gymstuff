@@ -1,9 +1,6 @@
 package dev.appgym.ui.tools
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -18,7 +15,6 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Percent
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
+import dev.appgym.data.repo.AppSettings
 import dev.appgym.domain.Activity
 import dev.appgym.domain.BodyCalc
 import dev.appgym.domain.Calc
@@ -46,12 +43,14 @@ import dev.appgym.domain.MeasureType
 import dev.appgym.domain.Sex
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.enumOrNull
+import dev.appgym.domain.perSideText
 import dev.appgym.ui.body.DecimalField
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.PlateChips
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Stat
@@ -59,6 +58,7 @@ import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private class CalculatorsVm(val app: App) : ViewModel() {
     /** Última medida de cada tipo; la consulta llega de la más reciente a la más antigua. */
@@ -95,7 +95,9 @@ fun CalculatorsScreen(nav: NavController) {
                 val weight = settings.weightUnit
                 when (calculator) {
                     Calculator.ONE_REP_MAX -> OneRepMax(padding, weight)
-                    Calculator.PLATES -> Plates(padding, weight)
+                    Calculator.PLATES -> Plates(padding, settings) { size ->
+                        vm.app.scope.launch { vm.app.settings.update { it.togglePlate(weight, size) } }
+                    }
                     Calculator.BMI -> Bmi(padding, values, weight)
                     Calculator.ENERGY -> Energy(padding, values, weight)
                     Calculator.BODY_FAT -> BodyFat(padding, values)
@@ -206,41 +208,22 @@ private fun OneRepMax(padding: PaddingValues, unit: WeightUnit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Plates(padding: PaddingValues, unit: WeightUnit) {
+private fun Plates(padding: PaddingValues, settings: AppSettings, onToggle: (Double) -> Unit) {
+    val unit = settings.weightUnit
     val bars = if (unit == WeightUnit.KG) listOf(20.0, 15.0, 10.0) else listOf(45.0, 35.0, 15.0)
-    val sizes = if (unit == WeightUnit.KG) listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25, 0.5)
-    else listOf(55.0, 45.0, 35.0, 25.0, 10.0, 5.0, 2.5)
-    val context = LocalContext.current
-    val key = "plates_${unit.name}"
     var target by rememberSaveable { mutableStateOf("") }
     var bar by rememberSaveable { mutableStateOf(bars.first()) }
-    var available by remember(unit) {
-        val stored = prefs(context).getString(key, null)?.split(';')?.mapNotNull { it.toDoubleOrNull() }
-        // Por defecto, todos menos el más pequeño (en kg) o el más grande (en lb), que no suelen estar.
-        mutableStateOf(stored?.toSet() ?: (sizes - if (unit == WeightUnit.KG) 0.5 else 55.0).toSet())
-    }
+    val available = settings.plates()
     val goal = Fmt.parse(target)
-    val load = BodyCalc.plates(goal, bar, available.toList())
+    val load = BodyCalc.plates(goal, bar, available)
 
     Form(padding, "Se reparte la misma carga a cada lado, sin contar cierres.") {
         Input("Peso objetivo", target, unit.label) { target = it }
         SectionTitle("Barra")
         ChipRow(bars, { it == bar }, { "${Fmt.num(it)} ${unit.label}" }, { bar = it })
-        SectionTitle("Discos disponibles")
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            sizes.forEach { size ->
-                FilterChip(
-                    size in available,
-                    {
-                        available = if (size in available) available - size else available + size
-                        prefs(context).edit { putString(key, available.joinToString(";")) }
-                    },
-                    { Text(Fmt.num(size)) },
-                )
-            }
-        }
+        SectionTitle("Discos de tu gimnasio")
+        PlateChips(unit, available, onToggle)
         when {
             goal != null && goal < bar -> Panel(Modifier.padding(vertical = 8.dp)) {
                 Text("El objetivo pesa menos que la barra.", color = MaterialTheme.colorScheme.error)
@@ -253,11 +236,8 @@ private fun Plates(padding: PaddingValues, unit: WeightUnit) {
                     Modifier.padding(bottom = 12.dp),
                     color = MaterialTheme.colorScheme.error,
                 )
-                val perSide = load.perSide.groupBy { it }.entries.joinToString(" + ") { (size, all) ->
-                    if (all.size == 1) Fmt.num(size) else "${all.size} × ${Fmt.num(size)}"
-                }
                 Text("Por cada lado, en ${unit.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(perSide.ifEmpty { "Sin discos" }, style = MaterialTheme.typography.headlineMedium)
+                Text(perSideText(load.perSide), style = MaterialTheme.typography.headlineMedium)
                 Text("Total ${Fmt.num(load.total)} ${unit.label}", Modifier.padding(top = 8.dp))
             }
         }

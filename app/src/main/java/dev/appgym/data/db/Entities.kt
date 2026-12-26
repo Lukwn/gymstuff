@@ -72,6 +72,8 @@ data class Exercise(
     val weightStepKg: Double? = null,
     /** Cuándo se ignoró el aviso de estancamiento. */
     val stallMutedAt: Long? = null,
+    /** Lo que pesa sin discos; null = lo de la ilustración. */
+    val barKg: Double? = null,
 ) {
     val isCustom: Boolean get() = catalogKey == null
 }

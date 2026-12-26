@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -145,7 +146,8 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
                     e.exercise.name, detail = Fmt.sets(e.sets, unit),
                     leading = {
                         val key = workoutKey(e.entry.id)
-                        EditableBadge(e.exercise, key, { nav.navigate(IllustrationRoute(e.exercise.id, key)) })
+                        val heaviest = remember(e.sets) { e.sets.mapNotNull { it.weightKg }.maxOrNull() }
+                        EditableBadge(e.exercise, key, { nav.navigate(IllustrationRoute(e.exercise.id, key)) }, weightKg = heaviest)
                     },
                     onClick = { nav.navigate(ExerciseStatsRoute(e.exercise.id)) },
                 )

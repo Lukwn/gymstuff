@@ -50,6 +50,7 @@ import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.PlateChips
 import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
@@ -120,6 +121,17 @@ internal fun SettingsScreen(onBack: () -> Unit) {
                 SwitchRow("Saltar en superserie", s.autoNextInSuperset, "Tras cada serie, pasa al siguiente del grupo") { v ->
                     change { it.copy(autoNextInSuperset = v) }
                 }
+            }
+            item {
+                SectionTitle("Discos")
+                Column(Modifier.padding(horizontal = Gutter).padding(bottom = 4.dp)) {
+                    Text("Discos de tu gimnasio", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Con estos se hacen los dibujos de los ejercicios y la calculadora.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PlateChips(s.weightUnit, s.plates()) { size -> change { it.togglePlate(it.weightUnit, size) } }
             }
             item {
                 SectionTitle("Descanso")

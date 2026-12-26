@@ -291,7 +291,8 @@ private fun ExerciseRow(row: WorkoutExerciseFull, summary: String, handle: @Comp
         detail = summary.ifEmpty { row.entry.target.ifEmpty { "Sin series" } },
         leading = {
             Box {
-                ExerciseBadge(row.exercise, entry = workoutKey(row.entry.id))
+                val heaviest = remember(row.sets) { row.sets.mapNotNull { it.weightKg }.maxOrNull() }
+                ExerciseBadge(row.exercise, entry = workoutKey(row.entry.id), weightKg = heaviest)
                 if (row.entry.superset != null) Box(
                     Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = 48.dp).background(MaterialTheme.colorScheme.tertiary)
                 )

@@ -2,6 +2,7 @@ package dev.appgym.data.repo
 
 import android.content.Context
 import dev.appgym.domain.Illustrations
+import dev.appgym.domain.PlateIndex
 import dev.appgym.domain.choosing
 import java.io.File
 import java.nio.file.Files
@@ -31,10 +32,13 @@ class IllustrationRepo(private val context: Context, scope: CoroutineScope) {
     val state: StateFlow<Illustrations> = current.asStateFlow()
 
     private val loading = scope.launch(Dispatchers.IO, CoroutineStart.LAZY) {
-        val index = Illustrations.parse(context.assets.open("illustrations.json").bufferedReader().use { it.readText() })
+        val index = Illustrations.parse(asset("illustrations.json"))
+        val plates = PlateIndex.parse(asset("plates.json"))
         val picks = runCatching { Json.decodeFromString<Map<String, String>>(file.readText()) }.getOrDefault(emptyMap())
-        current.value = index.copy(picks = picks)
+        current.value = index.copy(picks = picks, plates = plates)
     }
+
+    private fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
 
     fun load() {
         loading.start()

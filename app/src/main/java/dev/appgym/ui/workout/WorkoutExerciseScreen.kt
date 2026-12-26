@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -54,8 +57,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -96,6 +101,8 @@ import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.illustrations
+import dev.appgym.ui.components.photo
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
@@ -236,6 +243,8 @@ internal fun groupOf(entries: List<WorkoutExerciseFull>, index: Int): List<Int> 
     return (a..b).toList()
 }
 
+private data class Typed(val kg: Double?)
+
 /** Clase sin equals: tocar dos veces la misma serie la vuelve a copiar. */
 private class Picked(val set: WorkoutSet)
 
@@ -263,6 +272,25 @@ private fun EntryPage(
     val continues = matched.continuesGroup(ghost)
     val joins = { set: WorkoutSet -> continues && set.isWork == row.sets.last().isWork }
 
+    val art = illustrations()
+    val entryKey = workoutKey(row.entry.id)
+    val illustration = art.resolve(row.exercise.id, row.exercise.catalogKey, entryKey)
+    val scene = illustration?.takeIf { row.entry.tracks.weight && art.photo(row.exercise, entryKey) == null }
+        ?.let { art.plates.scenes[it] }
+    /** Lo que se está escribiendo en el editor; hasta que lo diga, el de la serie de partida. */
+    var typed by remember(row.entry.id) { mutableStateOf<Typed?>(null) }
+    val density = LocalDensity.current
+    val tall = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } >= 640.dp
+    // Con el teclado o con letra grande, el editor necesita ese sitio.
+    val pinned = tall && density.fontScale <= 1.3f && WindowInsets.ime.getBottom(density) == 0
+    val stripInList by rememberUpdatedState(scene != null && !pinned)
+    val strip = @Composable {
+        if (scene != null) PlateStrip(
+            row.exercise, illustration, scene, typed.let { if (it == null) seed?.weightKg else it.kg },
+            settings.weightUnit, onIllustration,
+        ) { app.scope.launch { app.db.exercises().setBarWeight(row.exercise.id, it) } }
+    }
+
     val list = rememberLazyListState()
     var seen by remember { mutableIntStateOf(row.sets.size) }
     LaunchedEffect(row.sets.size) {
@@ -274,24 +302,29 @@ private fun EntryPage(
         withFrameNanos {}
         val info = list.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.key == "g${next.id}" }
-        // Las series de hoy empiezan en el elemento 2, tras las etiquetas y el título.
-        if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) list.animateScrollToItem(row.sets.size + 1)
+        // Las series de hoy empiezan en el elemento 2, tras las etiquetas y el título; en el 3 si la franja va en la lista.
+        if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) {
+            list.animateScrollToItem(row.sets.size + if (stripInList) 2 else 1)
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
+        if (pinned) strip()
         LazyColumn(Modifier.weight(1f), state = list) {
-            item {
+            // Todos con clave: la franja entra y sale de la lista sin que la nota pierda el foco.
+            if (scene != null && !pinned) item(key = "discos") { strip() }
+            item(key = "etiquetas") {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    EditableBadge(row.exercise, workoutKey(row.entry.id), onIllustration)
+                    if (scene == null) EditableBadge(row.exercise, entryKey, onIllustration)
                     if (row.entry.target.isNotBlank()) Tag("Objetivo ${row.entry.target}", MaterialTheme.colorScheme.primary)
                     Tag("Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}")
                     if (row.exercise.note.isNotBlank()) Tag(row.exercise.note)
                 }
             }
-            item {
+            item(key = "titulo") {
                 SectionTitle("Series de hoy")
                 if (last != null) {
                     val day = Fmt.day(last.sets.first().completedAt)
@@ -304,7 +337,7 @@ private fun EntryPage(
                     )
                 }
             }
-            if (row.sets.isEmpty() && last == null) item {
+            if (row.sets.isEmpty() && last == null) item(key = "vacio") {
                 Text(
                     "Guarda la primera serie y empezará el descanso.",
                     Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -332,10 +365,10 @@ private fun EntryPage(
                     picked = Picked(set)
                 }
             }
-            if (row.sets.isNotEmpty() || lastSets.isNotEmpty()) item {
+            if (row.sets.isNotEmpty() || lastSets.isNotEmpty()) item(key = "resumen") {
                 Box(Modifier.padding(top = 12.dp)) { SetsSummary(row.sets, lastSets, settings.weightUnit) }
             }
-            item {
+            item(key = "nota") {
                 var note by remember(row.entry.id) { mutableStateOf(row.entry.note) }
                 NoteField(note, { note = it; app.scope.launch { dao.updateExercise(row.entry.copy(note = it)) } }, "Nota del ejercicio", Modifier.padding(Gutter))
                 if (row.sets.isNotEmpty() && row.entry.finishedAt == null && workout.status == WorkoutStatus.ACTIVE) {
@@ -349,6 +382,7 @@ private fun EntryPage(
             best = history?.oneRepMax,
             planned = Calc.targetSets(row.entry.target),
             joins = joins,
+            onWeight = { typed = Typed(it) },
             onCancel = { editing = null },
             onDelete = { app.scope.launch { dao.deleteSet(it) }; editing = null },
             onGroup = { app.scope.launch { dao.updateSets(it) }; editing = null },
@@ -384,7 +418,7 @@ private fun WorkoutSet.beats(old: Records?): Boolean {
 @Composable
 private fun SetEditor(
     row: WorkoutExerciseFull, seed: WorkoutSet?, editing: WorkoutSet?, settings: AppSettings, planned: Int?, picked: Any?, best: Double?,
-    joins: (WorkoutSet) -> Boolean,
+    joins: (WorkoutSet) -> Boolean, onWeight: (Double?) -> Unit,
     onCancel: () -> Unit, onDelete: (WorkoutSet) -> Unit, onGroup: (List<WorkoutSet>) -> Unit, onSave: (WorkoutSet) -> Unit,
 ) {
     val unit = settings.weightUnit
@@ -410,6 +444,7 @@ private fun SetEditor(
         note = editing?.note.orEmpty(),
         setGroup = editing?.setGroup,
     )
+    LaunchedEffect(values.weightKg) { onWeight(values.weightKg) }
     val ready = (values.reps ?: 0.0) > 0 || (values.timeSec ?: 0) > 0 || (values.distanceM ?: 0.0) > 0 ||
         (!tracks.reps && !tracks.time && !tracks.distance && values.weightKg != null)
 

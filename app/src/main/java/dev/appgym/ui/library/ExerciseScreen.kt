@@ -61,8 +61,10 @@ import dev.appgym.data.db.SetRow
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Metric
+import dev.appgym.domain.PlateScene
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.exerciseKey
+import dev.appgym.domain.loadText
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Illustration
@@ -79,7 +81,9 @@ import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.heaviestWeight
 import dev.appgym.ui.components.illustrations
+import dev.appgym.ui.components.rememberPlateLoad
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
@@ -118,6 +122,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
     val current by vm.detail.collectAsStateWithLifecycle()
     val settings by vm.app.settings.state.collectAsStateWithLifecycle()
     val art = illustrations()
+    val heaviest = heaviestWeight(id)
     val scope = rememberCoroutineScope()
     /** Veces usado; distinto de null = pidiendo confirmación para eliminar. */
     var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -160,7 +165,9 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
                 val illustration = art.resolve(id, exercise.catalogKey)
                 when {
                     exercise.photoPath != null -> ExercisePhoto(exercise.photoPath, exercise.name)
-                    illustration != null -> Artwork(illustration, art.label(illustration)) { chooseIllustration() }
+                    illustration != null -> Artwork(illustration, art.label(illustration), exercise.barKg, heaviest.takeIf { exercise.tracks.weight }) {
+                        chooseIllustration()
+                    }
                     else -> NoArtwork(exercise) { chooseIllustration() }
                 }
             }
@@ -168,6 +175,10 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             item { Facts(exercise) }
             if (exercise.tracks.weight) item {
                 WeightStepPanel(exercise.weightStepKg, detail.sessions, settings) { app.scope.launch { dao.setWeightStep(id, it) } }
+            }
+            val scene = art.resolve(id, exercise.catalogKey)?.let { art.plates.scenes[it] }
+            if (exercise.tracks.weight && scene != null) item {
+                BarWeightPanel(scene, exercise.barKg, heaviest, settings.weightUnit) { app.scope.launch { dao.setBarWeight(id, it) } }
             }
             if (steps.isNotEmpty()) item { SectionTitle("Técnica") }
             itemsIndexed(steps) { i, step ->
@@ -218,10 +229,15 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
 }
 
 @Composable
-private fun Artwork(id: String, description: String?, onEdit: () -> Unit) {
+private fun Artwork(id: String, label: String?, barKg: Double?, weightKg: Double?, onEdit: () -> Unit) {
     val gym = MaterialTheme.gym
+    val scene = illustrations().plates.scenes[id]
+    val load = rememberPlateLoad(scene, weightKg, barKg)
+    val description = if (scene != null && load != null) "$label, ${scene.loadText(load)}" else label
     Box(Modifier.fillMaxWidth().aspectRatio(1f).background(gym.obi)) {
-        Illustration(id, onObi = true, Modifier.fillMaxSize(), small = false, description = description)
+        Illustration(
+            id, onObi = true, Modifier.fillMaxSize(), small = false, description = description, weightKg = weightKg, barKg = barKg,
+        )
         Row(
             Modifier.align(Alignment.BottomEnd).height(48.dp).clip(SlantLeftShape()).background(gym.ink)
                 .clickable(role = Role.Button, onClick = onEdit)
@@ -285,6 +301,36 @@ private fun WeightStepPanel(own: Double?, sessions: List<List<SetRow>>, settings
                         open, { open = false }, weightSteps, { "${Fmt.num(it)} ${unit.label}" },
                         { picked -> onPick(picked?.let { Fmt.toKg(it, unit) }) }, none = "Automático",
                     )
+                }
+            },
+            onClick = { open = true },
+        )
+    }
+}
+
+/** [onPick] recibe kg; null = lo de la ilustración. */
+@Composable
+private fun BarWeightPanel(
+    scene: PlateScene, barKg: Double?, heaviestKg: Double?, unit: WeightUnit, onPick: (Double?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val load = rememberPlateLoad(scene, heaviestKg, barKg)
+    val detail = if (heaviestKg == null || load == null) "Para saber qué discos poner" else
+        "Tu serie más pesada, ${Fmt.weight(heaviestKg, unit)}: " +
+            if (load.below) "no llega a lo que pesa sin discos" else scene.loadText(load)
+    val value = when {
+        barKg == null -> automaticBar(scene, unit)
+        barKg == 0.0 -> uncounted(scene)
+        else -> Fmt.weight(barKg, unit)
+    }
+    Panel(padding = noPadding) {
+        ListRow(
+            if (scene.bar) "Peso de la barra" else "Peso sin discos",
+            detail = detail,
+            trailing = {
+                Box {
+                    Text(value, style = MaterialTheme.typography.titleSmall)
+                    BarWeightMenu(open, { open = false }, scene, unit, onPick)
                 }
             },
             onClick = { open = true },
