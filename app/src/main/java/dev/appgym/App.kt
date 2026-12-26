@@ -7,6 +7,7 @@ import dev.appgym.data.repo.BackupRepo
 import dev.appgym.data.repo.CatalogRepo
 import dev.appgym.data.repo.IllustrationRepo
 import dev.appgym.data.repo.SettingsRepo
+import dev.appgym.data.repo.UpdateNotice
 import dev.appgym.data.repo.UpdateRepo
 import dev.appgym.data.repo.WorkoutRepo
 import dev.appgym.timer.RestTimer
@@ -31,6 +32,7 @@ class App : Application() {
     val catalog by lazy { CatalogRepo(this, db) }
     val backup by lazy { BackupRepo(this) }
     val updates by lazy { UpdateRepo(this) }
+    val updateNotice by lazy { UpdateNotice(this) }
 
     /** kg de la serie más pesada de cada ejercicio, para los discos de las listas. */
     val maxWeights: StateFlow<Map<Long, Double>> by lazy {

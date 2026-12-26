@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.appgym.App
 import dev.appgym.BuildConfig
+import dev.appgym.data.repo.InstallState
 import dev.appgym.data.repo.Release
 import dev.appgym.data.repo.UserError
 import dev.appgym.domain.NoteBlock
@@ -81,12 +81,13 @@ private class UpdateVm(app: App) : ViewModel() {
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Checking)
     val state = _state.asStateFlow()
     private var job: Job? = null
+    val install = repo.installer.state
 
-    /** La pantalla está delante: solo entonces se abre el instalador sin que lo pidan. */
+    /** La pantalla está delante: solo entonces se instala sin que lo pidan. */
     var foreground = false
-    private var autoInstall = false
 
     init {
+        repo.installer.forgetFailure()
         job = viewModelScope.launch {
             val pending = try {
                 repo.pending()
@@ -107,20 +108,22 @@ private class UpdateVm(app: App) : ViewModel() {
 
     fun download(release: Release) {
         job?.cancel()
+        repo.installer.forgetFailure()
         _state.value = UpdateState.Downloading(release)
         job = viewModelScope.launch {
-            try {
-                val file = repo.download(release) { bytes ->
+            val file = try {
+                repo.download(release) { bytes ->
                     _state.update { if (it is UpdateState.Downloading) it.copy(bytes = bytes) else it }
                 }
-                autoInstall = foreground
-                _state.value = UpdateState.Ready(release.version, file)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val message = (e as? UserError)?.message ?: "No se ha podido descargar la actualización."
                 _state.value = UpdateState.Failed(message, release)
+                return@launch
             }
+            _state.value = UpdateState.Ready(release.version, file)
+            if (foreground && repo.canInstall()) repo.installer.install(file)
         }
     }
 
@@ -129,11 +132,20 @@ private class UpdateVm(app: App) : ViewModel() {
         _state.value = UpdateState.Available(release)
     }
 
-    fun consumeAutoInstall(): Boolean = autoInstall.also { autoInstall = false }
+    fun install(file: File) {
+        if (!file.isFile) return search()
+        job?.cancel()
+        job = viewModelScope.launch { repo.installer.install(file) }
+    }
+
+    fun cancelInstall() {
+        job?.cancel()
+        repo.installer.cancel()
+    }
+
+    fun confirmOpened(opened: Boolean) = repo.installer.confirmOpened(opened)
 
     fun canInstall() = repo.canInstall()
-
-    fun installIntent(file: File) = repo.installIntent(file)
 
     fun permissionIntent() = repo.permissionIntent()
 
@@ -153,6 +165,8 @@ private class UpdateVm(app: App) : ViewModel() {
 internal fun UpdateScreen(onBack: () -> Unit) {
     val vm = appViewModel { UpdateVm(it) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val install by vm.install.collectAsStateWithLifecycle()
+    val installing = state is UpdateState.Ready && (install is InstallState.Working || install is InstallState.Confirm)
     val context = LocalContext.current
     var canInstall by remember { mutableStateOf(true) }
     var intentError by remember { mutableStateOf<String?>(null) }
@@ -163,6 +177,22 @@ internal fun UpdateScreen(onBack: () -> Unit) {
         onPauseOrDispose { vm.foreground = false }
     }
 
+    // Solo con la app delante: Android no deja abrir la confirmación desde atrás.
+    LifecycleResumeEffect(install) {
+        (install as? InstallState.Confirm)?.let {
+            val opened = try {
+                context.startActivity(it.screen)
+                true
+            } catch (e: ActivityNotFoundException) {
+                false
+            } catch (e: SecurityException) {
+                false
+            }
+            vm.confirmOpened(opened)
+        }
+        onPauseOrDispose {}
+    }
+
     fun open(intent: Intent, error: String) {
         intentError = try {
             context.startActivity(intent)
@@ -170,15 +200,6 @@ internal fun UpdateScreen(onBack: () -> Unit) {
         } catch (e: ActivityNotFoundException) {
             error
         }
-    }
-
-    fun install(file: File) {
-        if (file.isFile) open(vm.installIntent(file), "No se ha podido abrir el instalador.") else vm.search()
-    }
-
-    val ready = state as? UpdateState.Ready
-    LaunchedEffect(ready) {
-        if (ready != null && vm.consumeAutoInstall() && vm.canInstall()) install(ready.file)
     }
 
     Screen(
@@ -194,13 +215,15 @@ internal fun UpdateScreen(onBack: () -> Unit) {
                     when (val s = state) {
                         UpdateState.Checking -> {}
                         UpdateState.UpToDate -> GhostButton("Buscar otra vez", vm::search, wide)
-                        is UpdateState.Available -> InkButton("Descargar", { vm.download(s.release) }, wide)
+                        is UpdateState.Available -> InkButton("Actualizar", { vm.download(s.release) }, wide)
                         is UpdateState.Downloading -> {
                             DownloadProgress(s.bytes, s.release.size)
                             GhostButton("Cancelar", { vm.cancel(s.release) }, wide)
                         }
-                        is UpdateState.Ready -> {
-                            if (canInstall) InkButton("Instalar", { install(s.file) }, wide)
+                        is UpdateState.Ready -> if (installing) {
+                            GhostButton("Cancelar", vm::cancelInstall, wide)
+                        } else {
+                            if (canInstall) InkButton("Instalar", { vm.install(s.file) }, wide)
                             else InkButton("Permitir", { open(vm.permissionIntent(), "No se han podido abrir los ajustes.") }, wide)
                             GhostButton("Buscar otra vez", vm::search, wide)
                         }
@@ -221,16 +244,25 @@ internal fun UpdateScreen(onBack: () -> Unit) {
         }
         val notes = remember(release) { release?.let { parseNotes(it.notes) }.orEmpty() }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = padding) {
-            item { Header(state, context) }
+            item { Header(state, installing, context) }
             when (val s = state) {
                 is UpdateState.Failed -> item { Message(s.message) }
                 is UpdateState.Ready -> {
                     if (!canInstall) item {
                         Message("Para instalar la actualización, Android pide que permitas a gymstuff instalar apps.")
                     }
+                    (install as? InstallState.Failed)?.let { item { Message(it.message) } }
                     intentError?.let { item { Message(it) } }
                 }
                 else -> {}
+            }
+            val installable = state is UpdateState.Available || state is UpdateState.Downloading || state is UpdateState.Ready
+            if (canInstall && installable) item {
+                Message(
+                    "Al instalarse, gymstuff se cierra. Si no se vuelve a abrir sola, ábrela tú: " +
+                        "el entreno en marcha y el descanso se conservan.",
+                    announce = false,
+                )
             }
             if (notes.isNotEmpty()) {
                 item {
@@ -248,7 +280,7 @@ internal fun UpdateScreen(onBack: () -> Unit) {
 
 /** Portada obi como la de Inicio. Las mismas tres líneas en todos los estados para que no cambie de altura. */
 @Composable
-private fun Header(state: UpdateState, context: Context) {
+private fun Header(state: UpdateState, installing: Boolean, context: Context) {
     val gym = MaterialTheme.gym
     val installed = BuildConfig.VERSION_NAME
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
@@ -264,7 +296,7 @@ private fun Header(state: UpdateState, context: Context) {
         UpdateState.UpToDate -> "Tienes la última versión"
         is UpdateState.Available -> "Tienes la $installed · ${size(state.release.size)}"
         is UpdateState.Downloading -> "Descargando"
-        is UpdateState.Ready -> "Descargada y lista para instalar"
+        is UpdateState.Ready -> if (installing) "Instalando…" else "Descargada y lista para instalar"
         is UpdateState.Failed -> if (state.release == null) "No se ha podido comprobar" else "No se ha podido descargar"
     }
     Column(
@@ -312,10 +344,11 @@ private fun DownloadProgress(bytes: Long, total: Long) {
 }
 
 @Composable
-private fun Message(text: String) {
+private fun Message(text: String, announce: Boolean = true) {
     Text(
         text,
-        Modifier.padding(horizontal = Gutter, vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.padding(horizontal = Gutter, vertical = 12.dp)
+            .semantics { if (announce) liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium,
     )
 }
