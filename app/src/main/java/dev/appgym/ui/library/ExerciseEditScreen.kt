@@ -147,7 +147,10 @@ private class ExerciseEditVm(
     }
 
     suspend fun save(exercise: Exercise): Long {
-        val clean = exercise.copy(name = exercise.name.trim(), secondary = exercise.secondary - exercise.muscle, isEdited = true)
+        val clean = exercise.copy(
+            name = exercise.name.trim(), alias = exercise.alias.trim(),
+            secondary = exercise.secondary - exercise.muscle, isEdited = true,
+        )
         val dao = app.db.exercises()
         val id = if (clean.id == 0L) dao.insert(clean) else clean.id.also { dao.update(clean) }
         saved = true
@@ -227,7 +230,13 @@ internal fun ExerciseEditScreen(
         if (exercise.name.isBlank() || chosen == null) {
             tried = true
             focus.clearFocus()
-            scope.launch { list.animateScrollToItem(if (exercise.name.isBlank()) 0 else 2) }
+            // Los propios llevan además «También se llama» antes del músculo.
+            val missing = when {
+                exercise.name.isBlank() -> 0
+                exercise.isCustom -> 3
+                else -> 2
+            }
+            scope.launch { list.animateScrollToItem(missing) }
             return
         }
         saving = true
@@ -266,6 +275,14 @@ internal fun ExerciseEditScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     singleLine = true,
                     missing = "Falta el nombre".takeIf { tried && draft.name.isBlank() },
+                )
+            }
+            if (draft.isCustom) item {
+                TextCell(
+                    "También se llama", draft.alias, { edit { copy(alias = it) } },
+                    "Otros nombres para encontrarlo, también en inglés",
+                    style = MaterialTheme.typography.bodyLarge,
+                    singleLine = true,
                 )
             }
             item {

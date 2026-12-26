@@ -25,11 +25,12 @@ data class Template(
 @Serializable
 data class TemplateDay(val name: String, val note: String = "", val exercises: List<TemplateExercise> = emptyList())
 
-/** [muscle], [secondary] y [equipment] solo hacen falta para crear los ejercicios que no son del catálogo. */
+/** [alias], [muscle], [secondary] y [equipment] solo hacen falta para crear los ejercicios que no son del catálogo. */
 @Serializable
 data class TemplateExercise(
     val key: String? = null,
     val name: String = "",
+    val alias: String = "",
     val muscle: String? = null,
     val secondary: List<String> = emptyList(),
     val equipment: String? = null,
@@ -92,6 +93,7 @@ fun ProgramFull.toTemplate() = Template(
                 TemplateExercise(
                     key = exercise.catalogKey,
                     name = exercise.name,
+                    alias = if (custom) exercise.alias else "",
                     muscle = exercise.muscle.name.takeIf { custom },
                     secondary = if (custom) exercise.secondary.map { it.name } else emptyList(),
                     equipment = exercise.equipment.name.takeIf { custom },

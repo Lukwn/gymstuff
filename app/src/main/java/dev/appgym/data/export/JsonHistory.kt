@@ -34,8 +34,8 @@ private class Included(val workoutNotes: Boolean, val measures: Boolean, val per
 
 @Serializable
 private class ExerciseData(
-    val id: Long, val key: String?, val name: String, val nameEn: String?, val muscle: String, val secondary: List<String>,
-    val equipment: String, val category: String, val note: String?,
+    val id: Long, val key: String?, val name: String, val nameEn: String?, val alias: String?, val muscle: String,
+    val secondary: List<String>, val equipment: String, val category: String, val note: String?,
 )
 
 @Serializable
@@ -114,7 +114,7 @@ fun writeJsonHistory(history: History, out: OutputStream) {
 }
 
 private fun Exercise.data(notes: Boolean) = ExerciseData(
-    id, catalogKey, name, nameEn, muscle.name, secondary.map { it.name }, equipment.name, category.name, note.takeIf { notes },
+    id, catalogKey, name, nameEn, alias.ifBlank { null }, muscle.name, secondary.map { it.name }, equipment.name, category.name, note.takeIf { notes },
 )
 
 private fun WorkoutSet.data(notes: Boolean) = SetData(
