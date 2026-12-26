@@ -24,7 +24,7 @@ internal fun LibraryScreen(nav: NavController) {
     Screen(
         "Ejercicios",
         actions = {
-            IconButton({ nav.createExercise("") }) {
+            IconButton({ nav.createExercise("", vm.muscle) }) {
                 Icon(Icons.Outlined.Add, "Nuevo ejercicio")
             }
         },
@@ -33,7 +33,7 @@ internal fun LibraryScreen(nav: NavController) {
             vm,
             padding,
             onClick = { nav.navigate(ExerciseRoute(it.id)) },
-            onCreate = { nav.createExercise(it) },
+            onCreate = { nav.createExercise(it, vm.muscle) },
             trailing = { exercise -> FavoriteButton(exercise.isFavorite, exercise.name) { toggleFavorite(vm.app, exercise.id) } },
             bottomSpace = PaddingValues(bottom = 24.dp),
         )

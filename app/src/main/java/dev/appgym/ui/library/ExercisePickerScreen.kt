@@ -81,7 +81,7 @@ internal fun ExercisePickerScreen(nav: NavController, route: ExercisePickerRoute
             vm,
             padding,
             onClick = { e -> selected = if (e.id in selected) selected.filter { it != e.id }.toLongArray() else selected + e.id },
-            onCreate = { nav.createExercise(it) },
+            onCreate = { nav.createExercise(it, vm.muscle) },
             trailing = { exercise -> OrderBadge(selected.indexOf(exercise.id) + 1) },
             isSelected = { it.id in selected },
         )
