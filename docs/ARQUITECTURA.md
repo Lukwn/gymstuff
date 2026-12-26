@@ -12,7 +12,7 @@ descargar versiones de la app. Interfaz en español.
 | `data/db` | Entidades, DAO y `AppDatabase` |
 | `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
-| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso "Descanso terminado" (que suena); sin servicio en primer plano. `WorkoutNotice`: su contenido, sin Android, con tests |
+| `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso de fin (que suena). `RestService`: servicio en primer plano que solo mueve su barra durante el descanso. `WorkoutNotice`: su contenido, sin Android, con tests |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
 | `ui/nav` | `Routes.kt` (todas las rutas) y `AppNav.kt` (pestañas) |
 | `ui/<sección>` | Una carpeta por sección, con su `xxxGraph(nav)` |
@@ -155,6 +155,20 @@ descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
   publicar con `MY_PACKAGE_REPLACED` igual que la alarma del descanso.
 - Sin autenticar, GitHub admite 60 consultas a la hora por IP.
 - La versión de depuración es otro paquete (`.debug`), así que no puede instalar el APK publicado.
+
+## Notificación del entreno
+
+- **Plantilla estándar, sin `RemoteViews`:** Android no asciende a Live Update las notificaciones con diseño propio. El
+  descanso usa `ProgressStyle` (antes de Android 16, una barra normal) con una barra que se vacía; el título y el color
+  dicen si queda descanso (azul) o te has pasado (naranja).
+- **Isla:** HyperOS enseña `setShortCriticalText`. Durante el descanso solo lo pone `RestService`: sin él no queda un
+  tiempo congelado y el sistema usa el cronómetro.
+- **Servicio (`specialUse`):** solo durante el descanso y solo publica con la pantalla encendida. Reloj, alarma y aviso
+  no dependen de él: si Android no deja arrancarlo, la barra y ese texto no avanzan y todo lo demás sigue igual.
+- **Al soltarla:** `STOP_FOREGROUND_DETACH` hace que Android vuelva a publicar la notificación antigua unos milisegundos
+  después. `awaitDetached` espera a eso; sin ello, a veces tapa la nueva y se queda en «Descansando».
+- **Para probar la isla** hace falta una imagen de Android 16.1 o posterior: la 16.0 no asciende ninguna. Las alarmas a
+  menos de 5 s las retrasa Android, así que un descanso de prueba debe durar más.
 
 ## Reglas de código
 
