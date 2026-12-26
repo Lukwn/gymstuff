@@ -21,7 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -44,6 +46,7 @@ import dev.appgym.data.repo.sameDayAs
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.isWork
+import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.library.FieldSheet
 import dev.appgym.ui.theme.gym
@@ -74,6 +77,8 @@ internal fun ReferenceLine(reference: Reference, modifier: Modifier = Modifier, 
     }
 }
 
+private val PastSession.dayName: String get() = name.trim().lowercase()
+
 private class Sessions(val list: List<PastSession>, val sets: Map<Long, List<SetRow>>)
 
 /** [onPick] recibe la sesión elegida; null = la automática. */
@@ -88,14 +93,21 @@ internal fun ReferenceSheet(
             Sessions(list, rows.groupBy { it.workoutExerciseId })
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(null)
+    /** El entreno por el que se filtra, en minúsculas; null = todos. */
+    var day by remember { mutableStateOf<String?>(null) }
     FieldSheet("Comparar con", onDismiss) { close ->
         val sessions = data ?: return@FieldSheet
+        val days = remember(sessions) { sessions.list.distinctBy { it.dayName }.map { it.dayName to it.name.trim() } }
+        val shown = sessions.list.filter { day == null || it.dayName == day }
         val automatic = automaticReference(sessions.list, workout)
-        val best = if (sessions.list.size > 1) bestSet(sessions.list.map { sessions.sets[it.entryId].orEmpty() }) else null
+        val best = if (shown.size > 1) bestSet(shown.map { sessions.sets[it.entryId].orEmpty() }) else null
         val pick = { id: Long? ->
             onPick(id)
             close()
         }
+        if (days.size > 1) ChipRow(
+            listOf(null to "Todos") + days, { it.first == day }, { it.second }, { day = it.first }, Modifier.padding(bottom = 8.dp),
+        )
         LazyColumn(
             Modifier.weight(1f, fill = false),
             contentPadding = WindowInsets.navigationBars.asPaddingValues(),
@@ -109,7 +121,7 @@ internal fun ReferenceSheet(
                 val session = sessions.list.first { it.entryId == best.workoutExerciseId }
                 SessionRow("La mejor", "${Fmt.day(session.startedAt)} · ${Fmt.set(best, unit)}", false) { pick(session.entryId) }
             }
-            items(sessions.list, key = { it.entryId }) { session ->
+            items(shown, key = { it.entryId }) { session ->
                 val sets = sessions.sets[session.entryId].orEmpty()
                 SessionRow(
                     "${Fmt.day(session.startedAt)} · ${session.name}", Fmt.sets(sets.filter { it.isWork }.ifEmpty { sets }, unit),
