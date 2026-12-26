@@ -7,6 +7,7 @@ import dev.appgym.data.repo.BackupRepo
 import dev.appgym.data.repo.CatalogRepo
 import dev.appgym.data.repo.IllustrationRepo
 import dev.appgym.data.repo.SettingsRepo
+import dev.appgym.data.repo.UpdateRepo
 import dev.appgym.data.repo.WorkoutRepo
 import dev.appgym.timer.RestTimer
 import dev.appgym.timer.WorkoutNotifier
@@ -25,6 +26,7 @@ class App : Application() {
     val workouts by lazy { WorkoutRepo(db, illustrations) }
     val catalog by lazy { CatalogRepo(this, db) }
     val backup by lazy { BackupRepo(this) }
+    val updates by lazy { UpdateRepo(this) }
     val restTimer by lazy { RestTimer(this) }
     val notifier by lazy { WorkoutNotifier(this) }
 
