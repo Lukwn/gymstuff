@@ -2,7 +2,6 @@ package dev.appgym.ui.workout
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -98,7 +96,6 @@ import dev.appgym.ui.components.NumberStepper
 import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
-import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Tag
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.illustrations
@@ -178,7 +175,8 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     Screen(
         current.exercise.name,
         onBack = { nav.popBackStack() },
-        subtitle = "${index + 1} de ${entries.size}" + if (group.size > 1) " · Superserie" else "",
+        subtitle = "${index + 1} de ${entries.size}" + (if (group.size > 1) " · Superserie" else "") +
+            current.entry.target.let { if (it.isBlank()) "" else " · Objetivo $it" },
         actions = {
             IconButton({ nav.navigate(ExerciseStatsRoute(current.exercise.id)) }) { Icon(Icons.Outlined.Insights, "Resultados anteriores") }
             OverflowMenu(buildList {
@@ -246,7 +244,7 @@ internal fun groupOf(entries: List<WorkoutExerciseFull>, index: Int): List<Int> 
 private data class Typed(val kg: Double?)
 
 /** Clase sin equals: tocar dos veces la misma serie la vuelve a copiar. */
-private class Picked(val set: WorkoutSet)
+private class Picked(val set: WorkoutSet, val suggested: Boolean = false)
 
 @Composable
 private fun EntryPage(
@@ -254,21 +252,26 @@ private fun EntryPage(
     onIllustration: () -> Unit, onSaved: (Int?) -> Unit, onFinish: () -> Unit,
 ) {
     val dao = app.db.workouts()
-    val previous by remember(row.exercise.id) { dao.previous(row.exercise.id, workout.id, workout.startedAt, 1).map { it.firstOrNull() to true } }
+    val previous by remember(
+        row.entry.id, row.exercise.id, row.entry.referenceId, workout.id, workout.startedAt, workout.dayId, workout.name,
+    ) { app.workouts.reference(workout, row.entry).map { it to true } }
         .collectAsStateWithLifecycle(null to false)
     val history by remember(row.exercise.id) {
         dao.setRowsOf(row.exercise.id).map { rows -> Records.of(rows.filter { it.workoutId != workout.id && it.startedAt < workout.startedAt }) }
     }.collectAsStateWithLifecycle(null)
-    val (last, loaded) = previous
+    val (reference, loaded) = previous
+    val last = reference?.row
+    val advice = rememberAdvice(row, settings, reference)
+    var choosing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkoutSet?>(null) }
 
-    var picked by remember(row.sets.size) { mutableStateOf<Picked?>(null) }
+    var picked by remember(row.sets.size, last?.entry?.id) { mutableStateOf<Picked?>(null) }
     val matched = remember(row.sets, last) { matchSets(row.sets, last?.sets.orEmpty()) }
 
-    // La serie nueva parte de su equivalente de la última vez; si no la hay, de la anterior de hoy.
+    // La serie nueva parte de su equivalente de la sesión de referencia; si no la hay, de la anterior de hoy.
     val ghost = if (editing == null) picked?.set ?: matched.pending.firstOrNull() else null
     val seed = editing ?: ghost ?: row.sets.lastOrNull()
-    // Con [ghost], no con [seed]: los números de grupo de hoy y de la última vez no son comparables.
+    // Con [ghost], no con [seed]: los números de grupo de hoy y de la referencia no son comparables.
     val continues = matched.continuesGroup(ghost)
     val joins = { set: WorkoutSet -> continues && set.isWork == row.sets.last().isWork }
 
@@ -302,9 +305,9 @@ private fun EntryPage(
         withFrameNanos {}
         val info = list.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.key == "g${next.id}" }
-        // Las series de hoy empiezan en el elemento 2, tras las etiquetas y el título; en el 3 si la franja va en la lista.
+        // Las series de hoy empiezan en el elemento 1, tras la línea de referencia; en el 2 si la franja va en la lista.
         if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) {
-            list.animateScrollToItem(row.sets.size + if (stripInList) 2 else 1)
+            list.animateScrollToItem(row.sets.size + if (stripInList) 1 else 0)
         }
     }
 
@@ -313,36 +316,26 @@ private fun EntryPage(
         LazyColumn(Modifier.weight(1f), state = list) {
             // Todos con clave: la franja entra y sale de la lista sin que la nota pierda el foco.
             if (scene != null && !pinned) item(key = "discos") { strip() }
-            item(key = "etiquetas") {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (scene == null) EditableBadge(row.exercise, entryKey, onIllustration)
-                    if (row.entry.target.isNotBlank()) Tag("Objetivo ${row.entry.target}", MaterialTheme.colorScheme.primary)
-                    Tag("Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}")
-                    if (row.exercise.note.isNotBlank()) Tag(row.exercise.note)
+            item(key = "referencia") {
+                val small = MaterialTheme.typography.bodySmall
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                val padded = Modifier.padding(horizontal = Gutter).padding(bottom = 4.dp)
+                Column {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (scene == null) EditableBadge(
+                            row.exercise, entryKey, onIllustration, Modifier.padding(start = Gutter, top = 4.dp, bottom = 4.dp),
+                        )
+                        if (reference != null) ReferenceLine(reference, Modifier.weight(1f)) { choosing = true }
+                        else if (row.sets.isEmpty()) Text(
+                            "Guarda la primera serie y empezará el descanso.",
+                            Modifier.weight(1f).padding(horizontal = Gutter), color = muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (row.exercise.note.isNotBlank()) Text(row.exercise.note, padded, style = small, color = muted)
+                    val then = last?.entry?.note.orEmpty()
+                    if (then.isNotBlank()) Text("Nota de entonces: $then", padded, style = small, color = muted)
                 }
-            }
-            item(key = "titulo") {
-                SectionTitle("Series de hoy")
-                if (last != null) {
-                    val day = Fmt.day(last.sets.first().completedAt)
-                    val hint = if (matched.pending.isNotEmpty()) "En gris, lo de la última vez ($day). Toca una serie para copiarla."
-                    else "Comparadas con la última vez ($day)."
-                    val note = if (last.entry.note.isNotBlank()) "\nNota de entonces: ${last.entry.note}" else ""
-                    Text(
-                        hint + note, Modifier.padding(horizontal = Gutter).padding(bottom = 4.dp),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (row.sets.isEmpty() && last == null) item(key = "vacio") {
-                Text(
-                    "Guarda la primera serie y empezará el descanso.",
-                    Modifier.padding(horizontal = Gutter), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
             val best = row.sets.filter { it.beats(history) }.maxByOrNull { it.weightKg?.let { w -> Calc.oneRepMax(w, it.reps ?: 0.0) } ?: 0.0 }
             val bars = groupBars(row.sets)
@@ -358,15 +351,31 @@ private fun EntryPage(
             }
             val lastSets = last?.sets.orEmpty()
             val lastBars = groupBars(lastSets)
+            val suggestion = advice?.suggestion
+            val next = if (suggestion == null) null else matched.pending.firstOrNull { it.isWork }
             items(matched.pending, key = { "g${it.id}" }) { set ->
                 val number = if (set.isWork) lastSets.take(lastSets.indexOfFirst { it.id == set.id } + 1).seriesCount() else null
-                GhostRowView(number, set, settings.weightUnit, lastBars[set.id], editing == null && seed?.id == set.id) {
+                val own = suggestion?.takeIf { set.id == next?.id }
+                val applied = own != null && picked?.suggested == true && picked?.set?.id == set.id
+                GhostRowView(
+                    number, set, settings.weightUnit, lastBars[set.id], editing == null && seed?.id == set.id,
+                    suggestion = own?.let { suggestionText(it, set, settings.weightUnit) },
+                    reason = own?.let { reason(it, settings.weightUnit) }, applied = applied,
+                ) {
                     editing = null
-                    picked = Picked(set)
+                    // Tocar otra vez la sugerencia aplicada vuelve a lo de entonces.
+                    picked = if (own == null || applied) Picked(set)
+                    else Picked(set.copy(weightKg = own.weightKg ?: set.weightKg, reps = own.reps.toDouble()), suggested = true)
+                }
+            }
+            item(key = "descanso") {
+                Box(Modifier.padding(horizontal = Gutter, vertical = 8.dp)) {
+                    Tag("Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}")
                 }
             }
             if (row.sets.isNotEmpty() || lastSets.isNotEmpty()) item(key = "resumen") {
-                Box(Modifier.padding(top = 12.dp)) { SetsSummary(row.sets, lastSets, settings.weightUnit) }
+                val day = reference?.session?.startedAt?.let(Fmt::day).orEmpty()
+                Box(Modifier.padding(top = 12.dp)) { SetsSummary(row.sets, lastSets, day, settings.weightUnit) }
             }
             item(key = "nota") {
                 var note by remember(row.entry.id) { mutableStateOf(row.entry.note) }
@@ -379,6 +388,7 @@ private fun EntryPage(
         if (loaded) SetEditor(
             row, seed, editing, settings,
             picked = picked,
+            stepKg = advice?.stepKg,
             best = history?.oneRepMax,
             planned = Calc.targetSets(row.entry.target),
             joins = joins,
@@ -404,6 +414,9 @@ private fun EntryPage(
             },
         )
     }
+    if (choosing && reference != null) ReferenceSheet(
+        app, workout, row.entry, reference, settings.weightUnit, onDismiss = { choosing = false },
+    ) { app.scope.launch { dao.setReference(row.entry.id, it) } }
 }
 
 private fun WorkoutSet.beats(old: Records?): Boolean {
@@ -417,14 +430,13 @@ private fun WorkoutSet.beats(old: Records?): Boolean {
 
 @Composable
 private fun SetEditor(
-    row: WorkoutExerciseFull, seed: WorkoutSet?, editing: WorkoutSet?, settings: AppSettings, planned: Int?, picked: Any?, best: Double?,
+    row: WorkoutExerciseFull, seed: WorkoutSet?, editing: WorkoutSet?, settings: AppSettings, planned: Int?, picked: Any?, stepKg: Double?, best: Double?,
     joins: (WorkoutSet) -> Boolean, onWeight: (Double?) -> Unit,
     onCancel: () -> Unit, onDelete: (WorkoutSet) -> Unit, onGroup: (List<WorkoutSet>) -> Unit, onSave: (WorkoutSet) -> Unit,
 ) {
     val unit = settings.weightUnit
     val tracks = row.entry.tracks
     val focus = LocalFocusManager.current
-    val advice = rememberAdvice(row, settings)
     val haptic = LocalHapticFeedback.current
     // Se rellena otra vez al guardar o al elegir una serie para editar o copiar.
     val stamp = listOf(row.entry.id, row.sets.size, seed?.id, editing?.id, picked)
@@ -449,19 +461,15 @@ private fun SetEditor(
         (!tracks.reps && !tracks.time && !tracks.distance && values.weightKg != null)
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = zero, bottomEnd = zero), shadowElevation = 8.dp) {
-        Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            advice?.suggestion?.takeIf { editing == null }?.let { s ->
-                SuggestionLine(s, unit) {
-                    s.weightKg?.let { weight = Fmt.parse(Fmt.num(it * unit.perKg)) }
-                    reps = s.reps.toDouble()
-                    if (effort == Effort.WARMUP.value) effort = null
-                }
-            }
-            val weightStep = advice?.stepKg?.let { Fmt.parse(Fmt.num(it * unit.perKg)) } ?: settings.weightStep
-            if (tracks.weight) NumberStepper("Peso, ${unit.label}", weight, weightStep, { weight = it })
-            if (tracks.reps) NumberStepper("Repeticiones", reps, settings.repsStep, { reps = it })
-            if (tracks.time) NumberStepper("Tiempo, min", minutes, settings.timeStepSec / 60.0, { minutes = it })
-            if (tracks.distance) NumberStepper("Distancia, m", distance, settings.distanceStepM, { distance = it })
+        Column(
+            Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val weightStep = stepKg?.let { Fmt.parse(Fmt.num(it * unit.perKg)) } ?: settings.weightStep
+            if (tracks.weight) NumberStepper("Peso, ${unit.label}", weight, weightStep, { weight = it }, suffix = unit.label)
+            if (tracks.reps) NumberStepper("Repeticiones", reps, settings.repsStep, { reps = it }, suffix = "reps")
+            if (tracks.time) NumberStepper("Tiempo, min", minutes, settings.timeStepSec / 60.0, { minutes = it }, suffix = "min")
+            if (tracks.distance) NumberStepper("Distancia, m", distance, settings.distanceStepM, { distance = it }, suffix = "m")
             if (tracks.weight && tracks.reps) LiveStats(values.weightKg, values.reps, best, unit)
             EffortPicker(effort) { effort = if (effort == it) null else it }
             // La versión guardada, no la copia que se tomó al abrir la edición.

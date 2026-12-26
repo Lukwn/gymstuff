@@ -221,7 +221,7 @@ internal fun <T> MultiChoiceSheet(
 /** [content] recibe la función que cierra la hoja con su animación. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.(() -> Unit) -> Unit) {
+internal fun FieldSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.(() -> Unit) -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(

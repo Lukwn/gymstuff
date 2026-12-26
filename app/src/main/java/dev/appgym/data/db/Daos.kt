@@ -137,14 +137,21 @@ interface WorkoutDao {
     suspend fun since(from: Long): List<WorkoutFull>
 
     /** Veces anteriores (con series) de un ejercicio en entrenos terminados, la más reciente primero. */
-    @Transaction
     @Query(
-        """SELECT we.* FROM workout_exercise we JOIN workout w ON w.id = we.workoutId
+        """SELECT we.id AS entryId, w.id AS workoutId, w.dayId AS dayId, w.name AS name, w.startedAt AS startedAt
+           FROM workout_exercise we JOIN workout w ON w.id = we.workoutId
            WHERE we.exerciseId = :exerciseId AND w.status = 'DONE' AND w.id != :exceptWorkoutId AND w.startedAt < :before
            AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workoutExerciseId = we.id)
-           ORDER BY w.startedAt DESC LIMIT :limit"""
+           ORDER BY w.startedAt DESC, we.id DESC"""
     )
-    fun previous(exerciseId: Long, exceptWorkoutId: Long, before: Long, limit: Int): Flow<List<WorkoutExerciseFull>>
+    fun sessionsBefore(exerciseId: Long, exceptWorkoutId: Long, before: Long): Flow<List<PastSession>>
+
+    @Transaction
+    @Query("SELECT * FROM workout_exercise WHERE id = :id")
+    fun observeExercise(id: Long): Flow<WorkoutExerciseFull?>
+
+    @Query("UPDATE workout_exercise SET referenceId = :referenceId WHERE id = :id")
+    suspend fun setReference(id: Long, referenceId: Long?)
 
     @Query(SET_ROWS + " ORDER BY w.startedAt, s.completedAt")
     fun setRows(): Flow<List<SetRow>>

@@ -168,6 +168,8 @@ data class WorkoutExercise(
     @Embedded(prefix = "track_") val tracks: Tracks = Tracks(),
     @Embedded(prefix = "rest_") val rests: Rests = Rests(),
     val finishedAt: Long? = null,
+    /** La sesión anterior (otra fila de esta tabla) elegida para comparar; null = la automática. */
+    val referenceId: Long? = null,
 )
 
 @Entity(
@@ -277,6 +279,9 @@ data class WorkoutFull(
 ) {
     val exercises: List<WorkoutExerciseFull> get() = unsorted.sortedBy { it.entry.position }
 }
+
+/** Una vez anterior que se hizo un ejercicio. */
+data class PastSession(val entryId: Long, val workoutId: Long, val dayId: Long?, val name: String, val startedAt: Long)
 
 /** Una serie con el contexto que necesitan las estadísticas. Solo entrenos DONE. */
 data class SetRow(
