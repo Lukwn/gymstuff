@@ -26,7 +26,7 @@ descargar versiones de la app. Interfaz en español.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Las series de un ejercicio con igual `setGroup` cuentan como una (`seriesCount`, `bySeries`); volumen y récords suman todas.
 - Referencia: cada ejercicio se compara con una sesión anterior, y `WorkoutRepo.reference` es el único sitio que la decide.
-  La automática es la última vez en el mismo día de rutina o en un entreno con ese nombre y, si no, la última de todas; la
+  La automática es la última vez que se hizo, en el entreno que fuera; la
   elegida a mano va en `WorkoutExercise.referenceId` y dura solo ese entreno.
 - Comparar con ella: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
   Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).

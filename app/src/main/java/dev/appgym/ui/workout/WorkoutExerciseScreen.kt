@@ -253,7 +253,7 @@ private fun EntryPage(
 ) {
     val dao = app.db.workouts()
     val previous by remember(
-        row.entry.id, row.exercise.id, row.entry.referenceId, workout.id, workout.startedAt, workout.dayId, workout.name,
+        row.entry.id, row.exercise.id, row.entry.referenceId, workout.id, workout.startedAt,
     ) { app.workouts.reference(workout, row.entry).map { it to true } }
         .collectAsStateWithLifecycle(null to false)
     val history by remember(row.exercise.id) {

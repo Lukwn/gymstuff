@@ -138,7 +138,7 @@ interface WorkoutDao {
 
     /** Veces anteriores (con series) de un ejercicio en entrenos terminados, la más reciente primero. */
     @Query(
-        """SELECT we.id AS entryId, w.id AS workoutId, w.dayId AS dayId, w.name AS name, w.startedAt AS startedAt
+        """SELECT we.id AS entryId, w.id AS workoutId, w.name AS name, w.startedAt AS startedAt
            FROM workout_exercise we JOIN workout w ON w.id = we.workoutId
            WHERE we.exerciseId = :exerciseId AND w.status = 'DONE' AND w.id != :exceptWorkoutId AND w.startedAt < :before
            AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workoutExerciseId = we.id)

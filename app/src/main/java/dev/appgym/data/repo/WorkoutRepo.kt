@@ -37,7 +37,7 @@ class WorkoutRepo(private val db: AppDatabase, private val illustrations: Illust
                 Workout(
                     programId = day?.day?.programId,
                     dayId = day?.day?.id,
-                    name = name.ifBlank { day?.day?.name ?: FREE_WORKOUT },
+                    name = name.ifBlank { day?.day?.name ?: "Entreno libre" },
                     status = status,
                     startedAt = startedAt,
                     finishedAt = if (status == WorkoutStatus.DONE) startedAt + DEFAULT_LENGTH_MS else null,
@@ -81,7 +81,7 @@ class WorkoutRepo(private val db: AppDatabase, private val illustrations: Illust
     fun reference(workout: Workout, entry: WorkoutExercise): Flow<Reference?> =
         dao.sessionsBefore(entry.exerciseId, workout.id, workout.startedAt).distinctUntilChanged().flatMapLatest { sessions ->
             val picked = sessions.firstOrNull { it.entryId == entry.referenceId }
-            val session = picked ?: automaticReference(sessions, workout)
+            val session = picked ?: sessions.firstOrNull()
             if (session == null) flowOf(null)
             else dao.observeExercise(session.entryId).map { row -> row?.let { Reference(session, it, chosen = picked != null) } }
         }

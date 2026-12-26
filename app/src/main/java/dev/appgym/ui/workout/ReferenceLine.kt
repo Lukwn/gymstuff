@@ -40,9 +40,7 @@ import dev.appgym.data.db.SetRow
 import dev.appgym.data.db.Workout
 import dev.appgym.data.db.WorkoutExercise
 import dev.appgym.data.repo.Reference
-import dev.appgym.data.repo.automaticReference
 import dev.appgym.data.repo.bestSet
-import dev.appgym.data.repo.sameDayAs
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.isWork
@@ -99,7 +97,7 @@ internal fun ReferenceSheet(
         val sessions = data ?: return@FieldSheet
         val days = remember(sessions) { sessions.list.distinctBy { it.dayName }.map { it.dayName to it.name.trim() } }
         val shown = sessions.list.filter { day == null || it.dayName == day }
-        val automatic = automaticReference(sessions.list, workout)
+        val automatic = sessions.list.firstOrNull()
         val best = if (shown.size > 1) bestSet(shown.map { sessions.sets[it.entryId].orEmpty() }) else null
         val pick = { id: Long? ->
             onPick(id)
@@ -114,8 +112,7 @@ internal fun ReferenceSheet(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (automatic != null) item(key = "automatica") {
-                val where = if (automatic.sameDayAs(workout)) " en ${workout.name}" else ""
-                SessionRow("Automática", "La última vez$where: ${Fmt.day(automatic.startedAt)}", !reference.chosen) { pick(null) }
+                SessionRow("Automática", "La última vez: ${Fmt.day(automatic.startedAt)} · ${automatic.name}", !reference.chosen) { pick(null) }
             }
             if (best != null) item(key = "mejor") {
                 val session = sessions.list.first { it.entryId == best.workoutExerciseId }
