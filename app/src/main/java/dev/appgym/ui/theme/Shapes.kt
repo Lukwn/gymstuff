@@ -2,11 +2,36 @@ package dev.appgym.ui.theme
 
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 private const val HERO_SLOPE = 0.105f
+
+/** Un polígono cerrado, para cortes medidos en dp. */
+fun PolygonShape(points: Density.(Size) -> List<Offset>): Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = Outline.Generic(
+        Path().apply {
+            density.points(size).forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            close()
+        }
+    )
+}
+
+/** Viñeta a sangre con cortes en diagonal: cuánto baja cada esquina de arriba y sube cada una de abajo. */
+fun BlockShape(topStart: Dp = 0.dp, topEnd: Dp = 0.dp, bottomStart: Dp = 0.dp, bottomEnd: Dp = 0.dp) = PolygonShape { s ->
+    listOf(
+        Offset(0f, topStart.toPx()), Offset(s.width, topEnd.toPx()),
+        Offset(s.width, s.height - bottomEnd.toPx()), Offset(0f, s.height - bottomStart.toPx()),
+    )
+}
 
 /** Corte inferior en diagonal hacia arriba a la derecha (portada de Inicio). */
 fun SlantBottomShape(slope: Float = HERO_SLOPE) = GenericShape { size, _ ->

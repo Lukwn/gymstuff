@@ -42,6 +42,7 @@
 
 ### Progreso, cuerpo y herramientas
 - **Estadísticas y alertas de estancamiento:** volumen semanal, gráficas por periodo (volumen, entrenos, duración y series), evolución y 1RM estimado por ejercicio, y avisos de ejercicios *sin mejorar* cuando las últimas 4 sesiones no superan a las 4 anteriores.
+- **Resumen semanal:** historias que comparan la semana con tu media reciente según tu objetivo (fuerza, hipertrofia, bajar de peso o salud), con un consejo para la siguiente y una imagen para compartir.
 - **Mapa muscular interactivo:** figura anatómica propia en tonos de brasa que visualiza el reparto y la carga por músculo principal y secundario.
 - **Seguimiento corporal:** medidas corporales, fotos de progreso, objetivos y notas personales.
 - **Herramientas integradas:** cronómetro con vueltas, temporizador de intervalos y **8 calculadoras** (*1RM*, *Discos por lado*, *IMC*, *Gasto diario*, *Grasa corporal*, *Pulso y zonas*, *Calorías quemadas* y *Proporciones*).

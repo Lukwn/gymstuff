@@ -198,6 +198,35 @@ private fun LoadLegend(steps: List<Color>, modifier: Modifier) {
     }
 }
 
+/**
+ * El lado en que se ve [muscle], recortado: [width] × [height] unidades de la figura (que mide 100 × 200) con el músculo
+ * a [above] unidades del borde de arriba. [modifier] ha de tener esa misma proporción.
+ */
+@Composable
+fun MuscleCrop(muscle: Muscle, left: Float, width: Float, height: Float, above: Float, modifier: Modifier = Modifier) {
+    val side = if (muscle in MuscleFigure.seenFromBack) back else front
+    val colors = figureColors()
+    val hot = MaterialTheme.gym.obi
+    val crop = remember(muscle, left, width, height, above) {
+        val top = (side.muscles.getValue(muscle).path.getBounds().center.y - above).coerceIn(0f, 200f - height / 2)
+        Rect(left, top, left + width, top + height)
+    }
+    Spacer(
+        modifier.clearAndSetSemantics { contentDescription = muscle.label }
+            .figure(side, colors, crop, details = true) { if (it == muscle) hot else null }
+    )
+}
+
+/** El cuerpo de frente, con [colors] en los músculos que los tengan. */
+@Composable
+fun FrontMuscles(colors: Map<Muscle, Color>, description: String, modifier: Modifier = Modifier) {
+    val base = figureColors()
+    Spacer(
+        modifier.clearAndSetSemantics { contentDescription = description }
+            .figure(front, base, whole, details = true) { colors[it] }
+    )
+}
+
 /** Insignia de un ejercicio: recorte de la figura centrado en su músculo principal. */
 @Composable
 fun MuscleBadge(muscle: Muscle, modifier: Modifier = Modifier, size: Dp = 48.dp) {

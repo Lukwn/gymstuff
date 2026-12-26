@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.appgym.domain.Level
+import dev.appgym.domain.UserGoal
 import dev.appgym.domain.WeightUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,6 +59,11 @@ data class AppSettings(
     /** Discos que hay en el gimnasio, en cada unidad. */
     val platesKg: List<Double> = listOf(20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
     val platesLb: List<Double> = listOf(45.0, 35.0, 25.0, 10.0, 5.0, 2.5),
+    /** Respuestas de la encuesta; null = sin responder. */
+    val goal: UserGoal? = null,
+    val weeklyDays: Int? = null,
+    val level: Level? = null,
+    val weeklyNotice: Boolean = true,
 ) {
     fun plates(unit: WeightUnit = weightUnit): List<Double> = if (unit == WeightUnit.KG) platesKg else platesLb
 
@@ -73,7 +80,8 @@ class SettingsRepo(private val context: Context, scope: CoroutineScope) {
     private val key = stringPreferencesKey("app")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
 
-    private val flow = context.store.data.map { decode(it[key]) }
+    /** Lo guardado; [state] empieza con los valores por defecto. */
+    val flow = context.store.data.map { decode(it[key]) }
 
     val state: StateFlow<AppSettings> = flow.stateIn(scope, SharingStarted.Eagerly, AppSettings())
 

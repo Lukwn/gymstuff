@@ -45,6 +45,8 @@ import dev.appgym.data.repo.AppAccent
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ThemeMode
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.Level
+import dev.appgym.domain.UserGoal
 import dev.appgym.domain.WeightUnit
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.Gutter
@@ -103,6 +105,13 @@ internal fun SettingsScreen(onBack: () -> Unit) {
                     s.firstDayOfWeek,
                     { DayOfWeek.of(it).getDisplayName(TextStyle.FULL, Fmt.locale).replaceFirstChar(Char::uppercase) },
                 ) { v -> change { it.copy(firstDayOfWeek = v) } }
+            }
+            item {
+                SectionTitle("Tu semana")
+                Choice("Objetivo", UserGoal.entries, s.goal, { it.label }) { v -> change { it.copy(goal = v) } }
+                Choice("Días por semana", (1..7).toList(), s.weeklyDays, { "$it" }) { v -> change { it.copy(weeklyDays = v) } }
+                Choice("Experiencia", Level.entries, s.level, { it.label }) { v -> change { it.copy(level = v) } }
+                SwitchRow("Avisar del resumen semanal", s.weeklyNotice) { v -> change { it.copy(weeklyNotice = v) } }
             }
             item {
                 SectionTitle("Entreno")
@@ -212,10 +221,10 @@ private fun AccentPicker(current: AppAccent, onPick: (AppAccent) -> Unit) {
 
 /** Opciones excluyentes. Si el valor guardado no está entre las habituales, se muestra igualmente. */
 @Composable
-private fun <T : Any> Choice(title: String, options: List<T>, value: T, label: (T) -> String, onPick: (T) -> Unit) {
+private fun <T : Any> Choice(title: String, options: List<T>, value: T?, label: (T) -> String, onPick: (T) -> Unit) {
     Column(Modifier.padding(vertical = 6.dp)) {
         Text(title, Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
-        ChipRow(if (value in options) options else options + value, { it == value }, label, onPick)
+        ChipRow(if (value == null || value in options) options else options + value, { it == value }, label, onPick)
     }
 }
 
