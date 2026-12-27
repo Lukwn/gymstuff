@@ -1,7 +1,9 @@
 package dev.appgym
 
+import dev.appgym.domain.DaySteps
 import dev.appgym.domain.UserGoal
 import dev.appgym.domain.WeekKind
+import dev.appgym.domain.WeekSteps
 import dev.appgym.domain.WeekTip
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.Weighing
@@ -14,6 +16,8 @@ import dev.appgym.domain.leadTitle
 import dev.appgym.domain.secondText
 import dev.appgym.domain.secondTitle
 import dev.appgym.domain.shareFigures
+import dev.appgym.domain.stepsText
+import dev.appgym.domain.stepsTitle
 import dev.appgym.domain.weekAverageText
 import dev.appgym.domain.weekRangeLong
 import dev.appgym.domain.weekRangeShort
@@ -29,6 +33,32 @@ class WeekTextTest {
     private fun usual(now: Int = 3) = TestWeek().apply {
         (4 downTo 1).forEach { week(it, 3) }
         week(0, now)
+    }
+
+    private fun steps(average: Long, usual: Long?, vararg days: Long?): WeekSteps {
+        val monday = LocalDate.of(2026, 12, 14)
+        return WeekSteps(days.mapIndexed { i, n -> DaySteps(monday.plusDays(i.toLong()), n) }, average, usual, 3)
+    }
+
+    @Test
+    fun `título de los pasos frente a la media`() {
+        assertEquals("Más pasos\nque de costumbre", stepsTitle(steps(10_600, 10_000)))
+        assertEquals("Los pasos\nde siempre", stepsTitle(steps(10_500, 10_000)))
+        assertEquals("Los pasos\nde siempre", stepsTitle(steps(9_500, 10_000)))
+        assertEquals("Menos pasos\nque de costumbre", stepsTitle(steps(9_400, 10_000)))
+        assertEquals("Lo que\nhas andado", stepsTitle(steps(9_400, null)))
+    }
+
+    @Test
+    fun `texto de los pasos`() {
+        assertEquals(
+            "Tu media de las 3 semanas de antes es de 7.300 al día. El sábado fue el día que más: 12.300.",
+            stepsText(steps(8000, 7300, 7000, 7000, 7000, 7000, 7000, 12_300, 7000)),
+        )
+        assertEquals(
+            "El martes fue el día que más: 9.000. Con datos de 5 días.",
+            stepsText(steps(6000, null, 5000, 9000, null, 5000, 5000, 6000, null)),
+        )
     }
 
     @Test

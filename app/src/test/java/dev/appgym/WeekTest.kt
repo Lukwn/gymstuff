@@ -11,6 +11,7 @@ import dev.appgym.domain.WeekStory
 import dev.appgym.domain.WeekTip
 import dev.appgym.domain.WeightChange
 import dev.appgym.domain.Weighing
+import dev.appgym.domain.weekSteps
 import dev.appgym.domain.weekSummary
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -20,6 +21,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeekTest {
+    private val monday = TestWeek().start
+
+    /** [days] días con [steps] pasos en la semana de hace [week]. */
+    private fun walked(week: Int, steps: Long, days: Int = 7) =
+        (0 until days).associate { monday.minusWeeks(week.toLong()).plusDays(it.toLong()) to steps }
+
+    @Test
+    fun `los pasos de la semana son la media de los días con datos`() {
+        val data = walked(0, 6000, days = 3) + (monday.plusDays(5) to 10_000L)
+        val s = weekSteps(monday, data)!!
+        assertEquals(7000L, s.average)
+        assertEquals(7, s.days.size)
+        assertEquals(listOf(6000L, 6000L, 6000L, null, null, 10_000L, null), s.days.map { it.steps })
+        assertNull(weekSteps(monday, walked(0, 6000, days = 3)))
+    }
+
+    @Test
+    fun `la media de pasos de antes pide dos semanas con datos suficientes`() {
+        val now = walked(0, 9000)
+        val one = weekSteps(monday, now + walked(1, 7000) + walked(2, 1000, days = 3))!!
+        assertNull(one.usual)
+        assertEquals(1, one.weeks)
+
+        val two = weekSteps(monday, now + walked(1, 7000) + walked(2, 1000, days = 3) + walked(4, 8000, days = 4))!!
+        assertEquals(7500L, two.usual)
+        assertEquals(2, two.weeks)
+    }
+
+    @Test
+    fun `los pasos posteriores a la semana o de hace más de cuatro no cuentan`() {
+        val data = walked(0, 5000) + walked(1, 5000) + walked(2, 5000)
+        assertEquals(weekSteps(monday, data), weekSteps(monday, data + walked(-1, 20_000) + walked(5, 20_000)))
+    }
+
+    @Test
+    fun `los pasos añaden su historia sin cambiar titular ni consejo`() {
+        val t = usual()
+        val without = t.summary(UserGoal.HEALTH)
+        val with = weekSummary(t.input(UserGoal.HEALTH).copy(steps = walked(0, 20_000) + walked(1, 100) + walked(2, 100)))!!
+        assertNull(without.steps)
+        assertTrue(WeekStory.STEPS !in without.stories)
+        assertEquals(WeekStory.entries, with.stories)
+        assertEquals(without.kind, with.kind)
+        assertEquals(without.tip, with.tip)
+    }
+
     private fun usual(days: Int = 3, count: Int = 3, now: Int = days) = TestWeek().apply {
         (4 downTo 1).forEach { week(it, days, count = count) }
         week(0, now, count = count)
@@ -186,7 +233,7 @@ class WeekTest {
         val s = t.summary(UserGoal.HYPERTROPHY, weeklyDays = 1)
         assertEquals(Muscle.LATS, s.lagging.single().muscle)
         assertEquals(12.0, s.lagging.single().average!!, 0.0)
-        assertEquals(WeekStory.entries, s.stories)
+        assertEquals(WeekStory.entries - WeekStory.STEPS, s.stories)
         // La semana es floja: el consejo es volver a lo de siempre.
         assertEquals(WeekKind.SOFT, s.kind)
         t.add(id, t.bench, 6, 80.0, 6.0)
@@ -289,7 +336,7 @@ class WeekTest {
     fun `sin objetivo se resume como salud`() {
         val s = usual().summary(null)
         assertEquals(WeekMetric.MINUTES, s.metric)
-        assertEquals(WeekStory.entries, s.stories)
+        assertEquals(WeekStory.entries - WeekStory.STEPS, s.stories)
         assertEquals(5, s.grid.size)
         assertEquals(3, s.grid.last().days.size)
     }

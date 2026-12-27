@@ -32,9 +32,11 @@ class HealthPrivacyActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text("gymstuff lee de Health Connect tus pasos y tu peso solo si lo permites, para enseñártelos.")
-                        Text("Los lee al abrir Inicio y al abrir Progreso → Salud.")
+                        Text("Los lee al abrir Inicio, al abrir Progreso → Salud y, los pasos, también al abrir un resumen semanal (los de esa semana y las 4 anteriores).")
                         Text("No escribe nada en Health Connect.")
-                        Text("No guarda esos datos en el móvil ni los envía a ningún sitio. Lo que enseña Inicio se queda solo en memoria mientras la app sigue abierta.")
+                        Text("Los pasos no se guardan nunca. Lo que enseña Inicio se queda solo en memoria mientras la app sigue abierta.")
+                        Text("Los pesos solo se guardan en el móvil si enciendes «Guardar en Medidas» en Salud. Entonces van con el resto de tus medidas y entran en lo que exportes y en tus copias de seguridad, también en las de Google Drive si está conectado. Apagarlo no borra los guardados: se borran en Medidas.")
+                        Text("gymstuff no envía esos datos a ningún otro sitio.")
                         Text("Puedes quitar el permiso cuando quieras en Health Connect.")
                     }
                 }

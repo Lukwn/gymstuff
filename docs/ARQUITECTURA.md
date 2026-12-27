@@ -46,6 +46,10 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
   de 14 días o más. Con menos de 2 semanas solo se enseña lo hecho. Nada posterior a la semana cuenta.
 - **Titular:** sale de una nota interna que pondera según el objetivo (`UserGoal`) y que nunca se enseña. El peso corporal no
   entra en ella, solo sale con «Bajar de peso» y nunca en la imagen que se comparte. Sin objetivo se usa el enfoque de salud.
+- **Pasos:** historia aparte, con al menos 4 días con datos en la semana; la media de antes pide 2 de las 4 semanas
+  anteriores con esos mismos días. No entran en la nota, el titular ni el consejo, ni en la imagen que se comparte. Solo los
+  lee la pantalla del resumen: el aviso va en segundo plano, donde Health Connect no deja leer. Sin permiso de historial,
+  nada de hace más de 30 días.
 - **Historias:** las que no tienen datos se saltan. El consejo es la primera regla que valga, de `WeekTip`.
 - **Aviso:** `WeekNotifier`, el primer día de la semana a las 10:00, con alarma inexacta. Con un entreno en marcha espera a que
   acabe; si el resumen ya se ha visto, no sale.
@@ -182,8 +186,8 @@ terminar cada entreno se sube una copia a la carpeta `gymstuff` del Drive del us
 ## Salud
 
 **Progreso → Salud** (`HealthRoute`, en `ui/health`) enseña los pasos y el peso que hay en Health Connect, e Inicio un
-vistazo (pasos de la semana y último peso) si hay permiso. Solo lee: no escribe allí, no guarda nada en disco y no hay
-segundo plano.
+vistazo (pasos de la semana y último peso) si hay permiso. Solo lee: no escribe allí y no hay segundo plano. En disco solo
+quedan los pesos, y solo con «Guardar en Medidas».
 
 - **Health Connect y no Google Fit:** las API de Google Fit se retiran.
 - **Pasos:** totales por día sin filtro de origen, para que entren los que cuenta el propio móvil y Health Connect no los
@@ -192,6 +196,11 @@ segundo plano.
   abrir esa lista.
 - **Pesos:** sin `READ_HEALTH_DATA_HISTORY` solo se puede leer desde 30 días antes del primer permiso y pedir más da error,
   así que se piden los últimos 30 días.
+- **Guardar en Medidas:** apagado por defecto. `HealthRepo.saveNew` los guarda al abrir Salud y con el vistazo de Inicio
+  (este, los últimos 30 días). Su `importKey` es `health:<paquete>:<hora>`, no el id de Health Connect, que cambia si la otra
+  app vuelve a sincronizar. No se repite una clave ni un peso del mismo día que difiera 0,05 kg o menos (`newWeights`). Al
+  borrar un peso en Medidas se apunta su descarte (la clave, y día y peso) para que no vuelva. El interruptor y los descartes
+  van en las preferencias `health`, fuera de la copia de seguridad.
 - **Vistazo de Inicio:** `HealthRepo.glance`, solo en memoria, se relee al volver a Inicio. No pide permisos ni enseña
   errores; si una lectura falla se queda lo anterior.
 - **Pesos duplicados:** Google Fit escribe cada peso a su hora y otra vez a las 00:00 locales; `withoutMidnightCopies` quita

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 
 /**
@@ -68,14 +69,21 @@ class WeekRepo(private val app: App) {
     /** El inicio de la última semana completa. */
     fun lastWeekStart(today: LocalDate, firstDay: Int): LocalDate = weekStart(today, firstDay).minusWeeks(1)
 
-    /** null si esa semana no hay entrenos. */
-    fun summary(start: LocalDate): Flow<WeekSummary?> = combine(
+    /**
+     * null si esa semana no hay entrenos. Los [steps] solo los pasa la pantalla del resumen: el aviso va en segundo
+     * plano, donde Health Connect no deja leer, y ni Inicio ni la encuesta los enseñan.
+     */
+    fun summary(
+        start: LocalDate,
+        steps: Flow<Map<LocalDate, Long>> = flowOf(emptyMap()),
+    ): Flow<WeekSummary?> = combine(
         app.db.workouts().headers(),
         app.db.workouts().setRows(),
         app.db.exercises().all(),
         app.db.body().measuresOf(MeasureType.BODY_WEIGHT),
-        app.settings.flow,
-    ) { headers, rows, exercises, weights, settings ->
+        // combine no llega a seis flujos con tipos.
+        combine(app.settings.flow, steps, ::Pair),
+    ) { headers, rows, exercises, weights, (settings, walked) ->
         weekSummary(
             WeekInput(
                 start = start,
@@ -86,6 +94,7 @@ class WeekRepo(private val app: App) {
                 goal = settings.goal,
                 weeklyDays = settings.weeklyDays,
                 level = settings.level,
+                steps = walked,
             )
         )
     }.flowOn(Dispatchers.Default)

@@ -2,6 +2,7 @@ package dev.appgym.ui.week
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.appgym.domain.ADVICE_HEADER
 import dev.appgym.domain.AVERAGE_CAPTION
+import dev.appgym.domain.DaySteps
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Muscle
 import dev.appgym.domain.SETS_NOW
@@ -48,6 +51,7 @@ import dev.appgym.domain.SETS_USUAL
 import dev.appgym.domain.TrainedWeek
 import dev.appgym.domain.UserGoal
 import dev.appgym.domain.VarietyKind
+import dev.appgym.domain.WeekSteps
 import dev.appgym.domain.WeekSummary
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.adviceText
@@ -65,6 +69,8 @@ import dev.appgym.domain.moreMarks
 import dev.appgym.domain.oneRepMaxHint
 import dev.appgym.domain.secondText
 import dev.appgym.domain.secondTitle
+import dev.appgym.domain.stepsText
+import dev.appgym.domain.stepsTitle
 import dev.appgym.domain.varietyValue
 import dev.appgym.domain.weekAverageText
 import dev.appgym.domain.weekBarsCaption
@@ -76,6 +82,7 @@ import dev.appgym.ui.components.Illustration
 import dev.appgym.ui.components.MuscleCrop
 import dev.appgym.ui.components.illustrations
 import dev.appgym.ui.components.photo
+import dev.appgym.ui.health.compact
 import dev.appgym.ui.theme.BlockShape
 import dev.appgym.ui.theme.PolygonShape
 import dev.appgym.ui.theme.SlantParallelogramShape
@@ -591,6 +598,74 @@ private fun VarietyStory(frame: Frame, s: WeekSummary) {
             Modifier.offset(y = from).fillMaxWidth().height((frame.top + frame.height - from - 8.dp).coerceAtLeast(0.dp))
                 .padding(horizontal = 16.dp),
         ) { FitText(it, lead()) }
+    }
+}
+
+// --- Pasos ---
+
+@Composable
+internal fun StepsStory(frame: Frame, steps: WeekSteps) {
+    val gym = MaterialTheme.gym
+    Slab(0.dp, frame.top + 316.dp, gym.obi, BlockShape(bottomEnd = 60.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = frame.top + 80.dp)) {
+            FitText(stepsTitle(steps), d3(), Modifier.height(84.dp), color = gym.onObi, maxLines = 2)
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                FitText(
+                    Fmt.big(steps.average.toDouble()), condensed(148, 132), Modifier.height(110.dp),
+                    color = gym.onObi, maxLines = 1,
+                )
+                Display("al día", d4(), color = gym.onObi)
+            }
+        }
+    }
+    Area(frame, 332.dp, bottom = 16.dp) {
+        StepBars(steps.days, Modifier.weight(1f))
+        Spacer(Modifier.height(18.dp))
+        FitText(stepsText(steps), lead(), Modifier.height(104.dp))
+    }
+}
+
+/** Una barra por día, con la del mejor en obi. */
+@Composable
+private fun StepBars(days: List<DaySteps>, modifier: Modifier) {
+    val gym = MaterialTheme.gym
+    val colors = MaterialTheme.colorScheme
+    val light = colors.background.luminance() > 0.5f
+    val max = days.maxOf { it.steps ?: 0L }.coerceAtLeast(1L)
+    val best = days.filter { it.steps != null }.maxByOrNull { it.steps!! }
+    val description = days.joinToString(prefix = "Pasos por día: ") { day ->
+        val name = day.date.dayOfWeek.getDisplayName(TextStyle.FULL, Fmt.locale)
+        "$name ${day.steps?.let { Fmt.big(it.toDouble()) } ?: "sin datos"}"
+    }
+    val slant = PolygonShape { size ->
+        val dx = 6.dp.toPx()
+        listOf(Offset(dx, 0f), Offset(size.width, 0f), Offset(size.width - dx, size.height), Offset(0f, size.height))
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
+        // Lo que ocupan la cifra y la letra del día.
+        val tallest = (maxHeight - 56.dp).coerceAtLeast(0.dp)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+            days.forEach { day ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val value = day.steps
+                    FitText(
+                        value?.let(::compact) ?: "–", d5(), Modifier.padding(bottom = 4.dp),
+                        color = if (value == null) colors.onSurfaceVariant else colors.onBackground,
+                        maxLines = 1, align = TextAlign.Center,
+                    )
+                    if (value != null) {
+                        val top = day == best
+                        Box(
+                            Modifier.fillMaxWidth().height((tallest * (value.toFloat() / max)).coerceAtLeast(2.dp))
+                                .clip(slant).background(if (top) gym.obi else gym.ink)
+                                // Sobre papel el obi se pierde sin contorno.
+                                .then(if (top && light) Modifier.border(1.5.dp, colors.onSurface, slant) else Modifier),
+                        )
+                    }
+                    Text(letter(day.date), Modifier.padding(top = 5.dp), color = colors.onSurfaceVariant, style = small())
+                }
+            }
+        }
     }
 }
 

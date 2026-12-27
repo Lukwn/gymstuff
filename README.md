@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/Lukwn/gymstuff/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v0.8.0-FFD21F?labelColor=171717" alt="Latest Release" />
+    <img src="https://img.shields.io/badge/Release-v0.9.0-FFD21F?labelColor=171717" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(Kotlin)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+ Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%C2%B7%20M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
@@ -43,7 +43,7 @@
 ### Progreso, cuerpo y herramientas
 - **Estadísticas y alertas de estancamiento:** volumen semanal, gráficas por periodo (volumen, entrenos, duración y series), evolución y 1RM estimado por ejercicio, y avisos de ejercicios *sin mejorar* cuando las últimas 4 sesiones no superan a las 4 anteriores.
 - **Resumen semanal:** historias que comparan la semana con tu media reciente según tu objetivo (fuerza, hipertrofia, bajar de peso o salud), con un consejo para la siguiente y una imagen para compartir.
-- **Pasos y peso de Health Connect (opcional):** los pasos de la semana y la evolución del peso que guardan Google Fit u otras apps compatibles, con un vistazo en Inicio. Solo lectura.
+- **Pasos y peso de Health Connect (opcional):** los pasos de la semana y la evolución del peso que guardan Google Fit u otras apps compatibles, con un vistazo en Inicio y los pasos en el resumen semanal. Si quieres, los pesos se guardan en Medidas. No escribe en Health Connect.
 - **Mapa muscular interactivo:** figura anatómica propia en tonos de brasa que visualiza el reparto y la carga por músculo principal y secundario.
 - **Seguimiento corporal:** medidas corporales, fotos de progreso, objetivos y notas personales.
 - **Herramientas integradas:** cronómetro con vueltas, temporizador de intervalos y **8 calculadoras** (*1RM*, *Discos por lado*, *IMC*, *Gasto diario*, *Grasa corporal*, *Pulso y zonas*, *Calorías quemadas* y *Proporciones*).

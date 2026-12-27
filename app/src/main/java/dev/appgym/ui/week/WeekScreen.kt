@@ -54,13 +54,18 @@ import dev.appgym.ui.theme.PolygonShape
 import dev.appgym.ui.theme.gym
 import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Lo que necesitan las historias; [summary] null = esa semana no hay entrenos. */
 internal class WeekData(val summary: WeekSummary?, val unit: WeightUnit, val featured: Exercise?)
 
 private class WeekVm(app: App, start: LocalDate) : ViewModel() {
-    val state = combine(app.week.summary(start), app.settings.flow, app.db.exercises().all()) { s, settings, exercises ->
+    // Con tope y una sola vez: el número de historias no cambia con el resumen ya abierto.
+    private val steps = flow { emit(withTimeoutOrNull(2_000) { app.health.stepsAround(start) }.orEmpty()) }
+
+    val state = combine(app.week.summary(start, steps), app.settings.flow, app.db.exercises().all()) { s, settings, exercises ->
         val id = s?.lifts?.firstOrNull()?.exerciseId
         WeekData(s, settings.weightUnit, exercises.firstOrNull { it.id == id })
     }.state(null)
@@ -111,6 +116,7 @@ private fun Stories(s: WeekSummary, data: WeekData, onClose: () -> Unit) {
                     WeekStory.WEEK -> FiguresStory(frame, s, data.unit)
                     WeekStory.LEAD -> LeadStory(frame, s, data)
                     WeekStory.SECOND -> SecondStory(frame, s, data.unit)
+                    WeekStory.STEPS -> s.steps?.let { StepsStory(frame, it) }
                     WeekStory.ADVICE -> AdviceStory(frame, s, data.unit)
                     WeekStory.SHARE -> ShareStory(frame, s, data.unit)
                 }
@@ -137,6 +143,7 @@ private fun headerColor(story: WeekStory, s: WeekSummary): Color {
     val plain = MaterialTheme.colorScheme.onBackground
     return when {
         story == WeekStory.COVER -> gym.onObi
+        story == WeekStory.STEPS -> gym.onObi
         story == WeekStory.ADVICE -> gym.onInk
         story == WeekStory.LEAD && obiLead(s.goal) -> gym.onObi
         story == WeekStory.SECOND && obiSecond(s.goal) -> gym.onObi

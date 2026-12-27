@@ -5,6 +5,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** El resumen de una semana. Pesos en kg. Nada posterior al fin de la semana cuenta: los antiguos no cambian. */
 
@@ -39,7 +40,12 @@ data class WeekInput(
     val goal: UserGoal? = null,
     val weeklyDays: Int? = null,
     val level: Level? = null,
+    /** Pasos de cada día, de la semana y de antes; los días sin datos no vienen. */
+    val steps: Map<LocalDate, Long> = emptyMap(),
 )
+
+/** [days] son los 7 de la semana; las medias son de los días con datos, y [usual] de las [weeks] semanas de antes. */
+data class WeekSteps(val days: List<DaySteps>, val average: Long, val usual: Long?, val weeks: Int)
 
 enum class WeekKind { FIRST, SECOND, BACK, STRONG, USUAL, SOFT }
 
@@ -131,7 +137,7 @@ sealed interface WeekTip {
     data class Again(val days: Int, val strengthHeld: Boolean) : WeekTip
 }
 
-enum class WeekStory { COVER, WEEK, LEAD, SECOND, ADVICE, SHARE }
+enum class WeekStory { COVER, WEEK, LEAD, SECOND, STEPS, ADVICE, SHARE }
 
 data class WeekSummary(
     val start: LocalDate,
@@ -166,6 +172,8 @@ data class WeekSummary(
     /** Semanas seguidas, contando esta, con los días propuestos. */
     val streak: Int,
     val tip: WeekTip,
+    /** Null sin días suficientes; no cuenta para el titular ni el consejo. */
+    val steps: WeekSteps?,
     val stories: List<WeekStory>,
 ) {
     val compared: Boolean get() = average != null
@@ -183,6 +191,7 @@ private const val HEAVY_WEEKS = 12L
 private const val STRONG_SCORE = 1.10
 private const val USUAL_SCORE = 0.85
 private const val EPSILON = 1e-9
+private const val MIN_STEP_DAYS = 4
 
 private val Category.liftable get() = this != Category.CARDIO && this != Category.STRETCHING
 
@@ -378,6 +387,8 @@ fun weekSummary(input: WeekInput): WeekSummary? {
         UserGoal.HEALTH, null -> true to trained.any { it.done }
     }
 
+    val walked = weekSteps(start, input.steps)
+
     return WeekSummary(
         start = start,
         goal = input.goal,
@@ -401,15 +412,28 @@ fun weekSummary(input: WeekInput): WeekSummary? {
         grid = grid,
         streak = streak,
         tip = tip,
+        steps = walked,
         stories = listOfNotNull(
             WeekStory.COVER,
             WeekStory.WEEK,
             WeekStory.LEAD.takeIf { hasLead },
             WeekStory.SECOND.takeIf { hasSecond },
+            WeekStory.STEPS.takeIf { walked != null },
             WeekStory.ADVICE,
             WeekStory.SHARE,
         ),
     )
+}
+
+/** Null con menos de 4 días con datos; las semanas de antes que no lleguen tampoco cuentan. */
+fun weekSteps(start: LocalDate, data: Map<LocalDate, Long>): WeekSteps? {
+    fun days(week: LocalDate) = (0L..6L).map { week.plusDays(it) }.map { DaySteps(it, data[it]) }
+    fun mean(days: List<DaySteps>) = days.mapNotNull { it.steps }.takeIf { it.size >= MIN_STEP_DAYS }?.average()
+    val days = days(start)
+    val average = mean(days) ?: return null
+    val before = (1..BASE_WEEKS).mapNotNull { mean(days(start.minusWeeks(it.toLong()))) }
+    val usual = if (before.size >= MIN_BASE) before.average().roundToLong() else null
+    return WeekSteps(days, average.roundToLong(), usual, before.size)
 }
 
 /** La nota de la semana frente a la media; solo decide el titular y nunca se enseña. */
