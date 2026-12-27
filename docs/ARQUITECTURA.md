@@ -23,6 +23,8 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
 - Registro: `Workout` → `WorkoutExercise` → `WorkoutSet`. Al empezar se copia el plan: editar la rutina no cambia el pasado.
 - Superserie: ejercicios contiguos con el mismo número en `superset`.
 - Unidades guardadas: kg, cm, metros, segundos, epoch ms. Se convierten solo al mostrar o leer, con `Fmt`.
+- Las fotos no guardan peso: se relacionan por fecha con la pesada más cercana, hasta 7 días (`closestByDate`), así que
+  corregir o borrar un peso se refleja solo.
 - Las series `Effort.WARMUP` no cuentan para volumen ni récords.
 - Las series de un ejercicio con igual `setGroup` cuentan como una (`seriesCount`, `bySeries`); volumen y récords suman todas.
 - Referencia: cada ejercicio se compara con una sesión anterior, y `WorkoutRepo.reference` es el único sitio que la decide.

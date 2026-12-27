@@ -164,7 +164,7 @@ internal fun ProgressScreen(nav: NavController) {
                         Triple("Estadísticas", Icons.Outlined.BarChart, StatisticsRoute),
                         Triple("Historial", Icons.Outlined.FitnessCenter, HistoryRoute),
                         Triple("Medidas", Icons.Outlined.Straighten, MeasuresRoute),
-                        Triple("Fotos", Icons.Outlined.PhotoLibrary, PhotosRoute),
+                        Triple("Fotos", Icons.Outlined.PhotoLibrary, PhotosRoute()),
                         Triple("Objetivos", Icons.Outlined.Flag, GoalsRoute),
                         Triple("Notas", Icons.AutoMirrored.Outlined.StickyNote2, NotesRoute),
                     )
