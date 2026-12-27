@@ -56,6 +56,7 @@ import dev.appgym.app
 import dev.appgym.ui.body.bodyGraph
 import dev.appgym.ui.components.BackMillis
 import dev.appgym.ui.components.LocalRailInset
+import dev.appgym.ui.health.healthGraph
 import dev.appgym.ui.home.homeGraph
 import dev.appgym.ui.library.libraryGraph
 import dev.appgym.ui.programs.programsGraph
@@ -132,6 +133,7 @@ fun AppNav(openWorkout: ReceiveChannel<Unit>, openWeek: ReceiveChannel<LocalDate
                     toolsGraph(nav)
                     settingsGraph(nav)
                     weekGraph(nav)
+                    healthGraph(nav)
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = current != null,

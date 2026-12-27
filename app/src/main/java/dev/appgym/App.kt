@@ -8,6 +8,7 @@ import dev.appgym.data.repo.CatalogRepo
 import dev.appgym.data.repo.DriveClient
 import dev.appgym.data.repo.DriveRepo
 import dev.appgym.data.repo.GoogleDriveAuth
+import dev.appgym.data.repo.HealthRepo
 import dev.appgym.data.repo.IllustrationRepo
 import dev.appgym.data.repo.SettingsRepo
 import dev.appgym.data.repo.UpdateNotice
@@ -37,6 +38,7 @@ class App : Application() {
     val catalog by lazy { CatalogRepo(this, db) }
     val backup by lazy { BackupRepo(this) }
     val drive by lazy { DriveRepo(this, GoogleDriveAuth(this), DriveClient()) }
+    val health by lazy { HealthRepo(this) }
     val updates by lazy { UpdateRepo(this) }
     val updateNotice by lazy { UpdateNotice(this) }
 

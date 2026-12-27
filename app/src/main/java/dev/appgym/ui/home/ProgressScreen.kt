@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.GoalsRoute
+import dev.appgym.ui.nav.HealthRoute
 import dev.appgym.ui.nav.HistoryRoute
 import dev.appgym.ui.nav.MeasuresRoute
 import dev.appgym.ui.nav.NotesRoute
@@ -158,6 +160,7 @@ internal fun ProgressScreen(nav: NavController) {
                 Panel(padding = noPadding) {
                     val links = listOf(
                         Triple("Resumen semanal", Icons.Outlined.DateRange, WeeksRoute),
+                        Triple("Salud", Icons.Outlined.MonitorHeart, HealthRoute),
                         Triple("Estadísticas", Icons.Outlined.BarChart, StatisticsRoute),
                         Triple("Historial", Icons.Outlined.FitnessCenter, HistoryRoute),
                         Triple("Medidas", Icons.Outlined.Straighten, MeasuresRoute),

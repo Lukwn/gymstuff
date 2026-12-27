@@ -22,6 +22,17 @@
     <!-- Desde Android 12, actualizarse a sí misma sin que el sistema pida confirmar. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <!-- Enseñar los pasos y el peso de Health Connect (solo lectura); HISTORY, los pesos de hace más de 30 días. -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+
+    <!-- Ver si está Health Connect y poder enseñar el nombre de Google Fit como origen de un dato. -->
+    <queries>
+        <package android:name="com.google.android.apps.healthdata" />
+        <package android:name="com.google.android.apps.fitness" />
+    </queries>
+
     <!-- Gesto atrás predictivo: en Android 13 a 15 hay que pedirlo. -->
     <!-- allowBackup: entre los datos de la app no hay credenciales, los tokens de Drive los guarda Google Play Services. -->
     <application
@@ -143,6 +154,26 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- La pantalla de privacidad que abre Health Connect: hasta Android 13 con la primera acción y desde el 14 con el alias. -->
+        <activity
+            android:name=".HealthPrivacyActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias
+            android:name=".ViewPermissionUsageActivity"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity=".HealthPrivacyActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
 

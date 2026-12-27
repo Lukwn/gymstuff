@@ -64,5 +64,7 @@ import kotlinx.serialization.Serializable
 /** Copias en Google Drive: conectar, restaurar. Se puede abrir desde cualquier sitio. */
 @Serializable data object DriveRoute
 @Serializable data object UpdateRoute
+/** Pasos y peso de Health Connect. */
+@Serializable data object HealthRoute
 /** ai = true: directo al resumen para un chat de IA. */
 @Serializable data class ExportRoute(val ai: Boolean = false)

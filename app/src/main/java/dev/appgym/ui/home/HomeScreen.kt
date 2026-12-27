@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
@@ -77,7 +78,10 @@ import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Stat
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.health.HealthStrip
+import dev.appgym.ui.health.hasData
 import dev.appgym.ui.components.state
+import dev.appgym.ui.nav.HealthRoute
 import dev.appgym.ui.nav.ProgramsRoute
 import dev.appgym.ui.nav.StartWorkoutRoute
 import dev.appgym.ui.nav.HomeRoute
@@ -110,6 +114,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
 
 private class Suggestion(val program: String, val day: DayFull)
 
@@ -128,8 +133,13 @@ private class PeriodData(
     val muscles: Map<Muscle, Double>,
 )
 
-private class HomeVm(app: App) : ViewModel() {
+private class HomeVm(private val app: App) : ViewModel() {
     val period = MutableStateFlow(Period.WEEK)
+    val health = app.health.glance
+
+    fun refreshHealth() {
+        viewModelScope.launch { app.health.refreshGlance() }
+    }
 
     /** Entrenos y series, leídos una sola vez para la pantalla entera. */
     private val log = combine(app.db.workouts().headers(), app.db.workouts().setRows()) { headers, rows ->
@@ -188,6 +198,11 @@ internal fun HomeScreen(nav: NavController) {
     val summary by vm.summary.collectAsStateWithLifecycle()
     val lastWeek by vm.lastWeek.collectAsStateWithLifecycle()
     val needsSurvey by vm.needsSurvey.collectAsStateWithLifecycle()
+    val health by vm.health.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(vm) {
+        vm.refreshHealth()
+        onPauseOrDispose {}
+    }
     val week = LocalContext.current.app.week
     val surveyDone by week.surveyDone.collectAsStateWithLifecycle()
     var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
@@ -220,6 +235,9 @@ internal fun HomeScreen(nav: NavController) {
                     selected = it.toEpochDay()
                     month = YearMonth.from(it).toString()
                 }
+            }
+            health?.takeIf { it.hasData }?.let { glance ->
+                item { HealthStrip(glance, data.unit) { nav.navigate(HealthRoute) } }
             }
             summary?.let { s ->
                 item { SectionTitle("Resumen", action = "Estadísticas") { nav.navigate(StatisticsRoute) } }
