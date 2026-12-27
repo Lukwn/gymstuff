@@ -169,6 +169,7 @@ fun storyLabel(story: WeekStory, goal: UserGoal?): String = when (story) {
         UserGoal.WEIGHT_LOSS -> "Fuerza"
         UserGoal.HEALTH, null -> "Variedad"
     }
+    WeekStory.STEPS -> "Pasos"
     WeekStory.ADVICE -> "Consejo"
     WeekStory.SHARE -> "Compartir"
 }
@@ -324,6 +325,28 @@ fun liftAverage(kg: Double, unit: WeightUnit): String = "Tu media: ${liftValue(k
 fun markValue(mark: Mark, unit: WeightUnit): String = Fmt.set(mark.set, unit)
 
 fun markBefore(mark: Mark, unit: WeightUnit): String = "Antes, ${Fmt.set(mark.previous, unit)}"
+
+// --- Pasos ---
+
+fun stepsTitle(s: WeekSteps): String {
+    val usual = s.usual ?: return "Lo que\nhas andado"
+    return when {
+        s.average > usual * 1.05 -> "Más pasos\nque de costumbre"
+        s.average < usual * 0.95 -> "Menos pasos\nque de costumbre"
+        else -> "Los pasos\nde siempre"
+    }
+}
+
+/** La media de antes, el día que más y con cuántos días se ha contado, si faltan. */
+fun stepsText(s: WeekSteps): String {
+    val data = s.days.filter { it.steps != null }
+    val best = data.maxBy { it.steps!! }
+    return listOfNotNull(
+        s.usual?.let { "Tu media de las ${s.weeks} semanas de antes es de ${Fmt.big(it.toDouble())} al día." },
+        "El ${format(best.date, "EEEE")} fue el día que más: ${Fmt.big(best.steps!!.toDouble())}.",
+        "Con datos de ${data.size} días.".takeIf { data.size < s.days.size },
+    ).joinToString(" ")
+}
 
 // --- Consejo ---
 

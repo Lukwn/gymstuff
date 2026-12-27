@@ -51,6 +51,7 @@ import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.SwitchRow
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.CancellationException
@@ -68,6 +69,7 @@ internal fun HealthScreen(onBack: () -> Unit) {
         vm.permissionResult(it)
     }
 
+    val saveWeights by vm.saveWeights.collectAsStateWithLifecycle()
     var allWeights by rememberSaveable { mutableStateOf(false) }
 
     // Los permisos se pueden quitar desde fuera: se vuelve a mirar cada vez que se vuelve.
@@ -138,6 +140,14 @@ internal fun HealthScreen(onBack: () -> Unit) {
                         item { SectionTitle("Peso") }
                         if (weight) {
                             weightSection(vm.weights, settings.weightUnit, allWeights, { allWeights = true }, vm::load)
+                            item {
+                                SwitchRow(
+                                    "Guardar en Medidas",
+                                    saveWeights,
+                                    detail = "Para tus gráficas, tus objetivos y el resumen semanal. Entran también en tus copias.",
+                                    onChange = vm::setSaveWeights,
+                                )
+                            }
                             if (vm.historyAvailable && HealthRepo.HISTORY !in granted) item {
                                 ListRow(
                                     "Leer pesos de hace más de 30 días",
@@ -255,6 +265,7 @@ private fun open(context: Context, intent: Intent) {
 
 internal class HealthVm(private val app: App) : ViewModel() {
     val settings = app.settings.state
+    val saveWeights = app.health.saveWeights
 
     var status by mutableStateOf(app.health.status())
         private set
@@ -305,8 +316,19 @@ internal class HealthVm(private val app: App) : ViewModel() {
             }
             if (HealthRepo.WEIGHT in permissions) launch {
                 weights = attempt("No se pudo leer el peso") { app.health.weights(HealthRepo.HISTORY in permissions) }
+                    .onSuccess(::save)
             }
         }
+    }
+
+    fun setSaveWeights(on: Boolean) {
+        app.health.setSaveWeights(on)
+        if (on) weights?.getOrNull()?.let(::save)
+    }
+
+    // En el ámbito de la app: salir de la pantalla no corta la escritura.
+    private fun save(entries: List<WeightEntry>) {
+        app.scope.launch { attempt("No se pudieron guardar los pesos") { app.health.saveNew(entries) } }
     }
 
     private suspend fun <T> attempt(what: String, block: suspend () -> T): Result<T> = try {

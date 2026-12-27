@@ -200,6 +200,7 @@ interface BodyDao {
     fun measuresOf(type: MeasureType): Flow<List<BodyMeasure>>
 
     @Upsert suspend fun upsertMeasure(m: BodyMeasure): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertMeasures(list: List<BodyMeasure>)
     @Delete suspend fun deleteMeasure(m: BodyMeasure)
 
     @Query("SELECT * FROM body_photo ORDER BY takenAt DESC")

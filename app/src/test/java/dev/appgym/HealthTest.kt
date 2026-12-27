@@ -1,9 +1,13 @@
 package dev.appgym
 
 import dev.appgym.domain.DaySteps
+import dev.appgym.domain.SavedWeight
 import dev.appgym.domain.WeightEntry
+import dev.appgym.domain.dismissalOf
+import dev.appgym.domain.healthKey
 import dev.appgym.domain.isPhoneOrigin
 import dev.appgym.domain.lastWeek
+import dev.appgym.domain.newWeights
 import dev.appgym.domain.summarize
 import dev.appgym.domain.withoutMidnightCopies
 import java.time.LocalDate
@@ -65,6 +69,56 @@ class HealthTest {
     fun `no average without complete days`() {
         assertNull(summarize(lastWeek(today, mapOf(today to 10L)), today).average)
         assertNull(summarize(lastWeek(today, emptyMap()), today).best)
+    }
+
+    private fun fresh(
+        vararg entries: WeightEntry, saved: List<SavedWeight> = emptyList(), dismissed: Set<String> = emptySet(),
+    ) = newWeights(entries.toList(), saved, dismissed, zone).map { it.id }
+
+    private fun saved(e: WeightEntry, key: String? = null) = SavedWeight(e.kg, e.time, key)
+
+    @Test
+    fun `a new weigh-in is saved and a known key is not`() {
+        val entry = weighIn("a", 70.0, 8)
+        assertEquals(listOf("a"), fresh(entry))
+        assertEquals("health:fit:${entry.time}", healthKey(entry))
+        // Aunque después se haya cambiado la cifra en Medidas.
+        assertEquals(emptyList<String>(), fresh(entry, saved = listOf(SavedWeight(75.0, entry.time, healthKey(entry)))))
+    }
+
+    @Test
+    fun `the same day and weight already there is not saved again`() {
+        val manual = listOf(saved(weighIn("m", 70.0, 21)))
+        assertEquals(emptyList<String>(), fresh(weighIn("a", 70.05, 8), saved = manual))
+        assertEquals(listOf("a"), fresh(weighIn("a", 70.06, 8), saved = manual))
+        assertEquals(listOf("b"), fresh(weighIn("b", 70.0, 8, today.minusDays(1)), saved = manual))
+    }
+
+    @Test
+    fun `deleted weigh-ins do not come back`() {
+        val entry = weighIn("a", 70.02, 8)
+        assertEquals(emptyList<String>(), fresh(entry, dismissed = setOf(healthKey(entry))))
+        val manual = dismissalOf(saved(weighIn("m", 70.0, 21), key = "gymup:bparam:1"), zone)
+        assertEquals(emptyList<String>(), fresh(entry, dismissed = manual))
+        // Borrar uno descarta también su gemelo de las 00:00.
+        val saved = dismissalOf(saved(weighIn("b", 70.02, 0), healthKey(weighIn("b", 70.02, 0))), zone)
+        assertEquals(emptyList<String>(), fresh(entry, dismissed = saved))
+    }
+
+    @Test
+    fun `different weigh-ins of a day all enter and repeated ones only once`() {
+        assertEquals(listOf("a", "b"), fresh(weighIn("a", 70.0, 8), weighIn("b", 70.6, 20)))
+        assertEquals(listOf("a"), fresh(weighIn("a", 70.0, 8), weighIn("b", 70.0, 9, origin = "scale")))
+        assertEquals(listOf("a"), fresh(weighIn("a", 70.0, 8), weighIn("b", 71.0, 8)))
+        assertEquals(listOf("a", "b"), fresh(weighIn("a", 70.0, 8), weighIn("b", 70.0, 8, today.minusDays(1))))
+    }
+
+    @Test
+    fun `dismissal is day and weight plus the health key`() {
+        val entry = weighIn("a", 70.04, 8)
+        assertEquals(setOf(healthKey(entry), "2026-01-03|70.0"), dismissalOf(saved(entry, healthKey(entry)), zone))
+        assertEquals(setOf("2026-01-03|70.0"), dismissalOf(saved(entry), zone))
+        assertEquals(setOf("2026-01-03|70.0"), dismissalOf(saved(entry, "gymup:bparam:1"), zone))
     }
 
     @Test

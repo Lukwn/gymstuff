@@ -127,7 +127,10 @@ fun MeasureScreen(nav: NavController, type: MeasureType) {
             "Se borrará ${type.unit.format(m.value, weight)} del ${Fmt.day(m.measuredAt)}.",
             "Eliminar",
             { deleting = null },
-        ) { vm.app.scope.launch { vm.app.db.body().deleteMeasure(m) } }
+        ) {
+            vm.app.health.forget(m)
+            vm.app.scope.launch { vm.app.db.body().deleteMeasure(m) }
+        }
     }
 }
 

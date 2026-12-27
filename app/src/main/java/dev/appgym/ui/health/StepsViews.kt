@@ -210,4 +210,4 @@ private fun weekday(day: DaySteps): String =
 private fun spoken(day: DaySteps): String =
     "${Fmt.date(Fmt.startOfDay(day.date), "EEEE d")}: ${day.steps?.let { "${Fmt.big(it.toDouble())} pasos" } ?: "sin datos"}"
 
-private fun compact(steps: Long): String = if (steps < 1000) "$steps" else "${Fmt.num(steps / 1000.0, 1)}k"
+internal fun compact(steps: Long): String = if (steps < 1000) "$steps" else "${Fmt.num(steps / 1000.0, 1)}k"
