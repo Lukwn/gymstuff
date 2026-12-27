@@ -10,7 +10,7 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
 |---|---|
 | `domain` | Enums con su etiqueta, fórmulas (`Calc`, `Records`), discos (`Plates`), búsqueda (`Search`, `SearchTerms`) y formato (`Fmt`). Kotlin puro, con tests |
 | `data/db` | Entidades, DAO y `AppDatabase` |
-| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json` con las instrucciones de `assets/instructions_es.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) y copias en Drive (`DriveClient`: API REST, sin Android; `DriveAuth`: permiso; `DriveRepo`: estado, subida y restauración; `DriveWorker`; `PhotoManifest`) |
+| `data/repo` | `SettingsRepo`, `CatalogRepo` (vuelca `assets/exercises.json` con las instrucciones de `assets/instructions_es.json`), `IllustrationRepo` (ilustraciones y las elegidas por el usuario), `WorkoutRepo` (ciclo de vida del entreno), rutinas (`ProgramRepo`; `RoutineFile`: fichero de rutina, sin Android), copias e importación (`ImportPipeline`: descarga e importa por partes, sin Android ni Room) y actualizar la app (`UpdateClient`: consulta y descarga de GitHub, sin Android; `UpdateRepo`: comprueba el APK; `UpdateInstaller`: lo instala; `UpdateReceiver`: resultado; `UpdateNotice`: aviso) y copias en Drive (`DriveClient`: API REST, sin Android; `DriveAuth`: permiso; `DriveRepo`: estado, subida y restauración; `DriveWorker`; `PhotoManifest`) y leer pasos y peso de Health Connect (`HealthRepo`) |
 | `data/export` | Exportar el historial: `History` (lo filtrado y sus resúmenes) y un escritor por formato. Kotlin puro salvo `HistoryExport` |
 | `timer` | `RestTimer`: cuenta atrás con AlarmManager. `WorkoutNotifier`: una sola notificación fija para el entreno, la cuenta atrás del descanso y el aviso de fin (que suena). `RestService`: servicio en primer plano que solo mueve su barra durante el descanso. `WorkoutNotice`: su contenido, sin Android, con tests. `WeekNotifier`: aviso del resumen semanal |
 | `ui/theme`, `ui/components` | Tema y piezas compartidas |
@@ -178,6 +178,26 @@ terminar cada entreno se sube una copia a la carpeta `gymstuff` del Drive del us
 - **Registro en Google Cloud:** un proyecto con la Drive API activada, público externo y en producción (en «Testing» el
   permiso caduca a los 7 días), con un cliente Android para `dev.appgym` y otro para `dev.appgym.debug`, cada uno con el
   SHA-1 de su clave. Para publicarlo hacen falta la página del repositorio y [`PRIVACIDAD.md`](PRIVACIDAD.md). La app no lleva ningún identificador de cliente. Google borra un cliente que lleve 6 meses sin usarse.
+
+## Salud
+
+**Progreso → Salud** (`HealthRoute`, en `ui/health`) enseña los pasos y el peso que hay en Health Connect, e Inicio un
+vistazo (pasos de la semana y último peso) si hay permiso. Solo lee: no escribe allí, no guarda nada en disco y no hay
+segundo plano.
+
+- **Health Connect y no Google Fit:** las API de Google Fit se retiran.
+- **Pasos:** totales por día sin filtro de origen, para que entren los que cuenta el propio móvil y Health Connect no los
+  duplique entre apps. Los días sin datos pueden no venir: se rellenan, y sin datos no es cero.
+  Solo suman las apps de la lista de fuentes y prioridad de Health Connect; un permiso dado con `pm grant` no las añade hasta
+  abrir esa lista.
+- **Pesos:** sin `READ_HEALTH_DATA_HISTORY` solo se puede leer desde 30 días antes del primer permiso y pedir más da error,
+  así que se piden los últimos 30 días.
+- **Vistazo de Inicio:** `HealthRepo.glance`, solo en memoria, se relee al volver a Inicio. No pide permisos ni enseña
+  errores; si una lectura falla se queda lo anterior.
+- **Pesos duplicados:** Google Fit escribe cada peso a su hora y otra vez a las 00:00 locales; `withoutMidnightCopies` quita
+  la copia solo si existe la pareja (mismo paquete, día y peso).
+- **Origen de los pasos del móvil:** es `android` o un paquete sintético `com.android.healthconnect.phone.*` cuyo sufijo
+  cambia con cada dispositivo (`isPhoneOrigin`).
 
 ## Actualizar desde la app
 

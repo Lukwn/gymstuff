@@ -8,10 +8,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ThemeMode
 import dev.appgym.ui.nav.AppNav
 import dev.appgym.ui.theme.AppTheme
@@ -34,19 +36,10 @@ class AppActivity : ComponentActivity() {
         // Al recrear la actividad el intent sigue siendo el mismo: no se repite el salto.
         if (savedInstanceState == null) handle(intent)
         setContent {
-            val settings by app.settings.state.collectAsStateWithLifecycle()
-            val dark = when (settings.theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+            SettingsTheme { settings ->
+                LaunchedEffect(settings.accent) { LauncherIcon.sync(this@AppActivity, settings.accent) }
+                AppNav(openWorkout, openWeek)
             }
-            LaunchedEffect(dark) {
-                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
-            LaunchedEffect(settings.accent) { LauncherIcon.sync(this@AppActivity, settings.accent) }
-            AppTheme(settings.theme, settings.accent) { AppNav(openWorkout, openWeek) }
         }
     }
 
@@ -67,4 +60,21 @@ class AppActivity : ComponentActivity() {
         const val ACTION_OPEN_WEEK = "dev.appgym.OPEN_WEEK"
         const val EXTRA_WEEK = "week"
     }
+}
+
+/** Tema, acento y barras del sistema según Ajustes. */
+@Composable
+internal fun ComponentActivity.SettingsTheme(content: @Composable (AppSettings) -> Unit) {
+    val settings by app.settings.state.collectAsStateWithLifecycle()
+    val dark = when (settings.theme) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    LaunchedEffect(dark) {
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+        else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+    AppTheme(settings.theme, settings.accent) { content(settings) }
 }
