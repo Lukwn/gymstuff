@@ -2,6 +2,7 @@ package dev.appgym.ui.body
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Straighten
@@ -21,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +57,7 @@ import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.MeasureRoute
+import dev.appgym.ui.nav.PhotosRoute
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.round
@@ -75,9 +79,10 @@ fun MeasuresScreen(nav: NavController) {
         Unit.takeIf { adding },
         onClose = { adding = false },
         content = {
-            AddMeasures(settings.weightUnit, onClose = { adding = false }) { rows ->
+            AddMeasures(settings.weightUnit, onClose = { adding = false }) { rows, photoAt ->
                 vm.app.scope.launch { rows.forEach { vm.app.db.body().upsertMeasure(it) } }
                 adding = false
+                if (photoAt != null) nav.navigate(PhotosRoute(addAt = photoAt))
             }
         },
     ) {
@@ -172,23 +177,29 @@ private fun Sparkline(values: List<Double>) {
 }
 
 @Composable
-private fun AddMeasures(weight: WeightUnit, onClose: () -> Unit, onSave: (List<BodyMeasure>) -> Unit) {
+private fun AddMeasures(weight: WeightUnit, onClose: () -> Unit, onSave: (List<BodyMeasure>, photoAt: Long?) -> Unit) {
     var date by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var texts by rememberSaveable { mutableStateOf(mapOf<MeasureType, String>()) }
     val filled = texts.filterValues { it.isNotBlank() }
     val values = filled.mapValues { (type, text) -> type.unit.stored(text, weight) }
+    val valid = values.isNotEmpty() && values.values.all { it != null }
+    fun save(photoAt: Long? = null) =
+        onSave(values.mapNotNull { (type, v) -> v?.let { BodyMeasure(type = type, value = it, measuredAt = date) } }, photoAt)
     Screen(
         "Añadir medidas",
         onBack = onClose,
         subtitle = "Rellena solo las que quieras guardar",
         bottomBar = {
-            Button(
-                onClick = {
-                    onSave(values.mapNotNull { (type, v) -> v?.let { BodyMeasure(type = type, value = it, measuredAt = date) } })
-                },
-                enabled = values.isNotEmpty() && values.values.all { it != null },
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Gutter, vertical = 12.dp),
-            ) { Text("Guardar medidas") }
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Gutter, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (values[MeasureType.BODY_WEIGHT] != null) OutlinedButton({ save(date) }, Modifier.fillMaxWidth(), enabled = valid) {
+                    Icon(Icons.Outlined.AddAPhoto, null, Modifier.padding(end = 8.dp))
+                    Text("Guardar y añadir foto")
+                }
+                Button({ save() }, Modifier.fillMaxWidth(), enabled = valid) { Text("Guardar medidas") }
+            }
         },
     ) { padding ->
         LazyColumn(contentPadding = padding) {

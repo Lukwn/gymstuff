@@ -45,7 +45,7 @@
 - **Resumen semanal:** historias que comparan la semana con tu media reciente según tu objetivo (fuerza, hipertrofia, bajar de peso o salud), con un consejo para la siguiente y una imagen para compartir.
 - **Pasos y peso de Health Connect (opcional):** los pasos de la semana y la evolución del peso que guardan Google Fit u otras apps compatibles, con un vistazo en Inicio y los pasos en el resumen semanal. Si quieres, los pesos se guardan en Medidas. No escribe en Health Connect.
 - **Mapa muscular interactivo:** figura anatómica propia en tonos de brasa que visualiza el reparto y la carga por músculo principal y secundario.
-- **Seguimiento corporal:** medidas corporales, fotos de progreso, objetivos y notas personales.
+- **Seguimiento corporal:** medidas corporales, fotos de progreso con el peso de esos días, objetivos y notas personales.
 - **Herramientas integradas:** cronómetro con vueltas, temporizador de intervalos y **8 calculadoras** (*1RM*, *Discos por lado*, *IMC*, *Gasto diario*, *Grasa corporal*, *Pulso y zonas*, *Calorías quemadas* y *Proporciones*).
 
 ### Datos locales, copias y exportación

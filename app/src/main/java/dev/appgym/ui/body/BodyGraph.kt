@@ -18,7 +18,10 @@ fun NavGraphBuilder.bodyGraph(nav: NavController) {
     composable<MeasureRoute> {
         MeasureScreen(nav, enumOrNull<MeasureType>(it.toRoute<MeasureRoute>().type) ?: MeasureType.BODY_WEIGHT)
     }
-    composable<PhotosRoute> { PhotosScreen(nav) }
+    composable<PhotosRoute> {
+        val route = it.toRoute<PhotosRoute>()
+        PhotosScreen(nav, route.addAt, route.show)
+    }
     composable<GoalsRoute> { GoalsScreen(nav) }
     composable<NotesRoute> { NotesScreen(nav) }
     composable<NoteRoute> { NoteScreen(nav, it.toRoute<NoteRoute>().id) }

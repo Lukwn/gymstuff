@@ -66,8 +66,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import dev.appgym.App
+import dev.appgym.data.db.BodyMeasure
 import dev.appgym.data.db.BodyPhoto
 import dev.appgym.domain.Fmt
+import dev.appgym.domain.MeasureType
+import dev.appgym.domain.MeasureUnit
+import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.closestByDate
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
@@ -82,12 +87,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.round
 
 private class PhotosVm(val app: App) : ViewModel() {
     val photos = app.db.body().photos().state(null)
+    val weights = app.db.body().measuresOf(MeasureType.BODY_WEIGHT).state(null)
 }
 
-private fun photoFile(context: Context, name: String) = File(File(context.filesDir, "photos").apply { mkdirs() }, name)
+internal fun photoFile(context: Context, name: String) = File(File(context.filesDir, "photos").apply { mkdirs() }, name)
 
 private fun newPhotoName() = "${UUID.randomUUID()}.jpg"
 
@@ -110,16 +118,39 @@ private sealed interface Layer {
     data class Comparing(val before: BodyPhoto, val after: BodyPhoto) : Layer
 }
 
+/** Si la pesada es de otro día lleva su fecha, para no hacerla pasar por la del día de la foto. */
+private fun weightLabel(weighIn: BodyMeasure, takenAt: Long, unit: WeightUnit): String {
+    val value = MeasureUnit.WEIGHT.format(weighIn.value, unit)
+    val date = Fmt.localDate(weighIn.measuredAt)
+    val taken = Fmt.localDate(takenAt)
+    if (date == taken) return value
+    return "$value (${Fmt.date(weighIn.measuredAt, if (date.year == taken.year) "d MMM" else "d MMM yyyy")})"
+}
+
+/** Después − antes, con las cifras ya redondeadas para que cuadre con lo que se ve. */
+private fun weightChange(before: BodyMeasure, after: BodyMeasure, unit: WeightUnit): String {
+    fun shown(m: BodyMeasure) = round(MeasureUnit.WEIGHT.shown(m.value, unit) * 10) / 10
+    val change = round((shown(after) - shown(before)) * 10) / 10
+    if (change == 0.0) return "Mismo peso"
+    return (if (change > 0) "+" else "−") + "${Fmt.num(abs(change), 1)} ${unit.label}"
+}
+
 @Composable
-fun PhotosScreen(nav: NavController) {
+fun PhotosScreen(nav: NavController, addAt: Long, show: Long) {
     val vm = appViewModel { PhotosVm(it) }
     val photos by vm.photos.collectAsStateWithLifecycle()
+    val weights by vm.weights.collectAsStateWithLifecycle()
+    val settings by vm.app.settings.state.collectAsStateWithLifecycle()
+    val unit = settings.weightUnit
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var capture by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
-    var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var viewing by rememberSaveable { mutableStateOf(show.takeIf { it != 0L }) }
+    var menu by rememberSaveable { mutableStateOf(addAt != 0L) }
+    // Fecha de la primera foto cuando se llega desde un peso; 0 = ahora.
+    var newDate by rememberSaveable { mutableLongStateOf(addAt) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var comparing by rememberSaveable { mutableStateOf(false) }
     var picked by rememberSaveable { mutableStateOf(listOf<Long>()) }
@@ -152,15 +183,18 @@ fun PhotosScreen(nav: NavController) {
     pending?.let { name ->
         PhotoDialog(
             photo = null,
+            initialDate = newDate.takeIf { it != 0L } ?: System.currentTimeMillis(),
             onDismiss = {
                 photoFile(context, name).delete()
                 pending = null
+                newDate = 0
             },
         ) { takenAt, pose, note ->
             vm.app.scope.launch {
                 vm.app.db.body().upsertPhoto(BodyPhoto(fileName = name, takenAt = takenAt, pose = pose, note = note))
             }
             pending = null
+            newDate = 0
         }
     }
     error?.let { message ->
@@ -170,6 +204,9 @@ fun PhotosScreen(nav: NavController) {
             confirmButton = { TextButton({ error = null }) { Text("Aceptar") } },
         )
     }
+
+    fun weighIn(photo: BodyPhoto) = closestByDate(weights.orEmpty(), photo.takenAt) { it.measuredAt }
+    fun label(photo: BodyPhoto) = weighIn(photo)?.let { weightLabel(it, photo.takenAt, unit) }
 
     val all = photos
     val viewed = all?.indexOfFirst { it.id == viewing } ?: -1
@@ -196,6 +233,7 @@ fun PhotosScreen(nav: NavController) {
             when (shown) {
                 is Layer.Viewing -> Viewer(
                     shown.photos, shown.index,
+                    weight = ::label,
                     onClose = { viewing = null },
                     onShow = { viewing = it },
                     onEdit = { editing = it },
@@ -207,7 +245,16 @@ fun PhotosScreen(nav: NavController) {
                         }
                     },
                 )
-                is Layer.Comparing -> Comparison(shown.before, shown.after, ::stopComparing)
+                is Layer.Comparing -> {
+                    val before = weighIn(shown.before)
+                    val after = weighIn(shown.after)
+                    Comparison(
+                        shown.before, shown.after,
+                        change = if (before != null && after != null && before.id != after.id) weightChange(before, after, unit) else null,
+                        weight = ::label,
+                        onClose = ::stopComparing,
+                    )
+                }
             }
         },
         // Deslizar en el visor cambia el valor, no la pantalla.
@@ -221,7 +268,17 @@ fun PhotosScreen(nav: NavController) {
                 if (comparing) IconButton(::stopComparing) { Icon(Icons.Outlined.Close, "Cancelar comparación") }
                 else if ((all?.size ?: 0) > 1) IconButton({ comparing = true }) { Icon(Icons.Outlined.Compare, "Comparar fotos") }
             },
-            fab = { if (all != null && !comparing) AddPhotoButton(::takePicture, ::pickFromGallery) },
+            fab = {
+                if (all != null && !comparing) AddPhotoButton(
+                    open = menu,
+                    onOpen = {
+                        newDate = 0
+                        menu = true
+                    },
+                    onClose = { menu = false },
+                    ::takePicture, ::pickFromGallery,
+                )
+            },
         ) { padding ->
             if (all == null) return@Screen Loading(Modifier.padding(padding))
             if (all.isEmpty()) {
@@ -241,7 +298,19 @@ fun PhotosScreen(nav: NavController) {
             ) {
                 all.groupBy { Fmt.localDate(it.takenAt) }.forEach { (date, group) ->
                     item(key = "day-$date", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(Fmt.day(group.first().takenAt), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                Fmt.day(group.first().takenAt), Modifier.weight(1f).alignByBaseline(),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            label(group.first())?.let {
+                                Text(
+                                    it, Modifier.alignByBaseline(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                     items(group, key = { it.id }) { photo ->
                         Thumbnail(photo, selected = photo.id in picked) {
@@ -256,7 +325,7 @@ fun PhotosScreen(nav: NavController) {
         }
     }
     if (layer is Layer.Viewing) all?.firstOrNull { it.id == editing }?.let { photo ->
-        PhotoDialog(photo, onDismiss = { editing = null }) { takenAt, pose, note ->
+        PhotoDialog(photo, photo.takenAt, onDismiss = { editing = null }) { takenAt, pose, note ->
             vm.app.scope.launch { vm.app.db.body().upsertPhoto(photo.copy(takenAt = takenAt, pose = pose, note = note)) }
             editing = null
         }
@@ -264,24 +333,23 @@ fun PhotosScreen(nav: NavController) {
 }
 
 @Composable
-private fun AddPhotoButton(onCamera: () -> Unit, onGallery: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun AddPhotoButton(open: Boolean, onOpen: () -> Unit, onClose: () -> Unit, onCamera: () -> Unit, onGallery: () -> Unit) {
     Box {
         ExtendedFloatingActionButton(
             text = { Text("Añadir foto") },
             icon = { Icon(Icons.Outlined.AddAPhoto, "Añadir foto") },
-            onClick = { open = true },
+            onClick = onOpen,
         )
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, onClose) {
             DropdownMenuItem(
                 text = { Text("Hacer foto") },
                 leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) },
-                onClick = { open = false; onCamera() },
+                onClick = { onClose(); onCamera() },
             )
             DropdownMenuItem(
                 text = { Text("Elegir de la galería") },
                 leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, null) },
-                onClick = { open = false; onGallery() },
+                onClick = { onClose(); onGallery() },
             )
         }
     }
@@ -311,6 +379,7 @@ private fun Thumbnail(photo: BodyPhoto, selected: Boolean, onClick: () -> Unit) 
 private fun Viewer(
     photos: List<BodyPhoto>,
     index: Int,
+    weight: (BodyPhoto) -> String?,
     onClose: () -> Unit,
     onShow: (Long) -> Unit,
     onEdit: (Long) -> Unit,
@@ -325,7 +394,7 @@ private fun Viewer(
     Screen(
         Fmt.day(photo.takenAt),
         onBack = onClose,
-        subtitle = photo.pose.ifBlank { null },
+        subtitle = listOfNotNull(photo.pose, weight(photo)).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { null },
         actions = {
             IconButton({ onEdit(photo.id) }) { Icon(Icons.Outlined.Edit, "Editar datos") }
             IconButton({ confirm = true }) { Icon(Icons.Outlined.Delete, "Eliminar foto") }
@@ -347,9 +416,15 @@ private fun Viewer(
 }
 
 @Composable
-private fun Comparison(before: BodyPhoto, after: BodyPhoto, onClose: () -> Unit) {
+private fun Comparison(
+    before: BodyPhoto,
+    after: BodyPhoto,
+    change: String?,
+    weight: (BodyPhoto) -> String?,
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
-    Screen("Comparación", onBack = onClose) { padding ->
+    Screen("Comparación", onBack = onClose, subtitle = change) { padding ->
         Row(Modifier.fillMaxSize().padding(padding).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(before, after).forEach { photo ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -358,6 +433,7 @@ private fun Comparison(before: BodyPhoto, after: BodyPhoto, onClose: () -> Unit)
                         Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit,
                     )
                     Text(Fmt.day(photo.takenAt), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall)
+                    weight(photo)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     if (photo.pose.isNotBlank()) Text(photo.pose, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -368,10 +444,10 @@ private fun Comparison(before: BodyPhoto, after: BodyPhoto, onClose: () -> Unit)
 private val poses = listOf("Frente", "Perfil", "Espalda")
 
 @Composable
-private fun PhotoDialog(photo: BodyPhoto?, onDismiss: () -> Unit, onSave: (Long, String, String) -> Unit) {
+private fun PhotoDialog(photo: BodyPhoto?, initialDate: Long, onDismiss: () -> Unit, onSave: (Long, String, String) -> Unit) {
     var pose by rememberSaveable { mutableStateOf(photo?.pose ?: poses.first()) }
     var note by rememberSaveable { mutableStateOf(photo?.note.orEmpty()) }
-    var date by rememberSaveable { mutableLongStateOf(photo?.takenAt ?: System.currentTimeMillis()) }
+    var date by rememberSaveable { mutableLongStateOf(initialDate) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (photo == null) "Nueva foto" else "Datos de la foto") },

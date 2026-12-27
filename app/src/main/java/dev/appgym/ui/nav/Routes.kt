@@ -42,7 +42,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object MeasuresRoute
 /** type = nombre de MeasureType. */
 @Serializable data class MeasureRoute(val type: String)
-@Serializable data object PhotosRoute
+/** addAt = fecha con la que se añade una foto nada más abrir; show = id de la foto que se abre. */
+@Serializable data class PhotosRoute(val addAt: Long = 0, val show: Long = 0)
 @Serializable data object GoalsRoute
 @Serializable data object NotesRoute
 @Serializable data class NoteRoute(val id: Long = 0)
