@@ -1,5 +1,7 @@
 package dev.appgym.ui.health
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,35 +14,31 @@ import dev.appgym.domain.WeightEntry
 import dev.appgym.domain.WeightUnit
 import dev.appgym.ui.components.ChartPoint
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkAccent
 import dev.appgym.ui.components.LineChart
 import dev.appgym.ui.components.ListRow
-import dev.appgym.ui.components.Panel
 import java.time.LocalDate
 import kotlin.math.abs
 
 /** [entries] va del más reciente al más antiguo y no está vacío. */
 @Composable
 internal fun WeightPanel(entries: List<WeightEntry>, unit: WeightUnit) {
-    val colors = MaterialTheme.colorScheme
-    val latest = entries.first()
     val origin = entries.map { it.origin }.distinct().singleOrNull()
-    Panel {
-        Text(Fmt.weight(latest.kg, unit), style = MaterialTheme.typography.displayMedium)
-        Text(Fmt.day(latest.time), style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.fillMaxWidth().padding(horizontal = Gutter)) {
         if (entries.size > 1) {
-            Text(change(latest, entries.last(), unit), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.headlineSmall)
+            Text(change(entries.first(), entries.last(), unit), style = MaterialTheme.typography.titleSmall)
             LineChart(
                 entries.map { ChartPoint(it.time, it.kg * unit.perKg) },
                 "Peso",
-                Modifier.padding(top = 16.dp),
+                Modifier.padding(top = 12.dp),
                 format = { "${Fmt.num(it, 1)} ${unit.label}" },
             )
         }
         if (origin != null) Text(
             "Origen: $origin",
-            Modifier.padding(top = 8.dp),
+            Modifier.padding(vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -55,7 +53,7 @@ internal fun WeightRow(entry: WeightEntry, unit: WeightUnit, showOrigin: Boolean
 
 @Composable
 internal fun ShowAll(count: Int, onClick: () -> Unit) {
-    TextButton(onClick, Modifier.padding(horizontal = Gutter - 12.dp)) { Text("Ver todos ($count)") }
+    InkAccent { TextButton(onClick, Modifier.padding(horizontal = Gutter - 12.dp)) { Text("Ver todos ($count)") } }
 }
 
 /** "−1,8 kg desde el 3 abr", sin valorarlo. */

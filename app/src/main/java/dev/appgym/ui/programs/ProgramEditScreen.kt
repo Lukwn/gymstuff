@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Button
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -27,9 +26,11 @@ import dev.appgym.data.repo.ProgramRepo
 import dev.appgym.domain.ProgramGoal
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.appFieldColors
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ProgramEditRoute
@@ -84,11 +85,12 @@ internal fun ProgramEditScreen(nav: NavController, id: Long) {
         if (creating) "Nueva rutina" else "Editar rutina",
         onBack = { nav.popBackStack() },
         bottomBar = {
-            Button(
+            InkButton(
+                if (creating) "Crear rutina" else "Guardar rutina",
                 ::save,
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
                 enabled = loaded && !saving && name.isNotBlank(),
-            ) { Text(if (creating) "Crear rutina" else "Guardar rutina") }
+            )
         },
     ) { padding ->
         if (!loaded) return@Screen Loading()
@@ -97,13 +99,13 @@ internal fun ProgramEditScreen(nav: NavController, id: Long) {
             item {
                 OutlinedTextField(
                     name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = Gutter),
-                    label = { Text("Nombre") }, singleLine = true, keyboardOptions = words,
+                    label = { Text("Nombre") }, singleLine = true, keyboardOptions = words, colors = appFieldColors(),
                 )
             }
             item {
                 OutlinedTextField(
                     description, { description = it }, Modifier.fillMaxWidth().padding(horizontal = Gutter),
-                    label = { Text("Descripción") }, minLines = 3, keyboardOptions = words,
+                    label = { Text("Descripción") }, minLines = 3, keyboardOptions = words, colors = appFieldColors(),
                 )
             }
             item { SectionTitle("Objetivo") }

@@ -4,9 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
@@ -34,6 +32,7 @@ import dev.appgym.app
 import dev.appgym.data.db.Exercise
 import dev.appgym.domain.Illustrations
 import dev.appgym.domain.loadText
+import dev.appgym.ui.figure.MuscleBadge
 import dev.appgym.ui.theme.gym
 import java.io.File
 
@@ -71,28 +70,23 @@ fun ExerciseBadge(
     size: Dp = 48.dp,
     art: Illustrations = illustrations(),
     weightKg: Double? = null,
+    onObi: Boolean = false,
 ) {
     val photo = art.photo(exercise, entry)
     val id = art.resolve(exercise.id, exercise.catalogKey, entry)
-    if (photo == null && id == null) return MuscleBadge(exercise.muscle, modifier, size)
+    if (photo == null && id == null) return MuscleBadge(exercise.muscle, modifier, size, onObi = onObi)
     val scene = if (photo == null) art.plates.scenes[id] else null
     val weight = if (scene == null) null else weightKg ?: heaviestWeight(exercise.id)
     val load = rememberPlateLoad(scene, weight, exercise.barKg)
     val label = exercise.muscle.label + if (scene != null && load != null) ", ${scene.loadText(load)}" else ""
     Box(
-        modifier.size(size).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.size(size).clip(MaterialTheme.shapes.medium)
+            .background(if (onObi) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { contentDescription = label }
     ) {
         if (photo != null) AsyncImage(File(photo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else if (id != null) Illustration(id, onObi = false, Modifier.fillMaxSize(), weightKg = weight, barKg = exercise.barKg)
+        else if (id != null) Illustration(id, onObi = onObi, Modifier.fillMaxSize(), weightKg = weight, barKg = exercise.barKg)
     }
-}
-
-private val editCorner = GenericShape { size, _ ->
-    moveTo(size.width, 0f)
-    lineTo(size.width, size.height)
-    lineTo(0f, size.height)
-    close()
 }
 
 /** [ExerciseBadge] que se puede tocar para cambiarla, con una marca que lo avisa. */
@@ -106,8 +100,8 @@ fun EditableBadge(
             .clearAndSetSemantics { contentDescription = "Cambiar ilustración de ${exercise.name}" }
     ) {
         ExerciseBadge(exercise, entry = entry, weightKg = weightKg)
-        Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(editCorner).background(gym.ink), Alignment.BottomEnd) {
-            Icon(Icons.Outlined.Edit, null, Modifier.padding(1.dp).size(9.dp), tint = gym.onInk)
+        Box(Modifier.align(Alignment.BottomEnd).size(18.dp).background(gym.ink), Alignment.Center) {
+            Icon(Icons.Outlined.Edit, null, Modifier.size(12.dp), tint = gym.onInk)
         }
     }
 }

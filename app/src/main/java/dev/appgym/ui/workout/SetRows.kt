@@ -5,29 +5,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.appgym.data.db.WorkoutSet
 import dev.appgym.domain.Calc
@@ -38,11 +36,15 @@ import dev.appgym.domain.bySeries
 import dev.appgym.domain.diffs
 import dev.appgym.domain.isWork
 import dev.appgym.domain.meanGapSec
+import dev.appgym.domain.seriesCount
 import dev.appgym.domain.setTotals
 import dev.appgym.ui.components.Gutter
-import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Tag
+import dev.appgym.ui.components.ruleBottom
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.theme.gym
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Barra lateral de un grupo. [Start] deja un hueco arriba para separarlo del grupo anterior. */
@@ -53,13 +55,15 @@ internal fun groupBars(sets: List<WorkoutSet>): Map<Long, GroupBar> = sets.bySer
 
 @Composable
 private fun SetRowBase(
-    number: Int?, groupBar: GroupBar?, selected: Boolean, onClickLabel: String, onClick: () -> Unit,
-    modifier: Modifier = Modifier, contentAlpha: Float = 1f, content: @Composable RowScope.() -> Unit,
+    groupBar: GroupBar?, background: Color, onClickLabel: String, onClick: () -> Unit,
+    modifier: Modifier = Modifier, minHeight: Int = 54, content: @Composable RowScope.() -> Unit,
 ) {
-    val bar = MaterialTheme.colorScheme.tertiary
+    val bar = MaterialTheme.colorScheme.onSurfaceVariant
+    val line = MaterialTheme.colorScheme.outlineVariant
     Row(
-        modifier.fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+        modifier
+            .fillMaxWidth()
+            .background(background)
             .drawBehind {
                 if (groupBar != null) {
                     val top = if (groupBar == GroupBar.Start) 4.dp.toPx() else 0f
@@ -67,22 +71,13 @@ private fun SetRowBase(
                 }
             }
             .clickable(onClickLabel = onClickLabel, onClick = onClick)
-            .alpha(contentAlpha)
-            .heightIn(min = 52.dp).padding(horizontal = Gutter, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(number?.toString() ?: "C", Modifier.width(20.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        content()
-    }
-}
-
-@Composable
-private fun EffortMark(effort: Int?) {
-    val e = Effort.of(effort) ?: return
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(e.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box(Modifier.size(10.dp).background(MaterialTheme.gym.effort(e), CircleShape))
-    }
+            .ruleBottom(line)
+            .heightIn(min = minHeight.dp)
+            .padding(horizontal = Gutter, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
 }
 
 /** Serie hecha, comparada con [last] si la hay. */
@@ -91,127 +86,250 @@ internal fun SetRowView(
     number: Int?, set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit,
     groupBar: GroupBar?, record: Boolean, selected: Boolean, onClick: () -> Unit,
 ) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    SetRowBase(number, groupBar, selected, "Editar serie", onClick) {
+    val colors = MaterialTheme.colorScheme
+    val muted = colors.onSurfaceVariant
+    val effort = Effort.of(set.effort)
+    SetRowBase(
+        groupBar,
+        if (selected) colors.secondaryContainer else Color.Transparent,
+        "Editar serie",
+        onClick,
+    ) {
+        if (effort != null) {
+            Box(Modifier.size(12.dp).background(MaterialTheme.gym.effort(effort)))
+        } else {
+            Text(
+                number?.toString() ?: "C",
+                Modifier.width(14.dp),
+                style = MaterialTheme.typography.titleSmall,
+                color = muted,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(Fmt.set(set, unit), style = MaterialTheme.typography.headlineSmall)
-            if (last != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Antes ${Fmt.set(last, unit)}", style = MaterialTheme.typography.bodySmall, color = muted)
-                val all = diffs(set, last)
-                if (all.isNotEmpty() && all.all { it.amount == 0.0 }) {
-                    Text("Igual", style = MaterialTheme.typography.labelMedium, color = muted)
-                } else all.filter { it.amount != 0.0 }.forEach {
-                    val color = when (it.better) {
-                        true -> MaterialTheme.colorScheme.tertiary
-                        false -> MaterialTheme.colorScheme.error
-                        null -> muted
-                    }
-                    Text(Fmt.diff(it, unit), style = MaterialTheme.typography.labelMedium, color = color)
-                }
-            }
-            if (set.note.isNotBlank()) Text(set.note, style = MaterialTheme.typography.bodySmall, color = muted)
+            if (last != null) Text(
+                "Antes ${Fmt.set(last, unit)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (set.note.isNotBlank()) Text(
+                set.note,
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (record || set.effort != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (record) Tag("Récord", MaterialTheme.gym.record)
-                EffortMark(set.effort)
+            if (record) Tag("Récord", MaterialTheme.gym.record)
+            else if (last != null) {
+                val all = diffs(set, last)
+                val changed = all.filter { it.amount != 0.0 }
+                if (all.isNotEmpty() && changed.isEmpty()) {
+                    Text("Igual", style = MaterialTheme.typography.titleSmall, color = muted)
+                } else if (changed.isNotEmpty()) {
+                    val primary = changed.first()
+                    val color = when (primary.better) {
+                        true -> colors.tertiary
+                        false -> colors.error
+                        null -> colors.onSurface
+                    }
+                    Text(
+                        changed.joinToString(" ") { Fmt.diff(it, unit) },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = color,
+                    )
+                }
             }
             val max = if (set.isWork) set.weightKg?.let { w -> set.reps?.let { Calc.oneRepMax(w, it) } } else null
-            if (max != null) Text("1RM ${Fmt.oneRepMax(max, unit)}", style = MaterialTheme.typography.labelMedium, color = muted)
+            val sub = when {
+                max != null -> "1RM ${Fmt.oneRepMax(max, unit)}"
+                effort != null -> effort.label
+                else -> null
+            }
+            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
 }
 
-/** Serie de la sesión de referencia que aún no se ha hecho hoy. Con [suggestion], la que toca. */
+/** Serie de la sesión de referencia que aún no se ha hecho hoy. [current] es la que toca ahora. */
 @Composable
 internal fun GhostRowView(
-    number: Int?, set: WorkoutSet, unit: WeightUnit, groupBar: GroupBar?, selected: Boolean,
-    suggestion: String? = null, reason: String? = null, applied: Boolean = false, onClick: () -> Unit,
+    number: Int?, set: WorkoutSet, unit: WeightUnit, groupBar: GroupBar?, current: Boolean,
+    restLabel: String? = null, suggestion: String? = null, reason: String? = null, applied: Boolean = false, onClick: () -> Unit,
 ) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = MaterialTheme.colorScheme
+    val muted = colors.onSurfaceVariant
     SetRowBase(
-        number, groupBar, selected, if (suggestion != null && !applied) "Usar la sugerencia" else "Copiar al editor", onClick,
+        groupBar,
+        if (current) colors.surfaceContainerLow else Color.Transparent,
+        if (suggestion != null && !applied) "Usar la sugerencia" else "Copiar al editor",
+        onClick,
         Modifier.semantics { stateDescription = "De la sesión de referencia" + if (applied) ", sugerencia aplicada" else "" },
-        contentAlpha = if (selected || suggestion != null) 1f else 0.7f,
+        minHeight = if (current) 54 else 44,
     ) {
+        Text(
+            number?.toString() ?: "C",
+            Modifier.width(14.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (current) colors.onSurface else muted,
+        )
         Column(Modifier.weight(1f)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(Fmt.set(set, unit), style = MaterialTheme.typography.headlineSmall, color = muted)
-                if (suggestion != null) Text(
-                    "→ $suggestion", style = MaterialTheme.typography.headlineSmall,
-                    color = if (applied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = muted)
+            val head = "Antes ${Fmt.set(set, unit)}" + if (suggestion != null) " · $suggestion" else ""
+            Text(
+                head,
+                style = if (current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                color = if (current) colors.onSurface else muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (current && reason != null) Text(
+                reason,
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        EffortMark(set.effort)
+        if (current && restLabel != null) {
+            Text(restLabel, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+        }
     }
 }
 
-private class SummaryRow(val label: String, val today: String?, val last: String?)
+private class SummaryRow(val label: String, val today: String, val last: String?, val delta: String?)
 
-private fun summaryValues(sets: List<WorkoutSet>, unit: WeightUnit): List<String?> {
-    val t = setTotals(sets)
-    val gap = meanGapSec(sets.filter { it.isWork }.bySeries().map { s -> s.minOf { it.completedAt }..s.maxOf { it.completedAt } })
-    return listOf(
-        t.volumeKg.takeIf { it > 0 }?.let { Fmt.volume(it, unit) },
-        t.series.takeIf { it > 0 }?.toString(),
-        t.reps.takeIf { it > 0 }?.let { Fmt.num(it) },
-        t.timeSec.takeIf { it > 0 }?.let { Fmt.clock(it.toLong()) },
-        t.distanceM.takeIf { it > 0 }?.let { Fmt.distance(it) },
-        gap?.takeIf { it > 0 }?.let { Fmt.clock(it) },
-    )
+private fun deltaText(now: Double, old: Double, format: (Double) -> String): String {
+    val d = now - old
+    if (abs(d) < 0.05) return "="
+    return (if (d > 0) "+" else "−") + format(abs(d))
 }
 
-/** Totales de hoy y de la sesión de referencia, que es la del día [lastLabel]. */
+/** Totales de hoy y de la sesión de referencia, con diferencia a la derecha. */
 @Composable
 internal fun SetsSummary(today: List<WorkoutSet>, last: List<WorkoutSet>, lastLabel: String, unit: WeightUnit) {
-    val labels = listOf("Volumen", "Series", "Repeticiones", "Tiempo", "Distancia", "Media entre series")
-    val now = summaryValues(today, unit)
-    val old = summaryValues(last, unit)
-    val rows = labels.indices.filter { now[it] != null || old[it] != null }.map { SummaryRow(labels[it], now[it], old[it]) }
-    if (rows.isEmpty()) return
+    val tNow = setTotals(today)
+    val tOld = setTotals(last)
     val compare = last.isNotEmpty()
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Panel {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val style = MaterialTheme.typography.labelMedium
-                Spacer(Modifier.weight(1.4f))
-                Text("Hoy", Modifier.weight(1f), style = style, color = muted, textAlign = TextAlign.End)
-                if (compare) Text(lastLabel, Modifier.weight(1f), style = style, color = muted, textAlign = TextAlign.End)
+    val gapNow = meanGapSec(today.filter { it.isWork }.bySeries().map { s -> s.minOf { it.completedAt }..s.maxOf { it.completedAt } })
+    val gapOld = meanGapSec(last.filter { it.isWork }.bySeries().map { s -> s.minOf { it.completedAt }..s.maxOf { it.completedAt } })
+    val bestNow = today.filter { it.isWork }.mapNotNull { s -> s.weightKg?.let { w -> s.reps?.let { Calc.oneRepMax(w, it) } } }.maxOrNull()
+    val bestOld = last.filter { it.isWork }.mapNotNull { s -> s.weightKg?.let { w -> s.reps?.let { Calc.oneRepMax(w, it) } } }.maxOrNull()
+
+    val rows = buildList {
+        if (tNow.volumeKg > 0 || tOld.volumeKg > 0) add(
+            SummaryRow(
+                "Volumen",
+                if (tNow.volumeKg > 0) Fmt.volume(tNow.volumeKg, unit) else "—",
+                if (tOld.volumeKg > 0) Fmt.volume(tOld.volumeKg, unit) else "—",
+                if (compare && tNow.volumeKg > 0 && tOld.volumeKg > 0) deltaText(tNow.volumeKg * unit.perKg, tOld.volumeKg * unit.perKg) { Fmt.big(it) } else null,
+            )
+        )
+        if (tNow.reps > 0 || tOld.reps > 0) add(
+            SummaryRow(
+                "Repeticiones",
+                if (tNow.reps > 0) Fmt.num(tNow.reps) else "—",
+                if (tOld.reps > 0) Fmt.num(tOld.reps) else "—",
+                if (compare && tNow.reps > 0 && tOld.reps > 0) deltaText(tNow.reps, tOld.reps) { Fmt.num(it) } else null,
+            )
+        )
+        if (bestNow != null || bestOld != null) add(
+            SummaryRow(
+                "Mejor 1RM",
+                bestNow?.let { Fmt.oneRepMax(it, unit) } ?: "—",
+                bestOld?.let { Fmt.oneRepMax(it, unit) } ?: "—",
+                if (compare && bestNow != null && bestOld != null) deltaText(bestNow * unit.perKg, bestOld * unit.perKg) { Fmt.num(it, 1) } else null,
+            )
+        )
+        if (tNow.timeSec > 0 || tOld.timeSec > 0) add(
+            SummaryRow(
+                "Tiempo",
+                if (tNow.timeSec > 0) Fmt.clock(tNow.timeSec.toLong()) else "—",
+                if (tOld.timeSec > 0) Fmt.clock(tOld.timeSec.toLong()) else "—",
+                null,
+            )
+        )
+        if (tNow.distanceM > 0 || tOld.distanceM > 0) add(
+            SummaryRow(
+                "Distancia",
+                if (tNow.distanceM > 0) Fmt.distance(tNow.distanceM) else "—",
+                if (tOld.distanceM > 0) Fmt.distance(tOld.distanceM) else "—",
+                null,
+            )
+        )
+        if (gapNow != null || gapOld != null) add(
+            SummaryRow(
+                "Media entre series",
+                gapNow?.let { Fmt.clock(it) } ?: "—",
+                gapOld?.let { Fmt.clock(it) } ?: "—",
+                null,
+            )
+        )
+    }
+    if (rows.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    val muted = colors.onSurfaceVariant
+    val done = today.seriesCount()
+    val countLabel = if (done == 1) "1 serie" else "$done series"
+
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(countLabel, Modifier.weight(1.3f), style = MaterialTheme.typography.titleSmall)
+            Text("Hoy", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            if (compare) {
+                Text(lastLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("", Modifier.weight(0.8f))
             }
-            rows.forEach { row ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(row.label, Modifier.weight(1.4f), style = MaterialTheme.typography.bodyMedium)
-                    Text(row.today ?: "—", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
-                    if (compare) Text(row.last ?: "—", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = muted, textAlign = TextAlign.End)
+        }
+        rows.forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().ruleTop(colors.outlineVariant).padding(horizontal = Gutter, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(row.label, Modifier.weight(1.3f), style = MaterialTheme.typography.bodyMedium, color = muted)
+                Text(row.today, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                if (compare) {
+                    Text(row.last ?: "—", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = muted)
+                    Text(
+                        row.delta.orEmpty(),
+                        Modifier.weight(0.8f),
+                        style = MaterialTheme.typography.titleSmall,
+                        textAlign = TextAlign.End,
+                    )
                 }
             }
         }
+        Rule()
     }
 }
 
-/** Lo que daría la serie que hay en el editor. [best] es el mejor 1RM anterior, en kg. */
+/** Lo que daría la serie que hay en el editor, en franja de tres celdas. [best] es el mejor 1RM anterior, en kg. */
 @Composable
 internal fun LiveStats(weightKg: Double?, reps: Double?, best: Double?, unit: WeightUnit) {
     val max = if (weightKg != null && reps != null) Calc.oneRepMax(weightKg, reps) else null
     val volume = Calc.volume(weightKg, reps)
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
-        LiveStat("1RM", max?.let { Fmt.oneRepMax(it, unit) } ?: "—")
-        LiveStat("Volumen", if (volume > 0) Fmt.volume(volume, unit) else "—")
-        if (best != null && best > 0 && weightKg != null && weightKg > 0) {
-            LiveStat("Peso", "${(weightKg / best * 100).roundToInt()} %", "de tu 1RM")
-        }
+    val pct = if (best != null && best > 0 && weightKg != null && weightKg > 0) "${(weightKg / best * 100).roundToInt()} %" else "—"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = Gutter, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LiveCell(max?.let { Fmt.oneRepMax(it, unit) } ?: "—", "1RM estimado", Modifier.weight(1f))
+        LiveCell(if (volume > 0) Fmt.volume(volume, unit) else "—", "volumen", Modifier.weight(1f))
+        LiveCell(pct, "de tu 1RM", Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun LiveStat(label: String, value: String, after: String? = null) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = muted)
-        Text(value, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleSmall)
-        if (after != null) Text(after, Modifier.alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = muted)
+private fun LiveCell(value: String, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

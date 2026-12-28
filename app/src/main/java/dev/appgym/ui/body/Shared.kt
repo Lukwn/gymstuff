@@ -2,9 +2,6 @@ package dev.appgym.ui.body
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +16,7 @@ import dev.appgym.domain.MeasureUnit
 import dev.appgym.domain.WeightUnit
 import dev.appgym.ui.components.DatePickerSheet
 import dev.appgym.ui.components.ListRow
+import dev.appgym.ui.components.appFieldColors
 
 internal fun MeasureUnit.symbol(weight: WeightUnit): String = when (this) {
     MeasureUnit.WEIGHT -> weight.label
@@ -56,6 +54,7 @@ internal fun DecimalField(
         suffix = suffix?.let { { Text(it) } },
         isError = isError,
         singleLine = true,
+        colors = appFieldColors(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     )
 }
@@ -68,7 +67,6 @@ internal fun DateRow(label: String, millis: Long, modifier: Modifier = Modifier,
         label,
         modifier,
         detail = Fmt.day(millis),
-        leading = { Icon(Icons.Outlined.CalendarMonth, null) },
         onClick = { open = true },
     )
     if (open) DatePickerSheet(millis, { open = false }, allowFuture = false, onPick = onPick)

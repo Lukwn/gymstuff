@@ -10,20 +10,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -52,13 +44,17 @@ import dev.appgym.data.repo.UserError
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Period
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.ui.components.AppChip
+import dev.appgym.ui.components.AppDialog
 import dev.appgym.ui.components.ChipRow
+import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
-import dev.appgym.ui.components.ListRow
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.SwitchRow
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.components.state
 import dev.appgym.ui.home.workoutsText
 import java.time.LocalDate
@@ -151,26 +147,22 @@ internal fun ExportScreen(ai: Boolean, onBack: () -> Unit) {
         onBack = onBack,
         bottomBar = {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.fillMaxWidth().ruleTop(MaterialTheme.colorScheme.outlineVariant)
+                    .navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 vm.busy?.let {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                    Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
                         Text("$it…", style = MaterialTheme.typography.bodyMedium)
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                        ProgressLine(Modifier.padding(top = 8.dp))
                     }
                 }
-                Button({ vm.share(options()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text("Compartir") }
-                val markdown = format == ExportFormat.MARKDOWN
+                if (format == ExportFormat.MARKDOWN) {
+                    GhostButton("Copiar texto", { vm.copy(options()) }, Modifier.fillMaxWidth(), enabled = enabled, small = true)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        { save.launch(exportFileName(format, LocalDate.now())) },
-                        Modifier.weight(1f).heightIn(min = 48.dp),
-                        enabled = enabled,
-                    ) { Text(if (markdown) "Guardar" else "Guardar en un fichero") }
-                    if (markdown) OutlinedButton(
-                        { vm.copy(options()) }, Modifier.weight(1f).heightIn(min = 48.dp), enabled = enabled,
-                    ) { Text("Copiar texto") }
+                    InkButton("Compartir", { vm.share(options()) }, Modifier.weight(1f), enabled = enabled)
+                    GhostButton("Guardar", { save.launch(exportFileName(format, LocalDate.now())) }, Modifier.weight(1f), enabled = enabled)
                 }
             }
         },
@@ -184,15 +176,12 @@ internal fun ExportScreen(ai: Boolean, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
-                item { SectionTitle("Formato") }
-                items(ExportFormat.entries) { option ->
-                    val selected = option == format
-                    ListRow(
-                        option.label,
-                        Modifier.selectable(selected, role = Role.RadioButton) { format = option },
-                        detail = option.detail,
-                        trailing = { RadioButton(selected, null) },
-                    )
+                item {
+                    SectionTitle("Formato")
+                    FlowRow(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ExportFormat.entries.forEach { AppChip(it == format, { format = it }, it.label) }
+                    }
+                    Hint(format.detail)
                 }
             }
             item {
@@ -219,9 +208,9 @@ internal fun ExportScreen(ai: Boolean, onBack: () -> Unit) {
 
     vm.message?.let { message ->
         val dismiss = { vm.message = null }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = dismiss,
-            title = { Text(message.title) },
+            title = message.title,
             text = { Text(message.text) },
             confirmButton = { TextButton(dismiss) { Text("Entendido") } },
         )

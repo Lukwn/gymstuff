@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.appgym.domain.Level
+import dev.appgym.domain.Physique
 import dev.appgym.domain.UserGoal
 import dev.appgym.domain.WeightUnit
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +65,7 @@ data class AppSettings(
     val weeklyDays: Int? = null,
     val level: Level? = null,
     val weeklyNotice: Boolean = true,
+    val physique: Physique? = null,
 ) {
     fun plates(unit: WeightUnit = weightUnit): List<Double> = if (unit == WeightUnit.KG) platesKg else platesLb
 

@@ -3,6 +3,7 @@ package dev.appgym.ui.week
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -41,7 +41,6 @@ import dev.appgym.domain.shareNote
 import dev.appgym.domain.weekRangeShort
 import dev.appgym.ui.settings.ShareRequest
 import dev.appgym.ui.settings.share
-import dev.appgym.ui.theme.BlockShape
 import dev.appgym.ui.theme.gym
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +71,8 @@ internal fun ShareStory(frame: Frame, s: WeekSummary, unit: WeightUnit) {
 
     Column(Modifier.offset(y = frame.top + 84.dp).fillMaxWidth().height(frame.height - 84.dp)) {
         Box(Modifier.fillMaxWidth(), Alignment.Center) {
-            Card(s, unit, Modifier.drawWithContent {
+            // El filete separa la imagen de la página sin salir en ella.
+            Card(s, unit, Modifier.border(1.dp, colors.outlineVariant).drawWithContent {
                 layer.record { this@drawWithContent.drawContent() }
                 drawLayer(layer)
             })
@@ -93,17 +93,14 @@ private fun Card(s: WeekSummary, unit: WeightUnit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
         Box(modifier.requiredSize(288.dp, 512.dp).background(colors.background)) {
-            Box(Modifier.fillMaxWidth().height(300.dp).clip(BlockShape(bottomEnd = 60.dp)).background(gym.obi)) {
+            Box(Modifier.fillMaxWidth().height(280.dp).background(gym.obi)) {
                 Text(weekRangeShort(s.start), Modifier.padding(14.dp), color = gym.onObi, style = body(14, 20, bold = true))
-                Box(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 48.dp, bottom = 66.dp), Alignment.BottomStart) {
+                Box(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 48.dp, bottom = 20.dp), Alignment.BottomStart) {
                     FitText(coverTitle(s.kind), condensed(94, 78), color = gym.onObi, maxLines = 2)
                 }
             }
-            Box(
-                Modifier.offset(y = 245.dp).fillMaxWidth().height(267.dp).clip(BlockShape(topStart = 60.dp))
-                    .background(colors.surfaceContainerHigh)
-            ) {
-                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 66.dp)) {
+            Box(Modifier.offset(y = 280.dp).fillMaxWidth().height(232.dp)) {
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp)) {
                     shareFigures(s, unit).forEach { figure ->
                         Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Display(figure.value, condensed(46, 46), Modifier.alignByBaseline(), color = colors.onSurface)

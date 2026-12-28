@@ -1,5 +1,8 @@
 package dev.appgym.ui.settings
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
@@ -11,12 +14,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
@@ -27,15 +31,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -46,9 +51,10 @@ import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ThemeMode
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Level
+import dev.appgym.domain.Physique
 import dev.appgym.domain.UserGoal
 import dev.appgym.domain.WeightUnit
-import dev.appgym.ui.components.ChipRow
+import dev.appgym.ui.components.AppDialog
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Panel
@@ -57,6 +63,8 @@ import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.SwitchRow
+import dev.appgym.ui.components.ruleBottom
+import dev.appgym.ui.theme.gym
 import dev.appgym.ui.theme.swatchColor
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -94,6 +102,7 @@ internal fun SettingsScreen(onBack: () -> Unit) {
             item {
                 SectionTitle("Apariencia")
                 Choice("Tema", ThemeMode.entries, s.theme, { it.label }) { v -> change { it.copy(theme = v) } }
+                Choice("Figura", Physique.entries, s.physique ?: Physique.MAN, { it.label }) { v -> change { it.copy(physique = v) } }
                 AccentPicker(s.accent) { v -> change { it.copy(accent = v) } }
             }
             item {
@@ -134,7 +143,7 @@ internal fun SettingsScreen(onBack: () -> Unit) {
             item {
                 SectionTitle("Discos")
                 Column(Modifier.padding(horizontal = Gutter).padding(bottom = 4.dp)) {
-                    Text("Discos de tu gimnasio", style = MaterialTheme.typography.titleSmall)
+                    Text("Discos de tu gimnasio", style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Con estos se hacen los dibujos de los ejercicios y la calculadora.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -149,7 +158,12 @@ internal fun SettingsScreen(onBack: () -> Unit) {
                 RestKind.entries.forEach { kind ->
                     ListRow(
                         kind.label,
-                        trailing = { Text(Fmt.clock(kind.read(s).toLong()), style = MaterialTheme.typography.headlineSmall) },
+                        trailing = {
+                            Text(
+                                Fmt.clock(kind.read(s).toLong()),
+                                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                            )
+                        },
                         onClick = { editing = kind },
                     )
                 }
@@ -172,59 +186,99 @@ internal fun SettingsScreen(onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccentPicker(current: AppAccent, onPick: (AppAccent) -> Unit) {
     val options = remember {
         if (Build.VERSION.SDK_INT >= 31) AppAccent.entries else AppAccent.entries.filter { it != AppAccent.DYNAMIC }
     }
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(horizontal = Gutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Color · ${current.label}", style = MaterialTheme.typography.titleSmall)
+    Column(
+        Modifier.ruleBottom(colors.outlineVariant, Gutter).padding(horizontal = Gutter, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Color · ${current.label}", style = MaterialTheme.typography.titleMedium)
         Text(
             "Cambia el acento de la app y el icono del lanzador.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            options.forEach { accent ->
-                val active = accent == current
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .clickable(role = Role.RadioButton) { onPick(accent) }
-                        .semantics {
-                            contentDescription = accent.label
-                            selected = active
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val ring = if (active) Modifier.border(2.dp, colors.onBackground, CircleShape).padding(4.dp) else Modifier
-                    Box(
-                        Modifier
-                            .size(34.dp)
-                            .then(ring)
-                            .clip(CircleShape)
-                            .background(if (accent == AppAccent.DYNAMIC) colors.surfaceContainerHigh else accent.swatchColor())
-                            .border(1.dp, colors.outlineVariant, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (accent == AppAccent.DYNAMIC) {
-                            Icon(Icons.Outlined.Wallpaper, null, Modifier.size(16.dp), tint = colors.onSurface)
+        // Muestras contiguas; la elegida, con marco de tinta.
+        Column {
+            options.chunked(5).forEach { row ->
+                Row {
+                    row.forEach { accent ->
+                        val active = accent == current
+                        Box(
+                            Modifier
+                                .weight(1f).height(52.dp)
+                                .background(if (accent == AppAccent.DYNAMIC) colors.surfaceContainerHigh else accent.swatchColor())
+                                .then(if (active) Modifier.border(4.dp, MaterialTheme.gym.ink) else Modifier)
+                                .clickable(role = Role.RadioButton) { onPick(accent) }
+                                .semantics {
+                                    contentDescription = accent.label
+                                    selected = active
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (accent == AppAccent.DYNAMIC) {
+                                Icon(Icons.Outlined.Wallpaper, null, Modifier.size(20.dp), tint = colors.onSurface)
+                            }
                         }
                     }
+                    repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
     }
 }
 
-/** Opciones excluyentes. Si el valor guardado no está entre las habituales, se muestra igualmente. */
+/** Opciones excluyentes: la fila enseña la elegida y las demás se eligen en un diálogo. */
 @Composable
 private fun <T : Any> Choice(title: String, options: List<T>, value: T?, label: (T) -> String, onPick: (T) -> Unit) {
-    Column(Modifier.padding(vertical = 6.dp)) {
-        Text(title, Modifier.padding(horizontal = Gutter), style = MaterialTheme.typography.titleSmall)
-        ChipRow(if (value == null || value in options) options else options + value, { it == value }, label, onPick)
+    var open by rememberSaveable { mutableStateOf(false) }
+    ListRow(
+        title,
+        trailing = {
+            Text(
+                value?.let(label) ?: "—",
+                Modifier.widthIn(max = 180.dp),
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        onClick = { open = true },
+    )
+    if (open) AppDialog(
+        onDismissRequest = { open = false },
+        title = title,
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { option ->
+                    val active = option == value
+                    ListRow(
+                        label(option),
+                        Modifier.selectable(active, role = Role.RadioButton) {
+                            onPick(option)
+                            open = false
+                        },
+                        trailing = { Mark(active) },
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton({ open = false }) { Text("Cancelar") } },
+    )
+}
+
+/** Marca cuadrada de la opción elegida; el estado lo anuncia la fila. */
+@Composable
+private fun Mark(selected: Boolean) {
+    Box(
+        Modifier.size(20.dp).border(1.dp, if (selected) MaterialTheme.gym.ink else MaterialTheme.colorScheme.outline),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Box(Modifier.size(12.dp).background(MaterialTheme.gym.ink))
     }
 }
 

@@ -1,31 +1,27 @@
 package dev.appgym.ui.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import dev.appgym.ui.components.BigFigure
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,11 +31,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +48,11 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import dev.appgym.App
 import dev.appgym.app
 import dev.appgym.data.db.DayFull
+import dev.appgym.data.db.Exercise
+import dev.appgym.data.db.PlanExerciseFull
 import dev.appgym.data.db.Workout
+import dev.appgym.data.db.WorkoutExerciseFull
+import dev.appgym.domain.Calc
 import dev.appgym.domain.DoneRef
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Muscle
@@ -66,43 +64,47 @@ import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.bySeries
 import dev.appgym.domain.isWork
 import dev.appgym.domain.muscleSets
+import dev.appgym.domain.planKey
+import dev.appgym.domain.seriesCount
 import dev.appgym.domain.suggestedDay
 import dev.appgym.domain.totals
+import dev.appgym.domain.workoutKey
+import dev.appgym.ui.components.CartelPoster
 import dev.appgym.ui.components.ChipRow
+import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.LocalRailInset
-import dev.appgym.ui.components.MuscleMap
-import dev.appgym.ui.components.Panel
-import dev.appgym.ui.components.Seam
+import dev.appgym.ui.components.PosterArt
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.SectionTitle
-import dev.appgym.ui.components.Stat
+import dev.appgym.ui.components.SquareIconButton
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.heaviestWeight
+import dev.appgym.ui.components.illustrations
+import dev.appgym.ui.components.photo
+import dev.appgym.ui.components.state
+import dev.appgym.ui.figure.FigureEngine
+import dev.appgym.ui.figure.MuscleBars
+import dev.appgym.ui.figure.MuscleZone
 import dev.appgym.ui.health.HealthStrip
 import dev.appgym.ui.health.hasData
-import dev.appgym.ui.components.state
+import dev.appgym.ui.nav.DayRoute
 import dev.appgym.ui.nav.HealthRoute
+import dev.appgym.ui.nav.HomeRoute
 import dev.appgym.ui.nav.ProgramsRoute
 import dev.appgym.ui.nav.StartWorkoutRoute
-import dev.appgym.ui.nav.HomeRoute
 import dev.appgym.ui.nav.StatisticsRoute
 import dev.appgym.ui.nav.SurveyRoute
 import dev.appgym.ui.nav.WeekRoute
 import dev.appgym.ui.nav.WorkoutRoute
-import dev.appgym.ui.theme.SlantBottomShape
-import dev.appgym.ui.theme.SlantLeftShape
-import dev.appgym.ui.theme.SlantParallelogramShape
-import dev.appgym.ui.theme.SlantRightShape
-import dev.appgym.ui.theme.SlantTopShape
-import dev.appgym.ui.theme.gym
-import dev.appgym.ui.theme.overlapSlantStart
-import dev.appgym.ui.theme.overlapSlantTop
 import dev.appgym.ui.week.WeekBanner
 import dev.appgym.ui.workout.rememberNow
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,10 +122,13 @@ private class Suggestion(val program: String, val day: DayFull)
 
 private class HomeData(
     val active: Workout?,
+    /** Los ejercicios del entreno en curso, para la portada. */
+    val activeRows: List<WorkoutExerciseFull>,
     val suggestion: Suggestion?,
     val days: Map<LocalDate, List<WorkoutItem>>,
     val unit: WeightUnit,
     val firstDay: Int,
+    val restSec: Int,
 )
 
 private class PeriodData(
@@ -159,7 +164,7 @@ private class HomeVm(private val app: App) : ViewModel() {
         if (start == null) flowOf(null) else app.week.summary(start)
     }.state(null)
 
-    val state = combine(log, app.db.programs().all(), app.settings.state) { (items, _), programs, settings ->
+    val state = combine(log, app.db.programs().all(), app.db.workouts().active(), app.settings.state) { (items, _), programs, active, settings ->
         val done = items.filter { it.workout.status == WorkoutStatus.DONE }
         val dayId = suggestedDay(
             programs.map { p -> PlanRef(p.program.id, p.days.map { it.day.id }) },
@@ -167,12 +172,14 @@ private class HomeVm(private val app: App) : ViewModel() {
         )
         HomeData(
             active = items.firstOrNull { it.workout.status == WorkoutStatus.ACTIVE }?.workout,
+            activeRows = active?.exercises.orEmpty(),
             suggestion = programs.firstNotNullOfOrNull { p ->
                 p.days.firstOrNull { it.day.id == dayId }?.let { Suggestion(p.program.name, it) }
             },
             days = items.groupBy { it.session.date },
             unit = settings.weightUnit,
             firstDay = settings.firstDayOfWeek,
+            restSec = settings.restWorkSec,
         )
     }.flowOn(Dispatchers.Default).state(null)
 
@@ -203,7 +210,8 @@ internal fun HomeScreen(nav: NavController) {
         vm.refreshHealth()
         onPauseOrDispose {}
     }
-    val week = LocalContext.current.app.week
+    val context = LocalContext.current
+    val week = context.app.week
     val surveyDone by week.surveyDone.collectAsStateWithLifecycle()
     var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     var selected by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
@@ -220,29 +228,22 @@ internal fun HomeScreen(nav: NavController) {
     val data = state ?: return Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { Loading() }
     val date = LocalDate.ofEpochDay(selected)
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(Seam),
-        ) {
-            item { HeroPoster(data) }
+    LaunchedEffect(Unit) { FigureEngine.warm(context.app) }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { Today(nav, data) }
             lastWeek?.takeIf { data.active == null }?.let { s ->
                 item { WeekBanner(s, { nav.navigate(WeekRoute(s.start.toEpochDay())) }) { week.markSeen(s.start) } }
-            }
-            item {
-                WeekStrip(date, data.firstDay, data.days) {
-                    selected = it.toEpochDay()
-                    month = YearMonth.from(it).toString()
-                }
             }
             health?.takeIf { it.hasData }?.let { glance ->
                 item { HealthStrip(glance, data.unit) { nav.navigate(HealthRoute) } }
             }
             summary?.let { s ->
                 item { SectionTitle("Resumen", action = "Estadísticas") { nav.navigate(StatisticsRoute) } }
-                item { ChipRow(Period.entries, { it == s.period }, { it.label }, { vm.period.value = it }) }
+                item { ChipRow(Period.entries, { it == s.period }, { it.label }, { vm.period.value = it }, Modifier.padding(bottom = 8.dp)) }
                 item { SummaryPanel(s, data.unit) }
+                item { SectionTitle("Músculos") }
                 item { MusclePanel(s.muscles) }
             }
             item {
@@ -259,307 +260,207 @@ internal fun HomeScreen(nav: NavController) {
             item { SelectedDayBar(nav, date) }
             items(data.days[date].orEmpty(), key = { it.workout.id }) { WorkoutRow(nav, it, data.unit) }
         }
-        HomeActionDock(nav, data)
+        Box(
+            Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.background)
+        )
     }
 }
 
-/** Portada a sangre en color obi con corte diagonal y lista de ejercicios debajo. */
+/** Qué toca hoy: el dibujo, el título, lo que lo acompaña y los botones. */
 @Composable
-private fun HeroPoster(data: HomeData) {
-    val gym = MaterialTheme.gym
+private fun Today(nav: NavController, data: HomeData) {
     val colors = MaterialTheme.colorScheme
-    val rail = LocalRailInset.current
+    val type = MaterialTheme.typography
     val active = data.active
     val suggestion = data.suggestion
+    val top = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
 
     Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(SlantBottomShape())
-                .background(gym.obi)
-                .statusBarsPadding()
-                .padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 52.dp),
-        ) {
+        when {
+            active != null -> {
+                // Primero lo que queda por hacer; con todo hecho, cualquiera sirve de portada.
+                val entries = data.activeRows.sortedBy { it.isDone }
+                    .map { CoverEntry(it.exercise, workoutKey(it.entry.id), it.sets.mapNotNull { s -> s.weightKg }.maxOrNull()) }
+                CartelPoster(active.name, posterArt(entries), top = top)
+            }
+            suggestion != null -> CartelPoster(
+                suggestion.day.day.name,
+                posterArt(suggestion.day.exercises.map { CoverEntry(it.exercise, planKey(it.plan.id), null) }),
+                Modifier.clickable(onClickLabel = "Ver el día") { nav.navigate(DayRoute(suggestion.day.day.id)) },
+                top = top,
+            )
+            else -> CartelPoster("Prepara tu rutina", null, top = top)
+        }
+        Column(Modifier.padding(start = Gutter, end = Gutter, top = 16.dp)) {
             when {
                 active != null -> {
                     val now by rememberNow(1000)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Entreno en curso", style = MaterialTheme.typography.labelLarge, color = gym.onObi)
-                        Text(
-                            active.name,
-                            style = MaterialTheme.typography.displayMedium,
-                            color = gym.onObi,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(Fmt.clock((now - active.startedAt) / 1000), style = MaterialTheme.typography.displayLarge, color = gym.onObi)
-                    }
+                    Text("Entreno en curso", style = type.titleSmall)
+                    Text(
+                        Fmt.clock((now - active.startedAt) / 1000),
+                        Modifier.padding(top = 4.dp),
+                        style = type.displaySmall.copy(fontFeatureSettings = "tnum"),
+                    )
                 }
                 suggestion != null -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "Siguiente · ${suggestion.program}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = gym.onObi,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            suggestion.day.day.name,
-                            style = MaterialTheme.typography.displayLarge,
-                            color = gym.onObi,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        "Siguiente · ${suggestion.program}",
+                        style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(dayDetail(suggestion.day.exercises, data.restSec), style = type.bodySmall, color = colors.onSurfaceVariant)
+                }
+                else -> Text(
+                    "Crea una rutina o elige una plantilla y aquí verás qué toca cada día.",
+                    style = type.bodyMedium, color = colors.onSurfaceVariant,
+                )
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(top = 12.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when {
+                active != null -> InkButton("Seguir", { nav.navigate(WorkoutRoute(active.id)) }, Modifier.weight(1f))
+                suggestion != null -> {
+                    InkButton("Empezar", { nav.navigate(StartWorkoutRoute(suggestion.day.day.id)) }, Modifier.weight(1f))
+                    GhostButton(
+                        "Otro", { nav.navigate(StartWorkoutRoute()) },
+                        Modifier.width(100.dp).semantics { contentDescription = "Otro entreno" },
+                    )
                 }
                 else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Prepara tu rutina", style = MaterialTheme.typography.displayMedium, color = gym.onObi)
-                        Text(
-                            "Crea una rutina o elige una plantilla y aquí verás qué toca cada día.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = gym.onObi,
-                        )
-                    }
-                }
-            }
-        }
-        if (active == null && suggestion != null) {
-            val exercises = suggestion.day.exercises
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .overlapSlantTop(Seam)
-                    .clip(SlantTopShape())
-                    .background(colors.surfaceContainerLow)
-                    .padding(start = Gutter, end = Gutter + rail, top = 44.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (exercises.isEmpty()) {
-                    Text(
-                        "Este día aún no tiene ejercicios",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                } else {
-                    exercises.take(6).forEach { plan ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                plan.exercise.name,
-                                Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (plan.plan.target.isNotBlank()) {
-                                Text(
-                                    plan.plan.target,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = colors.onSurfaceVariant,
-                                    maxLines = 1,
-                                )
-                            }
+                    InkButton("Ver rutinas", {
+                        nav.navigate(ProgramsRoute) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                    }
-                    if (exercises.size > 6) {
-                        Text(
-                            "y ${exercises.size - 6} más",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
+                    }, Modifier.weight(1f))
+                    GhostButton(
+                        "Libre", { nav.navigate(StartWorkoutRoute()) },
+                        Modifier.width(100.dp).semantics { contentDescription = "Entreno libre" },
+                    )
                 }
             }
         }
+        Rule()
     }
 }
 
-/** Barra inferior fija de Inicio: acción principal + icono diagonal para elegir otro entreno. */
-@Composable
-private fun HomeActionDock(nav: NavController, data: HomeData) {
-    val colors = MaterialTheme.colorScheme
-    val gym = MaterialTheme.gym
-    val active = data.active
-    val suggestion = data.suggestion
+/** Lo que se tarda en hacer una serie, sin contar el descanso. */
+private const val SET_SECONDS = 40
 
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.background)
-            .navigationBarsPadding()
-            .padding(top = Seam)
-            .height(61.dp),
-    ) {
-        when {
-            active != null -> {
-                DockPrimary("Continuar", Modifier.fillMaxSize()) { nav.navigate(WorkoutRoute(active.id)) }
-            }
-            suggestion != null -> {
-                DockPrimary(
-                    "Empezar",
-                    Modifier.weight(1f).fillMaxHeight().clip(SlantRightShape()),
-                ) { nav.navigate(StartWorkoutRoute(suggestion.day.day.id)) }
-                Box(
-                    Modifier
-                        .width(84.dp)
-                        .fillMaxHeight()
-                        .overlapSlantStart(10.dp)
-                        .clip(SlantLeftShape())
-                        .background(colors.surfaceContainerHigh)
-                        .clickable(role = Role.Button) { nav.navigate(StartWorkoutRoute()) }
-                        .padding(start = 10.dp)
-                        .semantics { contentDescription = "Otro entreno" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(24.dp), tint = colors.onSurface)
-                }
-            }
-            else -> {
-                DockPrimary(
-                    "Ver rutinas",
-                    Modifier.weight(1f).fillMaxHeight().clip(SlantRightShape()),
-                ) {
-                    nav.navigate(ProgramsRoute) {
-                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                }
-                Box(
-                    Modifier
-                        .width(84.dp)
-                        .fillMaxHeight()
-                        .overlapSlantStart(10.dp)
-                        .clip(SlantLeftShape())
-                        .background(colors.surfaceContainerHigh)
-                        .clickable(role = Role.Button) { nav.navigate(StartWorkoutRoute()) }
-                        .padding(start = 10.dp)
-                        .semantics { contentDescription = "Entreno libre" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Outlined.Add, null, Modifier.size(24.dp), tint = colors.onSurface)
-                }
-            }
-        }
-    }
+/** Ejercicios, series y lo que se viene a tardar, a cinco minutos. */
+private fun dayDetail(exercises: List<PlanExerciseFull>, restSec: Int): String {
+    if (exercises.isEmpty()) return "Este día aún no tiene ejercicios"
+    val sets = exercises.associateWith { Calc.targetSets(it.plan.target) ?: 3 }
+    val seconds = sets.entries.sumOf { (e, n) -> n * (SET_SECONDS + (e.plan.rests.work ?: restSec)) }
+    val total = sets.values.sum()
+    return listOf(
+        if (exercises.size == 1) "1 ejercicio" else "${exercises.size} ejercicios",
+        if (total == 1) "1 serie" else "$total series",
+        "unos ${((seconds / 300.0).roundToInt() * 5).coerceAtLeast(5)} min",
+    ).joinToString(" · ")
 }
 
+private val WorkoutExerciseFull.isDone: Boolean
+    get() = entry.finishedAt != null || Calc.targetSets(entry.target)?.let { sets.seriesCount() >= it } == true
+
+/** Un ejercicio que puede ilustrar la portada. [weightKg]: el de los discos; sin él, el de la serie más pesada. */
+private class CoverEntry(val exercise: Exercise, val key: String, val weightKg: Double?)
+
+/** El primer ejercicio con dibujo; si ninguno tiene, el primero con foto. */
 @Composable
-private fun DockPrimary(text: String, modifier: Modifier, onClick: () -> Unit) {
-    val gym = MaterialTheme.gym
-    Row(
-        modifier
-            .background(gym.ink)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(end = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.PlayArrow, null, Modifier.size(22.dp), tint = gym.onInk)
-        Text(text, style = MaterialTheme.typography.headlineMedium, color = gym.onInk)
+private fun posterArt(entries: List<CoverEntry>): PosterArt? {
+    val art = illustrations()
+    val drawn = entries.firstNotNullOfOrNull { e ->
+        if (art.photo(e.exercise, e.key) != null) null
+        else art.resolve(e.exercise.id, e.exercise.catalogKey, e.key)?.let { e to it }
     }
+    if (drawn == null) return entries.firstNotNullOfOrNull { art.photo(it.exercise, it.key) }?.let { PosterArt(photo = it) }
+    val (entry, id) = drawn
+    return PosterArt(id, weightKg = entry.weightKg ?: heaviestWeight(entry.exercise.id), barKg = entry.exercise.barKg)
 }
 
 @Composable
 private fun SelectedDayBar(nav: NavController, date: LocalDate) {
-    val colors = MaterialTheme.colorScheme
-    val gym = MaterialTheme.gym
-    val rail = LocalRailInset.current
     val today = LocalDate.now()
     val addLabel = when {
         date < today -> "Apuntar entreno"
         date > today -> "Planificar entreno"
         else -> "Añadir entreno"
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.surfaceContainerLow)
-            .padding(start = Gutter, end = Gutter + rail, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            Fmt.date(Fmt.startOfDay(date), "EEE d MMM").replaceFirstChar { it.uppercase(Fmt.locale) },
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineSmall,
-            color = colors.onSurfaceVariant,
-        )
-        Box(
-            Modifier
-                .size(width = 54.dp, height = 48.dp)
-                .clip(SlantParallelogramShape(0.18f))
-                .background(gym.obi)
-                .clickable(role = Role.Button) {
-                    val at = date.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    nav.navigate(StartWorkoutRoute(dateMillis = at))
-                }
-                .semantics { contentDescription = addLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Add, null, Modifier.size(22.dp), tint = gym.onObi)
-        }
-    }
+    SectionTitle(
+        Fmt.date(Fmt.startOfDay(date), "EEE d MMM").replaceFirstChar { it.uppercase(Fmt.locale) },
+        trailing = {
+            SquareIconButton(Icons.Outlined.Add, addLabel, {
+                val at = date.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                nav.navigate(StartWorkoutRoute(dateMillis = at))
+            })
+        },
+    )
 }
 
+/** Cuatro cifras en cuadrícula, separadas por filetes. */
 @Composable
 private fun SummaryPanel(data: PeriodData, unit: WeightUnit) {
     val now = data.now
     val before = data.before
-    val colors = MaterialTheme.colorScheme
-    Panel {
-        Row(Modifier.fillMaxWidth()) {
+    Column {
+        Rule()
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Compared("${now.workouts}", "Entrenos", before?.let { "${it.workouts}" }, Modifier.weight(1f))
+            VerticalRule()
             Compared("${now.sets}", "Series", before?.let { "${it.sets}" }, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth()) {
+        Rule()
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Compared(Fmt.volume(now.volumeKg, unit), "Volumen", before?.let { Fmt.volume(it.volumeKg, unit) }, Modifier.weight(1f))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Schedule, "Tiempo", Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-                    Text(Fmt.duration(now.durationSec), style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-                }
-                if (before != null) Text(
-                    "Antes ${Fmt.duration(before.durationSec)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                )
-            }
+            VerticalRule()
+            Compared(Fmt.duration(now.durationSec), "Tiempo", before?.let { Fmt.duration(it.durationSec) }, Modifier.weight(1f))
         }
+        Rule()
         if (before != null) Text(
             "Antes: el tramo anterior de la misma duración",
-            Modifier.padding(top = 10.dp),
+            Modifier.padding(horizontal = Gutter, vertical = 8.dp),
             style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun Compared(value: String, label: String, before: String?, modifier: Modifier) {
-    Column(modifier) {
-        Stat(value, label)
-        if (before != null) Text("Antes $before", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+private fun VerticalRule() {
+    Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
 }
 
 @Composable
-private fun MusclePanel(sets: Map<Muscle, Double>) {
-    val max = sets.values.maxOrNull()
-    Panel {
-        MuscleMap(sets.mapValues { (it.value / (max ?: 1.0)).toFloat() }, Modifier.padding(horizontal = 16.dp))
-        if (max == null) Text(
-            "Sin series en este periodo. Registra un entreno para ver qué músculos trabajas.",
-            Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.bodyMedium,
+private fun Compared(value: String, label: String, before: String?, modifier: Modifier) {
+    Column(modifier.padding(horizontal = Gutter, vertical = 12.dp).semantics(mergeDescendants = true) {}) {
+        BigFigure(value)
+        Text(
+            if (before == null) label else "$label · antes $before",
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        ) else Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(Gutter)) {
-            sets.entries.sortedByDescending { it.value }.take(3).forEach { (muscle, n) ->
-                Stat(Fmt.num(n, 1), muscle.label, Modifier.weight(1f))
-            }
-        }
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** La figura del periodo y los músculos con más series. */
+@Composable
+private fun MusclePanel(sets: Map<Muscle, Double>) {
+    if (sets.values.none { it > 0 }) return Text(
+        "Sin series en este periodo. Registra un entreno para ver qué músculos trabajas.",
+        Modifier.padding(horizontal = Gutter),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Column {
+        MuscleZone(sets)
+        MuscleBars(sets, Modifier.padding(top = 4.dp), limit = 5)
     }
 }

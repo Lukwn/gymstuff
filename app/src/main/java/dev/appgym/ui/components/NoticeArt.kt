@@ -53,7 +53,8 @@ private suspend fun draw(app: App, exercise: Exercise, entryId: Long, weightKg: 
     val side = sizePx * 2
     val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.drawColor(if (night) 0xFF2E2E32.toInt() else 0xFFE6E6E8.toInt())
+    // El gris neutro de las insignias: fuera de la app no hay tema de Compose.
+    canvas.drawColor(if (night) 0xFF232323.toInt() else 0xFFE2E2E2.toInt())
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     if (photo != null) {

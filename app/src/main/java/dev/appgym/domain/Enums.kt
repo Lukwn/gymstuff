@@ -51,6 +51,9 @@ enum class Force(val label: String) { PUSH("Empuje"), PULL("Tirón"), STATIC("Es
 
 enum class Level(val label: String) { BEGINNER("Principiante"), INTERMEDIATE("Intermedio"), EXPERT("Avanzado") }
 
+/** Cuerpo de la figura que enseña los músculos. */
+enum class Physique(val label: String) { MAN("Hombre"), WOMAN("Mujer") }
+
 /** Lo que busca quien entrena: decide qué enseña el resumen semanal. */
 enum class UserGoal(val label: String) {
     STRENGTH("Fuerza"),

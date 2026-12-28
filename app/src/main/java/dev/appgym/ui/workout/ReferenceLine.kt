@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,11 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.appgym.App
@@ -46,6 +39,7 @@ import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.isWork
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.library.FieldSheet
 import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.Dispatchers
@@ -57,21 +51,23 @@ import kotlinx.coroutines.flow.flowOn
 internal fun ReferenceLine(reference: Reference, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Elegir sesión", onClick = onClick)
-            .padding(horizontal = Gutter),
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable(role = Role.Button, onClickLabel = "Elegir sesión", onClick = onClick)
+            .ruleBottom(colors.outlineVariant)
+            .padding(horizontal = Gutter, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = colors.onSurfaceVariant)) { append("Comparando con: ") }
-                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.SemiBold)) {
-                    append("${Fmt.day(reference.session.startedAt)} · ${reference.session.name}")
-                }
-            },
-            Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            "Frente al ${Fmt.day(reference.session.startedAt)}",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Icon(Icons.Outlined.ArrowDropDown, null)
+        Text("Cambiar", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
 }
 
@@ -106,11 +102,7 @@ internal fun ReferenceSheet(
         if (days.size > 1) ChipRow(
             listOf(null to "Todos") + days, { it.first == day }, { it.second }, { day = it.first }, Modifier.padding(bottom = 8.dp),
         )
-        LazyColumn(
-            Modifier.weight(1f, fill = false),
-            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             if (automatic != null) item(key = "automatica") {
                 SessionRow("Automática", "La última vez: ${Fmt.day(automatic.startedAt)} · ${automatic.name}", !reference.chosen) { pick(null) }
             }
@@ -134,12 +126,13 @@ private fun SessionRow(title: String, detail: String, selected: Boolean, onClick
     val gym = MaterialTheme.gym
     val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxWidth().background(if (selected) gym.obi else colors.surfaceContainerLow)
+        Modifier.fillMaxWidth().background(if (selected) gym.ink else colors.background)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .ruleBottom(colors.outlineVariant)
             .heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 8.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = if (selected) gym.onObi else colors.onSurface)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = if (selected) gym.onObi else colors.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = if (selected) gym.onInk else colors.onSurface)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = if (selected) gym.onInk else colors.onSurfaceVariant)
     }
 }

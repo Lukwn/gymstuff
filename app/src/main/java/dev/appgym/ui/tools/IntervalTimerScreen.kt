@@ -3,6 +3,7 @@ package dev.appgym.ui.tools
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,25 +11,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -38,12 +42,18 @@ import dev.appgym.domain.Fmt
 import dev.appgym.domain.IntervalConfig
 import dev.appgym.domain.Phase
 import dev.appgym.domain.PhaseKind
+import dev.appgym.ui.components.BigNumber
+import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.NumberStepper
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
-import dev.appgym.ui.components.Stat
+import dev.appgym.ui.components.Segments
+import dev.appgym.ui.components.ruleTop
+import dev.appgym.ui.theme.gym
+import dev.appgym.ui.week.StatusIcons
 import dev.appgym.ui.workout.KeepScreenOn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -141,15 +151,22 @@ private fun Setup(nav: NavController) {
         onBack = { nav.popBackStack() },
         subtitle = "Tabata y series por tiempo",
         bottomBar = {
-            Button(
+            InkButton(
+                "Empezar",
                 onClick = { Session.start(context, config) },
                 enabled = config.work > 0 && config.rounds > 0,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
-            ) { Text("Empezar") }
+                modifier = Modifier.fillMaxWidth().ruleTop(MaterialTheme.colorScheme.outlineVariant)
+                    .navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
+            )
         },
     ) { padding ->
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Panel { Stat(Fmt.clock(config.totalSeconds.toLong()), "Tiempo total") } }
+        LazyColumn(contentPadding = padding) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 8.dp, bottom = 20.dp)) {
+                    BigNumber(Fmt.clock(config.totalSeconds.toLong()))
+                    Text("Tiempo total", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium)
+                }
+            }
             item { Setting("Preparación (s)", config.prepare, 5, 0..600) { change(config.copy(prepare = it)) } }
             item { Setting("Trabajo (s)", config.work, 5, 0..3600) { change(config.copy(work = it)) } }
             item { Setting("Descanso (s)", config.rest, 5, 0..3600) { change(config.copy(rest = it)) } }
@@ -169,6 +186,7 @@ private fun Setting(label: String, value: Int, step: Int, range: IntRange, onCha
     }
 }
 
+/** En marcha ocupa la pantalla entera: el trabajo, en el acento, se distingue de lejos sin leer. */
 @Composable
 private fun Running(nav: NavController) {
     val context = LocalContext.current
@@ -179,58 +197,71 @@ private fun Running(nav: NavController) {
     val total = phases.sumOf { it.seconds }
     val rounds = phases.last().round
     val colors = MaterialTheme.colorScheme
-    val (background, foreground) = when (at?.phase?.kind) {
-        PhaseKind.PREPARE -> colors.secondaryContainer to colors.onSecondaryContainer
-        PhaseKind.WORK -> colors.primaryContainer to colors.onPrimaryContainer
-        PhaseKind.REST -> colors.tertiaryContainer to colors.onTertiaryContainer
-        null -> colors.surfaceContainerHigh to colors.onSurface
+    val gym = MaterialTheme.gym
+    val work = at?.phase?.kind == PhaseKind.WORK
+    val foreground = if (work) gym.onObi else colors.onBackground
+    val done = when {
+        at == null -> rounds
+        at.phase.kind == PhaseKind.PREPARE -> 0
+        else -> at.phase.round
     }
 
-    Screen("Intervalos", onBack = { nav.popBackStack() }) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).background(background)
-                .verticalScroll(rememberScrollState()).padding(Gutter),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                at?.phase?.kind?.label ?: "Terminado",
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = foreground,
-                style = MaterialTheme.typography.headlineLarge,
-            )
-            Text(
-                Fmt.clock(at?.secondsLeft ?: total.toLong()),
-                color = foreground,
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 120.sp, lineHeight = 128.sp),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-            Text(
-                if (at != null) "Ronda ${at.phase.round} de $rounds" else "Tiempo total",
-                color = foreground,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            if (at != null) Text(
-                "Quedan ${Fmt.clock((total * 1000L - elapsed + 999) / 1000)}",
-                color = foreground,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            if (at != null) {
-                Button(
-                    { if (timing.running) timing.pause() else timing.start() },
-                    Modifier.fillMaxWidth().padding(top = 32.dp).heightIn(min = 56.dp),
-                ) { Text(if (timing.running) "Pausar" else "Seguir") }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(Session::skip, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Saltar fase") }
-                    GhostButton("Terminar", Session::stop, Modifier.weight(1f).heightIn(min = 48.dp), foreground)
+    StatusIcons(foreground)
+    CompositionLocalProvider(LocalContentColor provides foreground) {
+        Column(Modifier.fillMaxSize().background(if (work) gym.obi else colors.background).safeDrawingPadding()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                // Apaisado o con letra grande no cabe: se desplaza, y los botones siguen a mano.
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column {
+                        IconButton({ nav.popBackStack() }, Modifier.padding(start = 4.dp)) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver")
+                        }
+                        BigTitle(
+                            at?.phase?.kind?.label ?: "Terminado",
+                            Modifier.padding(horizontal = Gutter).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                            maxHeight = 72.dp,
+                        )
+                        Text(
+                            if (at != null) "Ronda ${at.phase.round} de $rounds" else "Tiempo total",
+                            Modifier.padding(horizontal = Gutter, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    BigClock(
+                        Fmt.clock(at?.secondsLeft ?: total.toLong()), 260.sp,
+                        Modifier.padding(horizontal = Gutter, vertical = 8.dp), color = foreground,
+                    )
+                    Column(Modifier.padding(horizontal = Gutter, vertical = 16.dp)) {
+                        Segments(done, rounds, color = foreground)
+                        if (at != null) Text(
+                            "Quedan ${Fmt.clock((total * 1000L - elapsed + 999) / 1000)}",
+                            Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                        )
+                    }
                 }
-            } else {
-                Button(
-                    { Session.start(context, loadConfig(context)) },
-                    Modifier.fillMaxWidth().padding(top = 32.dp).heightIn(min = 56.dp),
-                ) { Text("Repetir") }
-                GhostButton("Cerrar", Session::stop, Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), foreground)
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (at != null) {
+                    GhostButton(
+                        if (timing.running) "Pausar" else "Seguir",
+                        { if (timing.running) timing.pause() else timing.start() },
+                        Modifier.fillMaxWidth(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GhostButton("Terminar", Session::stop, Modifier.weight(1f))
+                        GhostButton("Saltar", Session::skip, Modifier.weight(1f))
+                    }
+                } else {
+                    InkButton("Repetir", { Session.start(context, loadConfig(context)) }, Modifier.fillMaxWidth())
+                    GhostButton("Cerrar", Session::stop, Modifier.fillMaxWidth())
+                }
             }
         }
     }

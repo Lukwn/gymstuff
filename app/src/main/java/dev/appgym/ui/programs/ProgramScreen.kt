@@ -1,21 +1,21 @@
 package dev.appgym.ui.programs
 
 import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.EventNote
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.automirrored.outlined.EventNote
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +31,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,18 +41,23 @@ import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.DayFull
 import dev.appgym.data.repo.ProgramRepo
+import dev.appgym.domain.Calc
+import dev.appgym.domain.planKey
+import dev.appgym.ui.components.AppDialog
+import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.OverflowMenu
-import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Screen
-import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
+import dev.appgym.ui.home.seriesText
 import dev.appgym.ui.nav.DayRoute
 import dev.appgym.ui.nav.MuscleAnalysisRoute
 import dev.appgym.ui.nav.ProgramEditRoute
@@ -79,10 +87,26 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
     val data = full ?: return Screen("Rutina", onBack = { nav.popBackStack() }) { Loading() }
     val program = data.program
 
+    fun share() {
+        scope.launch {
+            try {
+                val file = vm.repo.export(id)
+                if (file == null) shareError = "No se ha podido crear el fichero."
+                else if (!context.share(ShareRequest(file, "application/json"))) {
+                    shareError = "No hay ninguna app que acepte este fichero."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ProgramScreen", "No se pudo exportar la rutina", e)
+                shareError = "No se ha podido crear el fichero."
+            }
+        }
+    }
+
     Screen(
-        program.name,
+        "Rutina",
         onBack = { nav.popBackStack() },
-        subtitle = "${program.goal.label} · ${days(data.days.size)}",
         actions = {
             OverflowMenu(
                 listOf(
@@ -92,23 +116,6 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
                             vm.repo.duplicate(id)?.let { nav.navigate(ProgramRoute(it)) { popUpTo<ProgramRoute> { inclusive = true } } }
                         }
                     },
-                    MenuItem("Compartir", Icons.Outlined.Share) {
-                        scope.launch {
-                            try {
-                                val file = vm.repo.export(id)
-                                if (file == null) shareError = "No se ha podido crear el fichero."
-                                else if (!context.share(ShareRequest(file, "application/json"))) {
-                                    shareError = "No hay ninguna app que acepte este fichero."
-                                }
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Log.w("ProgramScreen", "No se pudo exportar la rutina", e)
-                                shareError = "No se ha podido crear el fichero."
-                            }
-                        }
-                    },
-                    MenuItem("Analizar músculos", Icons.Outlined.Insights) { nav.navigate(MuscleAnalysisRoute(programId = id)) },
                     MenuItem("Eliminar rutina", Icons.Outlined.Delete, danger = true) { deleting = true },
                 )
             )
@@ -122,14 +129,23 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
             val b = items.indexOfFirst { it.day.id == to.key }
             if (a >= 0 && b >= 0) items = items.toMutableList().apply { add(b, removeAt(a)) }
         }
-        LazyColumn(state = listState, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (program.description.isNotBlank()) item {
-                Text(
-                    program.description,
-                    Modifier.padding(horizontal = Gutter),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        LazyColumn(state = listState, contentPadding = padding) {
+            item {
+                Column(Modifier.padding(start = Gutter, end = Gutter, top = 8.dp, bottom = 16.dp)) {
+                    BigTitle(program.name, maxHeight = 110.dp)
+                    Text(
+                        "${program.goal.label} · ${days(data.days.size)}",
+                        Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (program.description.isNotBlank()) Text(
+                        program.description,
+                        Modifier.padding(top = 2.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Rule()
             }
             if (items.isEmpty()) item {
                 EmptyState(
@@ -137,10 +153,10 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
                     "Añade un día por cada sesión distinta de la semana.",
                     action = "Añadir día", onAction = { addingDay = true },
                 )
-            } else item { SectionTitle("Días", action = "Añadir día", onAction = { addingDay = true }) }
+            }
             items(items, key = { it.day.id }) { day ->
                 ReorderableItem(reorder, key = day.day.id) { dragging ->
-                    DayCard(
+                    DayRow(
                         day,
                         dragging = dragging,
                         handle = {
@@ -156,13 +172,32 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
                     )
                 }
             }
+            // Sin días, el botón de añadir ya lo lleva el estado vacío.
+            if (items.isNotEmpty()) item {
+                ListRow("Añadir día", trailing = { Icon(Icons.Outlined.Add, null) }) { addingDay = true }
+            }
+            item {
+                ListRow(
+                    "Analizar músculos",
+                    detail = "Series previstas por grupo",
+                    trailing = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
+                ) { nav.navigate(MuscleAnalysisRoute(programId = id)) }
+            }
+            item {
+                ListRow(
+                    "Compartir",
+                    detail = "Fichero JSON",
+                    trailing = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
+                    onClick = ::share,
+                )
+            }
         }
     }
 
     shareError?.let { message ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { shareError = null },
-            title = { Text("No se puede compartir") },
+            title = "No se puede compartir",
             text = { Text(message) },
             confirmButton = { TextButton({ shareError = null }) { Text("Entendido") } },
         )
@@ -178,19 +213,31 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
     }
 }
 
+/** Un día: el dibujo de su primer ejercicio, lo que lleva y las series previstas si todos los objetivos las dicen. */
 @Composable
-private fun DayCard(day: DayFull, dragging: Boolean, handle: @Composable () -> Unit, onClick: () -> Unit) {
+private fun DayRow(day: DayFull, dragging: Boolean, handle: @Composable () -> Unit, onClick: () -> Unit) {
     val exercises = day.exercises
-    val count = if (exercises.size == 1) "1 ejercicio" else "${exercises.size} ejercicios"
-    Panel(
-        color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
-        padding = PaddingValues(0.dp),
-    ) {
-        ListRow(
-            day.day.name,
-            detail = if (exercises.isEmpty()) "Sin ejercicios" else "$count · ${exercises.joinToString(", ") { it.exercise.name }}",
-            trailing = { handle() },
-            onClick = onClick,
-        )
-    }
+    val counts = exercises.map { Calc.targetSets(it.plan.target) }
+    val sets = if (counts.isEmpty() || null in counts) null else counts.filterNotNull().sum()
+    val scheme = MaterialTheme.colorScheme
+    ListRow(
+        day.day.name,
+        Modifier.background(if (dragging) scheme.surfaceContainerHigh else scheme.background),
+        detail = if (exercises.isEmpty()) "Sin ejercicios" else exercises.joinToString(", ") { it.exercise.name },
+        leading = exercises.firstOrNull()?.let { first ->
+            {
+                // Los nombres ya van en el texto: el dibujo no se vuelve a leer.
+                Box(Modifier.clearAndSetSemantics {}) { ExerciseBadge(first.exercise, entry = planKey(first.plan.id), size = 56.dp) }
+            }
+        },
+        trailing = {
+            if (sets != null) Text(
+                "$sets",
+                Modifier.semantics { contentDescription = seriesText(sets) },
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            handle()
+        },
+        onClick = onClick,
+    )
 }

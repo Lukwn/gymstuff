@@ -13,42 +13,39 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.appgym.data.repo.HealthGlance
 import dev.appgym.domain.DaySteps
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WeightUnit
-import dev.appgym.ui.components.LocalRailInset
-import dev.appgym.ui.theme.PolygonShape
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ruleBottom
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.theme.gym
-import dev.appgym.ui.theme.overlapSlantStart
 
 private val HealthGlance.stepDays get() = steps?.takeIf { days -> days.any { it.steps != null } }
 
 internal val HealthGlance.hasData get() = stepDays != null || weight != null
 
-/** La franja de Salud de Inicio: pasos de hoy y último peso, con un corte en diagonal. */
+/** La franja de Salud de Inicio: pasos de hoy y último peso, separados por un filete. */
 @Composable
 internal fun HealthStrip(glance: HealthGlance, unit: WeightUnit, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val rail = LocalRailInset.current
     val days = glance.stepDays
     val weight = glance.weight
     val description = listOfNotNull(
@@ -56,31 +53,21 @@ internal fun HealthStrip(glance: HealthGlance, unit: WeightUnit, onOpen: () -> U
         days?.let { d -> "Pasos de hoy: ${d.last().steps?.let { Fmt.big(it.toDouble()) } ?: "sin datos"}" },
         weight?.let { "Último peso: ${Fmt.weight(it.kg, unit)}, ${Fmt.day(it.time)}" },
     ).joinToString(". ")
-    val left = PolygonShape { size ->
-        listOf(Offset(0f, 0f), Offset(size.width, 0f), Offset(size.width - 25.dp.toPx(), size.height), Offset(0f, size.height))
-    }
-    val right = PolygonShape { size ->
-        listOf(Offset(25.dp.toPx(), 0f), Offset(size.width, 0f), Offset(size.width, size.height), Offset(0f, size.height))
-    }
     Box(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().padding(top = 16.dp)
             .clickable(role = Role.Button, onClickLabel = "Abrir Salud", onClick = onOpen)
+            .ruleTop(colors.outlineVariant)
+            .ruleBottom(colors.outlineVariant)
             .semantics { contentDescription = description },
     ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 104.dp).clearAndSetSemantics {}) {
-            if (days != null) StepsSide(
-                days,
-                Modifier.weight(1f).fillMaxHeight(),
-                if (weight != null) left else null,
-                end = if (weight != null) 30.dp else 16.dp + rail,
-            )
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 96.dp).clearAndSetSemantics {}) {
+            if (days != null) StepsSide(days, Modifier.weight(1f).fillMaxHeight())
+            if (days != null && weight != null) Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outlineVariant))
             if (weight != null) {
-                val both = days != null
                 Column(
-                    (if (both) Modifier.widthIn(min = 122.dp + rail).overlapSlantStart(20.dp).clip(right) else Modifier.weight(1f))
+                    (if (days != null) Modifier.widthIn(min = 122.dp) else Modifier.weight(1f))
                         .fillMaxHeight()
-                        .background(colors.surfaceContainerHigh)
-                        .padding(start = if (both) 30.dp else 16.dp, end = 12.dp + rail, top = 10.dp, bottom = 10.dp),
+                        .padding(horizontal = Gutter, vertical = 12.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text("Último peso", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1)
@@ -93,12 +80,10 @@ internal fun HealthStrip(glance: HealthGlance, unit: WeightUnit, onOpen: () -> U
 }
 
 @Composable
-private fun StepsSide(days: List<DaySteps>, modifier: Modifier, shape: Shape?, end: Dp) {
+private fun StepsSide(days: List<DaySteps>, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(
-        (if (shape != null) modifier.clip(shape) else modifier)
-            .background(colors.surfaceContainerLow)
-            .padding(start = 16.dp, end = end, top = 12.dp, bottom = 12.dp),
+        modifier.padding(horizontal = Gutter, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Bottom,
     ) {

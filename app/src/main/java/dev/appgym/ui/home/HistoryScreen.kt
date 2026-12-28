@@ -1,5 +1,9 @@
 package dev.appgym.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,7 +21,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,11 +47,15 @@ import dev.appgym.domain.totals
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.appFieldColors
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.state
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +74,7 @@ private class HistoryData(
     val pending: List<WorkoutItem>,
     val months: List<Month>,
     val unit: WeightUnit,
+    val firstDay: Int,
 )
 
 private class HistoryVm(app: App) : ViewModel() {
@@ -98,8 +113,50 @@ private class HistoryVm(app: App) : ViewModel() {
             months = done.groupBy { YearMonth.from(it.session.date) }
                 .map { (month, items) -> Month(month, totals(items.map { it.session }), items) },
             unit = settings.weightUnit,
+            firstDay = settings.firstDayOfWeek,
         )
     }.flowOn(Dispatchers.Default).state(null)
+}
+
+/** El mes y, a su derecha, sus cifras. */
+@Composable
+private fun MonthHeader(m: Month, unit: WeightUnit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().background(colors.background).ruleBottom(colors.outlineVariant)
+            .padding(start = Gutter, end = Gutter, top = 20.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            monthTitle(m.month), Modifier.weight(1f).alignByBaseline().semantics { heading() },
+            style = MaterialTheme.typography.headlineLarge,
+        )
+        Text(
+            "${workoutsText(m.totals.workouts)} · ${Fmt.volume(m.totals.volumeKg, unit)}",
+            Modifier.alignByBaseline(),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun HistoryRow(nav: NavController, item: WorkoutItem, unit: WeightUnit) {
+    val w = item.workout
+    val s = item.session
+    val day = Fmt.date(w.startedAt, "d MMM")
+    ListRow(
+        w.name,
+        detail = when (w.status) {
+            WorkoutStatus.PLANNED -> "$day · Planificado · ${Fmt.time(w.startedAt)}"
+            WorkoutStatus.ACTIVE -> "$day · En curso"
+            WorkoutStatus.DONE -> "$day · ${Fmt.duration(s.durationSec)} · ${Fmt.volume(s.volumeKg, unit)}"
+        },
+        trailing = if (w.status != WorkoutStatus.DONE) null else {
+            { Text(seriesText(s.sets), style = MaterialTheme.typography.headlineSmall) }
+        },
+        onClick = { nav.open(w) },
+    )
 }
 
 @Composable
@@ -107,25 +164,39 @@ internal fun HistoryScreen(nav: NavController) {
     val vm = appViewModel { HistoryVm(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val text by vm.query.collectAsStateWithLifecycle()
+    var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
 
     Screen("Historial", onBack = { nav.popBackStack() }) { padding ->
         val data = state ?: return@Screen Loading()
-        LazyColumn(contentPadding = padding) {
+        // El margen de arriba va fuera de la lista: así los meses se quedan fijos bajo la barra.
+        LazyColumn(
+            Modifier.padding(top = padding.calculateTopPadding()),
+            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
+        ) {
             if (data.empty) {
                 item { EmptyState(Icons.Outlined.History, "Aún no hay entrenos", "Los que registres o planifiques aparecerán aquí.") }
                 return@LazyColumn
             }
-            item {
+            item(key = "calendar") {
+                val days = remember(data) { (data.pending + data.months.flatMap { it.items }).groupBy { it.session.date } }
+                Calendar(
+                    YearMonth.parse(month), LocalDate.MIN, data.firstDay, days,
+                    onMonth = { month = it.toString() },
+                    onDay = { day -> days[day]?.firstOrNull()?.let { nav.open(it.workout) } },
+                    top = 4.dp,
+                )
+            }
+            item(key = "search") {
                 OutlinedTextField(
                     text, { vm.query.value = it },
-                    Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 4.dp),
+                    Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 4.dp),
                     placeholder = { Text("Buscar por entreno o ejercicio") },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     trailingIcon = {
                         if (text.isNotEmpty()) IconButton({ vm.query.value = "" }) { Icon(Icons.Outlined.Close, "Borrar búsqueda") }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    colors = appFieldColors(),
                 )
             }
             if (data.programs.isNotEmpty()) item {
@@ -141,20 +212,11 @@ internal fun HistoryScreen(nav: NavController) {
             }
             if (data.pending.isNotEmpty()) {
                 item { SectionTitle("Planificados y en curso") }
-                items(data.pending, key = { it.workout.id }) { WorkoutRow(nav, it, data.unit) }
+                items(data.pending, key = { it.workout.id }) { HistoryRow(nav, it, data.unit) }
             }
             data.months.forEach { m ->
-                item(key = m.month.toString()) {
-                    Spacer(Modifier.height(8.dp))
-                    SectionTitle(monthTitle(m.month))
-                    Text(
-                        "${workoutsText(m.totals.workouts)} · ${Fmt.volume(m.totals.volumeKg, data.unit)}",
-                        Modifier.padding(horizontal = Gutter),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                items(m.items, key = { it.workout.id }) { WorkoutRow(nav, it, data.unit) }
+                stickyHeader(key = m.month.toString()) { MonthHeader(m, data.unit) }
+                items(m.items, key = { it.workout.id }) { HistoryRow(nav, it, data.unit) }
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
