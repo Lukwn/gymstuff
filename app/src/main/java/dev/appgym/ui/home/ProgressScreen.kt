@@ -1,27 +1,26 @@
 package dev.appgym.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.StickyNote2
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,12 +38,14 @@ import dev.appgym.domain.grouped
 import dev.appgym.domain.weekStart
 import dev.appgym.ui.components.Bar
 import dev.appgym.ui.components.BarChart
+import dev.appgym.ui.components.BigNumber
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkAccent
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
@@ -58,8 +59,9 @@ import dev.appgym.ui.nav.NotesRoute
 import dev.appgym.ui.nav.PhotosRoute
 import dev.appgym.ui.nav.StatisticsRoute
 import dev.appgym.ui.nav.WeeksRoute
-import dev.appgym.ui.workout.noPadding
+import dev.appgym.ui.theme.gym
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -120,21 +122,36 @@ internal fun ProgressScreen(nav: NavController) {
 
     Screen("Progreso") { padding ->
         val data = state ?: return@Screen Loading()
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (data.recent.isEmpty()) item {
-                EmptyState(
+        LazyColumn(contentPadding = padding) {
+            item {
+                if (data.recent.isEmpty()) EmptyState(
                     Icons.Outlined.FitnessCenter, "Aún no hay entrenos",
                     "Termina tu primer entreno y aquí verás cómo avanzas.",
+                ) else Volume(data.weeks, data.unit)
+            }
+            item {
+                val links = listOf(
+                    Triple("Resumen semanal", null, WeeksRoute),
+                    Triple("Estadísticas", "Series, volumen y tiempo", StatisticsRoute),
+                    Triple("Historial", null, HistoryRoute),
+                    Triple("Medidas", "Peso y perímetros", MeasuresRoute),
+                    Triple("Salud", null, HealthRoute),
+                    Triple("Objetivos", null, GoalsRoute),
+                    Triple("Fotos", null, PhotosRoute()),
+                    Triple("Notas", null, NotesRoute),
                 )
-            } else {
+                Rule()
+                links.forEach { (title, detail, route) ->
+                    ListRow(
+                        title, detail = detail,
+                        trailing = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
+                        onClick = { nav.navigate(route) },
+                    )
+                }
+            }
+            if (data.recent.isNotEmpty()) {
                 item { SectionTitle("Últimos entrenos", action = "Ver todo") { nav.navigate(HistoryRoute) } }
                 items(data.recent, key = { it.workout.id }) { WorkoutRow(nav, it, data.unit) }
-                item { SectionTitle("Volumen por semana, ${data.unit.label}") }
-                item {
-                    Panel {
-                        BarChart(data.weeks, "Volumen por semana", format = { "${Fmt.big(it)} ${data.unit.label}" })
-                    }
-                }
             }
             if (data.stalled.isNotEmpty()) {
                 item { SectionTitle("Sin mejorar") }
@@ -150,31 +167,9 @@ internal fun ProgressScreen(nav: NavController) {
                         s.exercise.name,
                         detail = "Mejor serie: ${Fmt.set(s.best, data.unit)} · ${Fmt.day(s.best.startedAt)}",
                         leading = { ExerciseBadge(s.exercise) },
-                        trailing = { TextButton({ muteStall(vm.app, s.exercise.id) }) { Text("Ignorar") } },
+                        trailing = { InkAccent { TextButton({ muteStall(vm.app, s.exercise.id) }) { Text("Ignorar") } } },
                         onClick = { nav.navigate(ExerciseStatsRoute(s.exercise.id)) },
                     )
-                }
-            }
-            item { SectionTitle("Seguimiento") }
-            item {
-                Panel(padding = noPadding) {
-                    val links = listOf(
-                        Triple("Resumen semanal", Icons.Outlined.DateRange, WeeksRoute),
-                        Triple("Salud", Icons.Outlined.MonitorHeart, HealthRoute),
-                        Triple("Estadísticas", Icons.Outlined.BarChart, StatisticsRoute),
-                        Triple("Historial", Icons.Outlined.FitnessCenter, HistoryRoute),
-                        Triple("Medidas", Icons.Outlined.Straighten, MeasuresRoute),
-                        Triple("Fotos", Icons.Outlined.PhotoLibrary, PhotosRoute()),
-                        Triple("Objetivos", Icons.Outlined.Flag, GoalsRoute),
-                        Triple("Notas", Icons.AutoMirrored.Outlined.StickyNote2, NotesRoute),
-                    )
-                    links.forEach { (title, icon, route) ->
-                        ListRow(
-                            title,
-                            leading = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            onClick = { nav.navigate(route) },
-                        )
-                    }
                 }
             }
             if (data.top.isNotEmpty()) {
@@ -188,7 +183,7 @@ internal fun ProgressScreen(nav: NavController) {
                             {
                                 Text(
                                     "1RM ${Fmt.num(best * data.unit.perKg, 1)} ${data.unit.label}",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.headlineSmall,
                                 )
                             }
                         },
@@ -198,5 +193,30 @@ internal fun ProgressScreen(nav: NavController) {
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+}
+
+/** El volumen de la semana elegida a lo grande y, debajo, las de las últimas semanas. */
+@Composable
+private fun Volume(weeks: List<Bar>, unit: WeightUnit) {
+    var picked by remember(weeks) { mutableIntStateOf(weeks.lastIndex) }
+    val week = weeks[picked]
+    val previous = weeks.getOrNull(picked - 1)?.value?.takeIf { it > 0 }
+    val change = previous?.let { ((week.value - it) / it * 100).roundToInt() }
+    val whenText = if (picked == weeks.lastIndex) "esta semana" else "en la ${week.detail.replaceFirstChar { it.lowercase() }}"
+    val changeText = when {
+        change == null -> ""
+        change > 0 -> ", un $change % más"
+        change < 0 -> ", un ${-change} % menos"
+        else -> ", igual que la anterior"
+    }
+    Column(Modifier.padding(start = Gutter, end = Gutter, top = 8.dp, bottom = 12.dp)) {
+        Text("VOLUMEN", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        BigNumber(Fmt.big(week.value), Modifier.padding(top = 14.dp, bottom = 10.dp), size = 112.dp)
+        Text("${unit.label} $whenText$changeText", style = MaterialTheme.typography.titleSmall)
+        BarChart(
+            weeks, "Volumen por semana", Modifier.padding(top = 16.dp), height = 142.dp, color = MaterialTheme.gym.obi,
+            format = { "${Fmt.big(it)} ${unit.label}" }, bare = true, onPick = { picked = it },
+        )
     }
 }

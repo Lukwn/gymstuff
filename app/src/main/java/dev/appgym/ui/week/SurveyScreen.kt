@@ -2,6 +2,7 @@ package dev.appgym.ui.week
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -42,13 +42,19 @@ import dev.appgym.App
 import dev.appgym.app
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.domain.Level
+import dev.appgym.domain.Physique
 import dev.appgym.domain.UserGoal
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.ruleBottom
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.components.state
-import dev.appgym.ui.theme.BlockShape
+import dev.appgym.ui.figure.FigureGrays
+import dev.appgym.ui.figure.FigureLook
+import dev.appgym.ui.figure.Framing
+import dev.appgym.ui.figure.StillFigure
 import dev.appgym.ui.theme.gym
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -57,7 +63,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 
-private const val STEPS = 4
+private const val STEPS = 5
 
 private class SurveyData(val settings: AppSettings, val hasWorkouts: Boolean, val usualDays: Int?)
 
@@ -88,7 +94,7 @@ private val levels = listOf(
     Option("Llevo años", "Más de dos años"),
 )
 
-/** Las cuatro preguntas. Un toque guarda y pasa a la siguiente. */
+/** Las cinco preguntas. Un toque guarda y pasa a la siguiente. */
 @Composable
 internal fun SurveyScreen(onClose: () -> Unit, onBackup: () -> Unit) {
     val app = LocalContext.current.app
@@ -111,32 +117,38 @@ internal fun SurveyScreen(onClose: () -> Unit, onBackup: () -> Unit) {
     Poster { frame ->
         when (step) {
             0 -> {
+                Question(frame, "Elige tu figura", s.physique == null)
+                Figures(frame, s.physique) { p -> answer { it.copy(physique = p) } }
+            }
+            1 -> {
                 Question(frame, "¿Qué buscas?", s.goal == null)
                 Slabs(
-                    frame, goals, listOf(150, 150, 150, 142), s.goal?.ordinal, top = 124.dp,
-                    height = frame.height - 124.dp - 88.dp,
+                    frame, goals, listOf(119, 119, 119, 142), s.goal?.ordinal, top = 148.dp,
+                    height = frame.height - 148.dp - 88.dp,
                 ) { i -> answer { it.copy(goal = UserGoal.entries[i]) } }
                 Restore(frame, onBackup)
             }
-            1 -> {
+            2 -> {
                 val days = s.weeklyDays ?: loaded.usualDays
                 Question(frame, "¿Cuántos días\npor semana?", days == null)
                 Days(frame, days) { n -> answer { it.copy(weeklyDays = n) } }
             }
-            2 -> {
+            3 -> {
                 Question(frame, "¿Cuánto llevas\nentrenando?", s.level == null)
                 Slabs(
-                    frame, levels, listOf(150, 185, 254), s.level?.ordinal, top = 176.dp,
-                    height = frame.height - 176.dp - 27.dp,
+                    frame, levels, listOf(119, 154, 254), s.level?.ordinal, top = 188.dp,
+                    height = frame.height - 188.dp - 27.dp,
                 ) { i -> answer { it.copy(level = Level.entries[i]) } }
             }
             else -> Units(frame, s.weightUnit, loaded.hasWorkouts) { unit -> answer { it.copy(weightUnit = unit) } }
         }
         // Sobre el obi, la cabecera va en su tinta.
-        val onObi = step == STEPS - 1 || when (step) {
-            0 -> s.goal == null
-            1 -> (s.weeklyDays ?: loaded.usualDays) == null
-            else -> s.level == null
+        val onObi = when (step) {
+            0 -> s.physique == null
+            1 -> s.goal == null
+            2 -> (s.weeklyDays ?: loaded.usualDays) == null
+            3 -> s.level == null
+            else -> s.weightUnit == WeightUnit.KG
         }
         val top = if (onObi) MaterialTheme.gym.onObi else MaterialTheme.colorScheme.onBackground
         StatusIcons(top)
@@ -178,39 +190,33 @@ private fun Title(frame: Frame, text: String, color: Color) {
 private fun Question(frame: Frame, text: String, unanswered: Boolean) {
     val gym = MaterialTheme.gym
     if (unanswered) {
-        val height = if ('\n' in text) 196.dp else 152.dp
-        Slab(0.dp, frame.top + height, gym.obi, BlockShape(bottomEnd = 30.dp))
+        val height = if ('\n' in text) 188.dp else 148.dp
+        Slab(0.dp, frame.top + height, gym.obi)
     }
     Title(frame, text, if (unanswered) gym.onObi else MaterialTheme.colorScheme.onBackground)
 }
 
-/** Opciones como viñetas apiladas que llenan [height] guardando sus proporciones. */
+/** Opciones como franjas apiladas que llenan [height] guardando sus proporciones. */
 @Composable
 private fun Slabs(
     frame: Frame, options: List<Option>, weights: List<Int>, selected: Int?, top: Dp, height: Dp, onPick: (Int) -> Unit,
 ) {
     val gym = MaterialTheme.gym
     val colors = MaterialTheme.colorScheme
-    // Cada viñeta se solapa 31 dp con la siguiente: el corte de 30 menos el surco.
-    val overlap = 31.dp
-    val scale = (height + overlap * (options.size - 1)) / weights.sum().dp
+    val scale = height / weights.sum().dp
     var y = frame.top + top
     options.forEachIndexed { i, option ->
         val h = weights[i].dp * scale
-        val last = i == options.lastIndex
         val active = i == selected
-        val color = when {
-            active -> gym.obi
-            i % 2 == 1 -> colors.surfaceContainerHigh
-            else -> colors.surfaceContainerLow
-        }
+        val rules = Modifier.ruleTop(colors.outlineVariant)
+            .then(if (i == options.lastIndex) Modifier.ruleBottom(colors.outlineVariant) else Modifier)
         Slab(
-            y, h, color, BlockShape(topStart = 30.dp, bottomEnd = if (last) 0.dp else 30.dp),
-            Modifier.clickable(role = Role.RadioButton) { onPick(i) }.semantics { this.selected = active },
+            y, h, if (active) gym.obi else colors.background,
+            rules.clickable(role = Role.RadioButton) { onPick(i) }.semantics { this.selected = active },
         ) {
             CompositionLocalProvider(LocalContentColor provides if (active) gym.onObi else colors.onSurface) {
                 Column(
-                    Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 30.dp, bottom = if (last) 4.dp else 24.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     FitText(option.title, condensed(42, 42), Modifier.weight(1f, fill = false), maxLines = 1)
@@ -221,7 +227,40 @@ private fun Slabs(
                 }
             }
         }
-        y += h - overlap
+        y += h
+    }
+}
+
+/** Los dos cuerpos, cada uno en su mitad. El elegido, sobre el acento. */
+@Composable
+private fun Figures(frame: Frame, selected: Physique?, onPick: (Physique) -> Unit) {
+    val gym = MaterialTheme.gym
+    val colors = MaterialTheme.colorScheme
+    Text(
+        "Enseña los músculos que trabajas. Se cambia en Ajustes.",
+        Modifier.offset(y = frame.top + 164.dp).padding(horizontal = 16.dp), color = colors.onBackground, style = body(),
+    )
+    Row(
+        Modifier.offset(y = frame.top + 220.dp).fillMaxWidth().height(frame.height - 236.dp).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Physique.entries.forEach { physique ->
+            val active = physique == selected
+            val grays = if (active) FigureGrays.onAccent else FigureGrays.onPage()
+            Column(
+                Modifier.weight(1f).fillMaxHeight().background(if (active) gym.obi else colors.surfaceContainerLow)
+                    .clickable(role = Role.RadioButton) { onPick(physique) }.semantics { this.selected = active },
+            ) {
+                StillFigure(
+                    FigureLook(physique, listOf(Framing.whole.copy(height = 178f)), emptyMap(), grays.skin, grays.idle), null,
+                    Modifier.weight(1f).fillMaxWidth(),
+                )
+                Display(
+                    physique.label.uppercase(), condensed(32, 34), Modifier.padding(start = 12.dp, bottom = 12.dp, top = 6.dp),
+                    color = if (active) gym.onObi else colors.onSurface,
+                )
+            }
+        }
     }
 }
 
@@ -254,14 +293,12 @@ private fun Days(frame: Frame, selected: Int?, onPick: (Int) -> Unit) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
             (1..7).forEach { n ->
                 val active = n == selected
-                val color = when {
-                    active -> gym.obi
-                    n % 2 == 1 -> colors.surfaceContainerLow
-                    else -> colors.surfaceContainerHigh
-                }
                 Box(
-                    Modifier.weight(1f).height((96 + n * 46).dp * scale).clip(BlockShape(topStart = 10.dp))
-                        .background(color)
+                    Modifier.weight(1f).height((96 + n * 46).dp * scale)
+                        .then(
+                            if (active) Modifier.background(gym.obi)
+                            else Modifier.border(1.dp, colors.outlineVariant)
+                        )
                         .clickable(role = Role.RadioButton) { onPick(n) }
                         .semantics {
                             this.selected = active
@@ -288,13 +325,12 @@ private fun Units(frame: Frame, current: WeightUnit, hasWorkouts: Boolean, onPic
     val gym = MaterialTheme.gym
     val colors = MaterialTheme.colorScheme
     val kg = current == WeightUnit.KG
-    val first = frame.top + 425.dp + frame.extra / 2
-    val second = frame.top + 320.dp + frame.extra / 2
+    val split = frame.top + 392.dp + frame.extra / 2
 
     @Composable
-    fun Half(unit: WeightUnit, top: Dp, height: Dp, active: Boolean, shape: androidx.compose.ui.graphics.Shape, content: @Composable androidx.compose.foundation.layout.BoxScope.(Color) -> Unit) {
+    fun Half(unit: WeightUnit, top: Dp, height: Dp, active: Boolean, content: @Composable androidx.compose.foundation.layout.BoxScope.(Color) -> Unit) {
         Slab(
-            top, height, if (active) gym.obi else colors.surfaceContainerHigh, shape,
+            top, height, if (active) gym.obi else colors.background,
             Modifier.clickable(role = Role.RadioButton) { onPick(unit) }.semantics {
                 selected = active
                 contentDescription = if (unit == WeightUnit.KG) "Kilos" else "Libras"
@@ -304,12 +340,12 @@ private fun Units(frame: Frame, current: WeightUnit, hasWorkouts: Boolean, onPic
     val note: @Composable (Color, Modifier) -> Unit = { color, modifier ->
         if (hasWorkouts) Text("Es la que usas ahora", modifier, color = color, style = body(bold = true))
     }
-    Half(WeightUnit.KG, 0.dp, first, kg, BlockShape(bottomEnd = 110.dp)) { color ->
+    Half(WeightUnit.KG, 0.dp, split, kg) { color ->
         if (kg) note(color, Modifier.padding(start = 16.dp, top = frame.top + 128.dp))
-        Display("kg", condensed(210, 170), Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 104.dp), color = color)
+        Display("kg", condensed(210, 170), Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 24.dp), color = color)
     }
-    Half(WeightUnit.LB, second, frame.full - second, !kg, BlockShape(topStart = 110.dp)) { color ->
-        Display("lb", condensed(210, 170), Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 120.dp), color = color)
+    Half(WeightUnit.LB, split, frame.full - split, !kg) { color ->
+        Display("lb", condensed(210, 170), Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 32.dp), color = color)
         Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 20.dp + frame.bottom)) {
             if (!kg) note(color, Modifier.padding(bottom = 8.dp))
             Text(

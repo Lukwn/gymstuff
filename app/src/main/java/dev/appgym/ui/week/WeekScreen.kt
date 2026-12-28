@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -48,10 +47,9 @@ import dev.appgym.domain.weekRangeLong
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.Segments as Boxes
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
-import dev.appgym.ui.theme.PolygonShape
-import dev.appgym.ui.theme.gym
 import java.time.LocalDate
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
@@ -101,7 +99,7 @@ private fun Stories(s: WeekSummary, data: WeekData, onClose: () -> Unit) {
     fun go(page: Int) {
         if (page in s.stories.indices) scope.launch { pager.scrollToPage(page) }
     }
-    StatusIcons(headerColor(s.stories[pager.currentPage], s))
+    StatusIcons(MaterialTheme.colorScheme.onBackground)
     Poster { frame ->
         HorizontalPager(pager, Modifier.fillMaxSize()) { index ->
             val story = s.stories[index]
@@ -121,7 +119,7 @@ private fun Stories(s: WeekSummary, data: WeekData, onClose: () -> Unit) {
                     WeekStory.SHARE -> ShareStory(frame, s, data.unit)
                 }
                 val title = if (story == WeekStory.SHARE) SHARE_HEADER else weekRangeLong(s.start)
-                Header(frame, index, s.stories.size, title, storyLabel(story, s.goal), headerColor(story, s), onClose)
+                Header(frame, index, s.stories.size, title, storyLabel(story, s.goal), onClose)
             }
         }
     }
@@ -136,27 +134,13 @@ private fun TapZone(label: String, modifier: Modifier, onClick: () -> Unit) {
     )
 }
 
-/** El color sobre el fondo que queda arriba de cada historia. */
-@Composable
-private fun headerColor(story: WeekStory, s: WeekSummary): Color {
-    val gym = MaterialTheme.gym
-    val plain = MaterialTheme.colorScheme.onBackground
-    return when {
-        story == WeekStory.COVER -> gym.onObi
-        story == WeekStory.STEPS -> gym.onObi
-        story == WeekStory.ADVICE -> gym.onInk
-        story == WeekStory.LEAD && obiLead(s.goal) -> gym.onObi
-        story == WeekStory.SECOND && obiSecond(s.goal) -> gym.onObi
-        else -> plain
-    }
-}
-
 @Composable
 private fun Header(
-    frame: Frame, index: Int, count: Int, title: String, story: String, color: Color, onClose: () -> Unit,
+    frame: Frame, index: Int, count: Int, title: String, story: String, onClose: () -> Unit,
 ) {
+    val color = MaterialTheme.colorScheme.onBackground
     Box(Modifier.offset(y = frame.top)) {
-        Segments(index, count, color)
+        Boxes(index + 1, count, Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp), height = 6.dp)
         Row(
             Modifier.padding(start = 16.dp, top = 24.dp, end = 4.dp).height(frame.touch).fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -178,22 +162,15 @@ private fun Header(
     }
 }
 
-/** Los tramos inclinados que dicen por dónde se va. */
+/** Los tramos que dicen por dónde se va. */
 @Composable
 internal fun Segments(index: Int, count: Int, color: Color) {
-    val slant = PolygonShape { s ->
-        val dx = 3.dp.toPx()
-        listOf(
-            androidx.compose.ui.geometry.Offset(dx, 0f), androidx.compose.ui.geometry.Offset(s.width + dx, 0f),
-            androidx.compose.ui.geometry.Offset(s.width - dx, s.height), androidx.compose.ui.geometry.Offset(-dx, s.height),
-        )
-    }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         repeat(count) { i ->
-            Box(Modifier.weight(1f).height(5.dp).clip(slant).background(color.copy(alpha = if (i <= index) 1f else 0.25f)))
+            Box(Modifier.weight(1f).height(5.dp).background(color.copy(alpha = if (i <= index) 1f else 0.25f)))
         }
     }
 }

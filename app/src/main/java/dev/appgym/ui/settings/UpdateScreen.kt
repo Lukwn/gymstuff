@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +24,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -50,12 +48,16 @@ import dev.appgym.data.repo.UserError
 import dev.appgym.domain.NoteBlock
 import dev.appgym.domain.NoteKind
 import dev.appgym.domain.parseNotes
+import dev.appgym.ui.components.AccentZone
+import dev.appgym.ui.components.BigNumber
+import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.Screen
+import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
-import dev.appgym.ui.theme.SlantBottomShape
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.theme.gym
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -208,7 +210,8 @@ internal fun UpdateScreen(onBack: () -> Unit) {
         bottomBar = if (state is UpdateState.Checking) null else {
             {
                 Column(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
+                    Modifier.fillMaxWidth().ruleTop(MaterialTheme.colorScheme.outlineVariant)
+                        .navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val wide = Modifier.fillMaxWidth()
@@ -244,7 +247,7 @@ internal fun UpdateScreen(onBack: () -> Unit) {
         }
         val notes = remember(release) { release?.let { parseNotes(it.notes) }.orEmpty() }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = padding) {
-            item { Header(state, installing, context) }
+            item { Header(state, install, canInstall, context) }
             when (val s = state) {
                 is UpdateState.Failed -> item { Message(s.message) }
                 is UpdateState.Ready -> {
@@ -265,61 +268,53 @@ internal fun UpdateScreen(onBack: () -> Unit) {
                 )
             }
             if (notes.isNotEmpty()) {
-                item {
-                    Text(
-                        "Novedades",
-                        Modifier.padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 4.dp).semantics { heading() },
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                }
+                item { SectionTitle("Novedades") }
                 items(notes) { Note(it) }
             }
         }
     }
 }
 
-/** Portada obi como la de Inicio. Las mismas tres líneas en todos los estados para que no cambie de altura. */
+/** Con una versión lista para coger, la cifra en la zona de color; en el resto de estados, qué está pasando. */
 @Composable
-private fun Header(state: UpdateState, installing: Boolean, context: Context) {
-    val gym = MaterialTheme.gym
+private fun Header(state: UpdateState, install: InstallState, canInstall: Boolean, context: Context) {
     val installed = BuildConfig.VERSION_NAME
-    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
     val newVersion = when (state) {
         is UpdateState.Available -> state.release.version
-        is UpdateState.Downloading -> state.release.version
         is UpdateState.Ready -> state.version
+        is UpdateState.Downloading -> state.release.version
         is UpdateState.Failed -> state.release?.version
         UpdateState.Checking, UpdateState.UpToDate -> null
     }
-    val status = when (state) {
-        UpdateState.Checking -> "Buscando una versión nueva…"
-        UpdateState.UpToDate -> "Tienes la última versión"
-        is UpdateState.Available -> "Tienes la $installed · ${size(state.release.size)}"
+    val installing = install is InstallState.Working || install is InstallState.Confirm
+    val title = when (state) {
+        UpdateState.Checking -> "Buscando"
+        UpdateState.UpToDate -> "Al día"
+        is UpdateState.Available -> null
         is UpdateState.Downloading -> "Descargando"
-        is UpdateState.Ready -> if (installing) "Instalando…" else "Descargada y lista para instalar"
+        is UpdateState.Ready -> when {
+            installing -> "Instalando"
+            !canInstall -> "Falta un permiso"
+            install is InstallState.Failed -> "No se ha instalado"
+            else -> null
+        }
         is UpdateState.Failed -> if (state.release == null) "No se ha podido comprobar" else "No se ha podido descargar"
     }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(SlantBottomShape())
-            .background(gym.obi)
-            .heightIn(min = 184.dp)
-            .padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 52.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            if (newVersion != null) "Versión nueva" else "Versión instalada",
-            style = MaterialTheme.typography.labelLarge,
-            color = gym.onObi,
-        )
-        Text(newVersion ?: installed, style = MaterialTheme.typography.displayLarge, color = gym.onObi, maxLines = 1)
-        Text(
-            status,
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium,
-            color = gym.onObi,
-        )
+    val status = when (state) {
+        UpdateState.Checking -> "Versión instalada $installed"
+        UpdateState.UpToDate -> "Tienes la última versión · $installed"
+        is UpdateState.Available -> "Versión nueva · tienes la $installed · ${Formatter.formatShortFileSize(context, state.release.size)}"
+        is UpdateState.Ready -> if (title == null) "Versión nueva · tienes la $installed · Descargada"
+            else "Versión nueva $newVersion · tienes la $installed"
+        else -> if (newVersion != null) "Versión nueva $newVersion · tienes la $installed" else "Versión instalada $installed"
+    }
+    val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    if (title == null && newVersion != null) AccentZone(Modifier.padding(top = 6.dp)) {
+        BigNumber(newVersion)
+        Text(status, live.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+    } else Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp)) {
+        BigTitle(title.orEmpty(), live.semantics(mergeDescendants = true) {})
+        Text(status, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -334,7 +329,7 @@ private fun DownloadProgress(bytes: Long, total: Long) {
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) },
     ) {
-        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.gym.ink))
+        Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.gym.data))
     }
     Text(
         "${Formatter.formatShortFileSize(context, bytes)} de ${Formatter.formatShortFileSize(context, total)}",

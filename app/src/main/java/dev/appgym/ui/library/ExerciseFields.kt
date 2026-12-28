@@ -3,6 +3,7 @@
 package dev.appgym.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,10 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,12 +52,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.appgym.domain.Fmt
 import dev.appgym.ui.components.Gutter
-import dev.appgym.ui.components.Seam
-import dev.appgym.ui.theme.SlantTopShape
+import dev.appgym.ui.components.InkButton
+import dev.appgym.ui.components.Rule
+import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.launch
 
@@ -72,48 +72,36 @@ internal fun FieldLabel(text: String, missing: Boolean = false) {
     )
 }
 
-/** Campo que se elige en una hoja. [startPadding] deja sitio al corte diagonal de la izquierda. */
+/** Campo que se elige en una hoja: una fila con el valor a la derecha. */
 @Composable
 internal fun FieldCell(
     label: String,
     value: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = RectangleShape,
-    missing: String? = null,
     maxLines: Int = 1,
-    startPadding: Dp = Gutter,
     onClear: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val removable = onClear != null && value != null
-    val lacking = missing != null && value == null
     Row(
-        modifier.fillMaxWidth().clip(shape).background(colors.surfaceContainerLow)
-            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 68.dp).padding(start = startPadding),
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).ruleBottom(colors.outlineVariant, Gutter)
+            .heightIn(min = 60.dp).padding(start = Gutter, end = if (removable) 0.dp else Gutter),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f).align(Alignment.Top).padding(top = 12.dp, bottom = 10.dp, end = if (removable) 0.dp else Gutter)) {
-            FieldLabel(label, lacking)
-            Text(
-                value ?: missing ?: "Sin definir",
-                style = if (value != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
-                color = when {
-                    value != null -> colors.onSurface
-                    lacking -> colors.error
-                    else -> colors.onSurfaceVariant
-                },
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(
+            value ?: "Sin definir",
+            Modifier.weight(1f).padding(vertical = 10.dp),
+            style = if (value != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
+            color = if (value != null) colors.onSurface else colors.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (onClear != null && value != null) IconButton(onClear, Modifier.size(48.dp)) {
-            Icon(
-                Icons.Outlined.Close,
-                "Quitar ${label.removeSuffix(" *").lowercase()}",
-                Modifier.size(20.dp),
-                tint = colors.onSurfaceVariant,
-            )
+            Icon(Icons.Outlined.Close, "Quitar ${label.lowercase()}", Modifier.size(20.dp), tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -142,11 +130,11 @@ internal fun TextCell(
         ),
         singleLine = singleLine,
         minLines = minLines,
-        cursorBrush = SolidColor(colors.primary),
+        cursorBrush = SolidColor(MaterialTheme.gym.ink),
         decorationBox = { inner ->
-            Column(Modifier.fillMaxWidth().background(colors.surfaceContainerLow).padding(horizontal = Gutter, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp)) {
                 FieldLabel(label, missing != null)
-                Box {
+                Box(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
                     if (value.isEmpty()) Text(
                         missing ?: placeholder,
                         style = MaterialTheme.typography.bodyLarge,
@@ -154,6 +142,7 @@ internal fun TextCell(
                     )
                     inner()
                 }
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (missing != null) colors.error else MaterialTheme.gym.ink))
             }
         },
     )
@@ -171,11 +160,7 @@ internal fun <T> ChoiceSheet(
     onPick: (T) -> Unit,
 ) {
     FieldSheet(title, onDismiss) { close ->
-        LazyColumn(
-            Modifier.weight(1f, fill = false),
-            contentPadding = WindowInsets.navigationBars.asPaddingValues(),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
+        LazyColumn(Modifier.weight(1f, fill = false), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             items(options) { option ->
                 val on = option == selected
                 OptionRow(
@@ -201,7 +186,7 @@ internal fun <T> MultiChoiceSheet(
 ) {
     var marked by remember { mutableStateOf(selected.toSet()) }
     FieldSheet(title, onDismiss) { close ->
-        LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        LazyColumn(Modifier.weight(1f, fill = false)) {
             items(options) { option ->
                 val on = option in marked
                 OptionRow(
@@ -228,14 +213,20 @@ internal fun FieldSheet(title: String, onDismiss: () -> Unit, content: @Composab
         onDismissRequest = onDismiss,
         modifier = Modifier.statusBarsPadding(),
         sheetState = state,
-        shape = SlantTopShape(0.07f),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RectangleShape,
+        containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
         dragHandle = null,
         // El hueco de la barra de navegación lo pone el contenido, para que la tinta de «Listo» llegue hasta abajo.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
-        Text(title, Modifier.padding(start = Gutter, end = Gutter, top = 40.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineLarge)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurface))
+        Text(
+            title.uppercase(Fmt.locale),
+            Modifier.padding(start = Gutter, end = Gutter, top = 24.dp, bottom = 12.dp),
+            style = MaterialTheme.typography.headlineLarge,
+        )
+        Rule()
         content { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
     }
 }
@@ -243,38 +234,41 @@ internal fun FieldSheet(title: String, onDismiss: () -> Unit, content: @Composab
 @Composable
 private fun OptionRow(text: String, selected: Boolean, badge: (@Composable () -> Unit)?, modifier: Modifier, check: Boolean = false) {
     val gym = MaterialTheme.gym
-    val color = if (selected) gym.onObi else MaterialTheme.colorScheme.onSurface
+    val colors = MaterialTheme.colorScheme
+    // En la elección única lo elegido es un bloque de tinta; en la múltiple basta la marca.
+    val inverted = selected && !check
     Row(
-        Modifier.fillMaxWidth().background(if (selected) gym.obi else MaterialTheme.colorScheme.surfaceContainerLow)
-            .then(modifier).heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(if (inverted) gym.ink else colors.background)
+            .then(modifier).ruleBottom(colors.outlineVariant).heightIn(min = 56.dp).padding(horizontal = Gutter, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         badge?.invoke()
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = color)
-        if (check) Icon(Icons.Outlined.Check, null, tint = color)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = if (inverted) gym.onInk else colors.onSurface)
+        if (check) SquareMark(selected)
     }
 }
 
-/** Barra de acción de tinta a sangre, al pie de la pantalla o de una hoja. */
+/** Casilla y botón de opción: un cuadrado, lleno de tinta al marcarlo. El estado lo anuncia la fila. */
+@Composable
+internal fun SquareMark(on: Boolean) {
+    val gym = MaterialTheme.gym
+    Box(
+        Modifier.size(22.dp)
+            .then(if (on) Modifier.background(gym.ink) else Modifier.border(1.dp, MaterialTheme.colorScheme.outline)),
+        Alignment.Center,
+    ) {
+        if (on) Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = gym.onInk)
+    }
+}
+
+/** La acción de la pantalla o de la hoja, a lo ancho y al pie. */
 @Composable
 internal fun InkBar(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val gym = MaterialTheme.gym
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(top = Seam)
-            .alpha(if (enabled) 1f else 0.4f)
-            .background(gym.ink)
-            .navigationBarsPadding()
-            .height(60.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Box(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.headlineMedium, color = gym.onInk)
-        Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = gym.onInk)
+        InkButton(text, onClick, Modifier.fillMaxWidth(), enabled = enabled)
     }
 }

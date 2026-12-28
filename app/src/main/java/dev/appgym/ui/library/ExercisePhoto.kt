@@ -4,14 +4,10 @@ import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.material3.MaterialTheme
 import coil3.compose.AsyncImage
-import dev.appgym.ui.components.Gutter
 import java.io.File
 import java.util.UUID
 
@@ -43,7 +39,7 @@ internal fun ExercisePhoto(path: String, name: String) {
     AsyncImage(
         File(path),
         "Foto de $name",
-        Modifier.fillMaxWidth().padding(horizontal = Gutter).aspectRatio(4f / 3f).clip(MaterialTheme.shapes.large),
+        Modifier.fillMaxWidth().aspectRatio(4f / 3f),
         contentScale = ContentScale.Crop,
     )
 }

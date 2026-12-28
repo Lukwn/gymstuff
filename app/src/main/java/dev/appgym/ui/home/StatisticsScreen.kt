@@ -1,8 +1,13 @@
 package dev.appgym.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
+import dev.appgym.ui.components.BigFigure
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,8 +40,8 @@ import dev.appgym.domain.Period
 import dev.appgym.domain.Totals
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.bucketFor
-import dev.appgym.domain.grouped
 import dev.appgym.domain.bySeries
+import dev.appgym.domain.grouped
 import dev.appgym.domain.isWork
 import dev.appgym.domain.muscleSets
 import dev.appgym.domain.muscleWeeks
@@ -45,20 +50,24 @@ import dev.appgym.ui.components.Bar
 import dev.appgym.ui.components.BarChart
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.MuscleMap
 import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
-import dev.appgym.ui.components.Stat
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.ruleBottom
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.components.state
-import java.time.LocalDate
-import kotlin.math.roundToInt
+import dev.appgym.ui.figure.MuscleBars
+import dev.appgym.ui.figure.MuscleZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import java.time.LocalDate
+import kotlin.math.roundToInt
 
 private class Chart(val title: String, val bars: List<Bar>, val suffix: String)
 
@@ -127,31 +136,21 @@ internal fun StatisticsScreen(nav: NavController) {
 
     Screen("Estadísticas", onBack = { nav.popBackStack() }) { padding ->
         val data = state ?: return@Screen Loading()
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { ChipRow(Period.entries, { it == data.period }, { it.label }, { vm.period.value = it }) }
+        LazyColumn(contentPadding = padding) {
+            item { ChipRow(Period.entries, { it == data.period }, { it.label }, { vm.period.value = it }, Modifier.padding(bottom = 8.dp)) }
             if (data.totals.workouts == 0) item {
                 EmptyState(
                     Icons.Outlined.BarChart, "Sin entrenos en este periodo",
                     "Elige un periodo más largo o registra un entreno.",
                 )
             } else {
+                item { PeriodChart(data.charts.first(), data.bucket) }
                 item { TotalsPanel(data) }
-                items(data.charts, key = { it.title }) { c ->
-                    SectionTitle("${c.title} por ${if (data.bucket == Bucket.WEEK) "semana" else "mes"}")
-                    Panel {
-                        BarChart(c.bars, c.title, format = { Fmt.big(it) + c.suffix })
-                    }
-                }
+                items(data.charts.drop(1), key = { it.title }) { PeriodChart(it, data.bucket) }
                 if (data.muscles.isNotEmpty()) item {
                     SectionTitle("Series por músculo")
-                    Panel {
-                        MuscleMap(
-                            data.muscles.mapValues { (it.value / data.muscles.values.max()).toFloat() },
-                            Modifier.padding(horizontal = 24.dp),
-                        )
-                        Spacer(Modifier.height(20.dp))
-                        MuscleBars(data.muscles)
-                    }
+                    MuscleZone(data.muscles)
+                    MuscleBars(data.muscles, Modifier.padding(top = 6.dp))
                 }
             }
             if (data.weeks.isNotEmpty()) item {
@@ -164,23 +163,41 @@ internal fun StatisticsScreen(nav: NavController) {
 }
 
 @Composable
-private fun WeekPanel(weeks: List<MuscleWeek>) {
-    val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable fun line(name: String, sets: String, average: String, style: TextStyle, color: Color = Color.Unspecified) = Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) {},
-    ) {
-        Text(name, Modifier.weight(1f), style = style, color = color)
-        Text(sets, Modifier.width(96.dp), style = style, color = color, textAlign = TextAlign.End)
-        Text(average, Modifier.width(64.dp), style = style, color = color, textAlign = TextAlign.End)
-    }
+private fun PeriodChart(chart: Chart, bucket: Bucket) {
+    SectionTitle("${chart.title} por ${if (bucket == Bucket.WEEK) "semana" else "mes"}")
     Panel {
-        line("", "Esta semana", "Media", MaterialTheme.typography.labelMedium, soft)
+        BarChart(chart.bars, chart.title, format = { Fmt.big(it) + chart.suffix })
+    }
+}
+
+@Composable
+private fun WeekPanel(weeks: List<MuscleWeek>) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val line = colors.outlineVariant
+    val soft = colors.onSurfaceVariant
+    @Composable fun row(
+        name: String, sets: String, average: String, nameStyle: TextStyle, style: TextStyle,
+        nameColor: Color = Color.Unspecified, color: Color = Color.Unspecified, averageColor: Color = soft,
+    ) = Row(
+        Modifier.fillMaxWidth().ruleBottom(line, Gutter).padding(horizontal = Gutter, vertical = 10.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(name, Modifier.weight(1f).alignByBaseline(), style = nameStyle, color = nameColor)
+        Text(sets, Modifier.width(96.dp).alignByBaseline(), style = style, color = color, textAlign = TextAlign.End)
+        Text(average, Modifier.width(64.dp).alignByBaseline(), style = style, color = averageColor, textAlign = TextAlign.End)
+    }
+    Column(Modifier.ruleTop(line)) {
+        row("", "Esta semana", "Media", type.labelMedium, type.labelMedium, color = soft)
         weeks.forEach { w ->
-            line(w.muscle.label, Fmt.num(w.sets, 1), w.average?.let { Fmt.num(it, 1) } ?: "—", MaterialTheme.typography.bodyMedium)
+            row(
+                w.muscle.label, Fmt.num(w.sets, 1), w.average?.let { Fmt.num(it, 1) } ?: "—",
+                type.bodyMedium, type.headlineSmall,
+            )
         }
         Text(
             "Media de las 4 semanas anteriores. No depende del periodo elegido.",
-            Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = soft,
+            Modifier.padding(horizontal = Gutter, vertical = 10.dp), style = type.bodySmall, color = soft,
         )
     }
 }
@@ -188,19 +205,45 @@ private fun WeekPanel(weeks: List<MuscleWeek>) {
 @Composable
 private fun TotalsPanel(data: StatsData) {
     val t = data.totals
-    Panel {
-        Row(Modifier.fillMaxWidth()) {
-            Stat("${t.workouts}", "Entrenos", Modifier.weight(1f))
-            Stat("${t.sets}", "Series", Modifier.weight(1f))
+    val effort = t.effort
+    FigureGrid(
+        listOfNotNull(
+            "${t.workouts}" to "Entrenos",
+            "${t.sets}" to "Series",
+            Fmt.volume(t.volumeKg, data.unit) to "Volumen",
+            Fmt.duration(t.durationSec) to "Tiempo",
+            effort?.let { "${Fmt.num(it, 1)} de ${Effort.MAX.value}" to "Esfuerzo medio: ${Effort.of(it.roundToInt())?.label?.lowercase()}" },
+        )
+    )
+    if (effort == null) Text(
+        "Anota el esfuerzo en tus series para ver la media.",
+        Modifier.padding(horizontal = Gutter, vertical = 10.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Cifras de dos en dos, separadas por filetes; una suelta al final ocupa la fila entera. */
+@Composable
+private fun FigureGrid(figures: List<Pair<String, String>>) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Column {
+        Rule()
+        figures.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                pair.forEachIndexed { i, (value, label) ->
+                    if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+                    Column(Modifier.weight(1f).padding(horizontal = Gutter, vertical = 12.dp).semantics(mergeDescendants = true) {}) {
+                        BigFigure(value)
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            Rule()
         }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth()) {
-            Stat(Fmt.volume(t.volumeKg, data.unit), "Volumen", Modifier.weight(1f))
-            Stat(Fmt.duration(t.durationSec), "Tiempo", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(16.dp))
-        val effort = t.effort
-        if (effort == null) Text("Anota el esfuerzo en tus series para ver la media.")
-        else Stat("${Fmt.num(effort, 1)} de ${Effort.MAX.value}", "Esfuerzo medio: ${Effort.of(effort.roundToInt())?.label?.lowercase()}")
     }
 }

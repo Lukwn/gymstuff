@@ -20,7 +20,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +121,6 @@ fun AnimatedVisibilityScope.BackLayer(content: @Composable () -> Unit) {
                     val shift = (if (drag.fromRight) -0.25f else 0.25f) * size.width * pull
                     translationX = shift + (size.width - shift) * out
                     translationY = (drag.y / size.height).coerceIn(-1f, 1f) * 0.05f * size.height * pull
-                    shape = RoundedCornerShape(28.dp * min(1f, pull * 4))
                     clip = pull > 0
                 }
             }

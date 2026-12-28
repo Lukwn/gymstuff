@@ -1,20 +1,19 @@
 package dev.appgym.ui.programs
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,20 +34,25 @@ import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ProgramRepo
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.planKey
+import dev.appgym.ui.components.AccentZone
+import dev.appgym.ui.components.BigNumber
+import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.ChipRow
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.ExerciseBadge
+import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.NoteField
-import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.appFieldColors
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.describe
 import dev.appgym.ui.components.illustrations
+import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.nav.IllustrationRoute
@@ -82,6 +87,15 @@ private enum class RestKind(val label: String, val get: (Rests) -> Int?, val set
 internal fun Tracks.describe(): String = listOfNotNull(
     "peso".takeIf { weight }, "repeticiones".takeIf { reps }, "tiempo".takeIf { time }, "distancia".takeIf { distance },
 ).joinToString(", ").replaceFirstChar { it.uppercase() }
+
+/** «5x5» se enseña como «5×5». */
+internal fun prettyTarget(target: String): String = target.replace(Regex("""(\d)\s*[xX*]\s*(?=\d)"""), "$1×")
+
+/** Filas bajo un título de sección, cerradas por arriba con su filete. */
+@Composable
+private fun Ruled(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.ruleTop(MaterialTheme.colorScheme.outlineVariant), content = content)
+}
 
 @Composable
 internal fun PlanExerciseScreen(nav: NavController, id: Long) {
@@ -138,73 +152,78 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
         actions = { IconButton({ nav.navigate(ExerciseRoute(row.exercise.id)) }) { Icon(Icons.Outlined.Info, "Ver ejercicio") } },
     ) { padding ->
         LazyColumn(contentPadding = padding) {
-            item { SectionTitle("Objetivo") }
+            item {
+                if (target.isBlank()) {
+                    BigTitle("Sin objetivo", Modifier.padding(horizontal = Gutter, vertical = 16.dp), maxHeight = 64.dp)
+                } else AccentZone(Modifier.padding(top = 8.dp)) {
+                    BigNumber(prettyTarget(target), size = 150.dp)
+                    Text("Series y repeticiones", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item { ChipRow(targets, { it == target }, { it }, { target = it; save() }, Modifier.padding(top = 8.dp)) }
             item {
                 OutlinedTextField(
                     target, { target = it; save() }, Modifier.fillMaxWidth().padding(horizontal = Gutter),
-                    label = { Text("Series y repeticiones") }, placeholder = { Text("4x8-10") }, singleLine = true,
+                    label = { Text("Series y repeticiones") }, placeholder = { Text("4x8-10") }, singleLine = true, colors = appFieldColors(),
                 )
-            }
-            item { ChipRow(targets, { it == target }, { it }, { target = it; save() }) }
-            item { SectionTitle("Nota") }
-            item { NoteField(note, { note = it; save() }, "Agarre, ritmo, ajuste de la máquina", Modifier.padding(horizontal = Gutter)) }
-            item { SectionTitle("Registro") }
-            item {
-                Panel(padding = PaddingValues(0.dp)) {
-                    ListRow("Qué se mide", detail = plan.tracks.describe(), onClick = { editingTracks = true })
-                }
             }
             item { SectionTitle("Descansos") }
             item {
-                Panel(padding = PaddingValues(0.dp)) {
+                Ruled {
                     RestKind.entries.forEach { kind ->
                         val own = kind.get(plan.rests)
                         val seconds = Fmt.clock((own ?: kind.global(settings)).toLong())
                         ListRow(
                             kind.label,
                             detail = if (own == null) "Global de Ajustes" else "Solo en este ejercicio",
-                            trailing = { Text(seconds, style = MaterialTheme.typography.headlineSmall) },
+                            trailing = {
+                                Text(seconds, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
+                            },
                             onClick = { editingRest = kind },
                         )
                     }
                 }
             }
-            item { SectionTitle("Imagen") }
+            item { SectionTitle("Registro") }
             item {
                 val key = planKey(id)
-                Panel(padding = PaddingValues(0.dp)) {
+                Ruled {
+                    ListRow(
+                        "Qué se mide",
+                        trailing = {
+                            Text(
+                                plan.tracks.describe(), Modifier.widthIn(max = 190.dp),
+                                style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.End,
+                            )
+                        },
+                        onClick = { editingTracks = true },
+                    )
+                    if (next != null) ListRow(
+                        "Unir en superserie con el siguiente",
+                        detail = next.exercise.name,
+                        onClick = { link(next.plan.id) },
+                    )
+                    if (group.isNotEmpty()) ListRow(
+                        "Deshacer superserie",
+                        detail = group.joinToString(" + ") { it.exercise.name },
+                        onClick = ::unlink,
+                    )
                     ListRow(
                         "Ilustración",
                         detail = art.describe(row.exercise, key),
-                        leading = { ExerciseBadge(row.exercise, entry = key) },
+                        leading = { ExerciseBadge(row.exercise, entry = key, size = 56.dp) },
+                        trailing = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
                         onClick = { nav.navigate(IllustrationRoute(row.exercise.id, key)) },
                     )
                 }
             }
-            if (next != null || group.isNotEmpty()) {
-                item { SectionTitle("Superserie") }
-                item {
-                    Panel(padding = PaddingValues(0.dp)) {
-                        if (next != null) ListRow(
-                            "Unir en superserie con el siguiente",
-                            detail = next.exercise.name,
-                            leading = { Icon(Icons.Outlined.Link, null) },
-                            onClick = { link(next.plan.id) },
-                        )
-                        if (group.isNotEmpty()) ListRow(
-                            "Deshacer superserie",
-                            detail = group.joinToString(" + ") { it.exercise.name },
-                            leading = { Icon(Icons.Outlined.LinkOff, null) },
-                            onClick = ::unlink,
-                        )
-                    }
-                }
-            }
+            item { SectionTitle("Nota") }
+            item { NoteField(note, { note = it; save() }, "Agarre, ritmo, ajuste de la máquina", Modifier.padding(horizontal = Gutter)) }
             item {
-                TextButton({ removing = true }, Modifier.fillMaxWidth().padding(Gutter)) {
-                    Icon(Icons.Outlined.Delete, null, tint = MaterialTheme.colorScheme.error)
-                    Text("Quitar del día", Modifier.padding(start = 8.dp), color = MaterialTheme.colorScheme.error)
-                }
+                GhostButton(
+                    "Quitar del día", { removing = true }, Modifier.fillMaxWidth().padding(Gutter),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
     }

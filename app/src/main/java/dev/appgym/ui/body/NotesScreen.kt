@@ -1,11 +1,14 @@
 package dev.appgym.ui.body
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,10 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,13 +48,17 @@ import dev.appgym.data.db.Note
 import dev.appgym.domain.Fmt
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.Panel
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.NoteRoute
+import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -70,17 +75,16 @@ fun NotesScreen(nav: NavController) {
     Screen(
         "Notas",
         onBack = { nav.popBackStack() },
-        fab = {
-            if (!all.isNullOrEmpty()) ExtendedFloatingActionButton(
-                text = { Text("Nueva nota") },
-                icon = { Icon(Icons.Outlined.Add, "Nueva nota") },
-                onClick = { nav.navigate(NoteRoute()) },
+        bottomBar = if (all.isNullOrEmpty()) null else ({
+            InkButton(
+                "Nueva nota", { nav.navigate(NoteRoute()) },
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
             )
-        },
+        }),
     ) { padding ->
         if (all == null) return@Screen Loading(Modifier.padding(padding))
         val (pinned, others) = all.partition { it.isPinned }
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(contentPadding = padding) {
             if (all.isEmpty()) item {
                 EmptyState(
                     Icons.AutoMirrored.Outlined.Notes, "Sin notas",
@@ -92,21 +96,29 @@ fun NotesScreen(nav: NavController) {
             items(pinned, key = { it.id }) { NoteCard(it) { nav.navigate(NoteRoute(it.id)) } }
             if (pinned.isNotEmpty() && others.isNotEmpty()) item { SectionTitle("Otras") }
             items(others, key = { it.id }) { NoteCard(it) { nav.navigate(NoteRoute(it.id)) } }
-            item { Spacer(Modifier.height(88.dp)) }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
 
 @Composable
 private fun NoteCard(note: Note, onClick: () -> Unit) {
-    Panel(onClick = onClick) {
-        if (note.title.isNotBlank()) Text(note.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (note.text.isNotBlank()) Text(note.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Text(
-            Fmt.day(note.updatedAt),
-            Modifier.padding(top = 6.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).ruleBottom(colors.outlineVariant, Gutter)
+            .padding(horizontal = Gutter, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                note.title, Modifier.weight(1f).alignByBaseline(),
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(Fmt.day(note.updatedAt), Modifier.alignByBaseline(), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+        }
+        if (note.text.isNotBlank()) Text(
+            note.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -199,16 +211,18 @@ fun NoteScreen(nav: NavController, id: Long) {
             unfocusedContainerColor = Color.Transparent,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = MaterialTheme.gym.ink,
         )
         val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             TextField(
                 vm.title, { vm.title = it }, Modifier.fillMaxWidth(),
-                placeholder = { Text("Título", style = MaterialTheme.typography.titleLarge) },
-                textStyle = MaterialTheme.typography.titleLarge,
+                placeholder = { Text("Título", style = MaterialTheme.typography.headlineLarge) },
+                textStyle = MaterialTheme.typography.headlineLarge,
                 keyboardOptions = keyboard,
                 colors = colors,
             )
+            Rule(Modifier.padding(start = Gutter))
             TextField(
                 vm.text, { vm.text = it }, Modifier.fillMaxWidth(),
                 placeholder = { Text("Escribe aquí") },

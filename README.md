@@ -5,12 +5,12 @@
 <h1 align="center">gymstuff</h1>
 
 <p align="center">
-  App <strong>Android nativa</strong> para registrar entrenos de fuerza y progreso corporal, con los <strong>datos en el móvil</strong> y sin cuentas propias ni suscripciones, con estética de <strong>viñetas</strong> hermana de <strong>mangastuff</strong>.
+  App <strong>Android nativa</strong> para registrar entrenos de fuerza y progreso corporal, con los <strong>datos en el móvil</strong> y sin cuentas propias ni suscripciones, con estética de <strong>cartel deportivo</strong> hermana de <strong>mangastuff</strong>.
 </p>
 
 <p align="center">
   <a href="https://github.com/Lukwn/gymstuff/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v0.10.0-FFD21F?labelColor=171717" alt="Latest Release" />
+    <img src="https://img.shields.io/badge/Release-v0.11.0-FFD21F?labelColor=171717" alt="Latest Release" />
   </a>
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(Kotlin)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+ Kotlin" />
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose%20%C2%B7%20M3-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose Material 3" />
@@ -44,7 +44,7 @@
 - **Estadísticas y alertas de estancamiento:** volumen semanal, gráficas por periodo (volumen, entrenos, duración y series), evolución y 1RM estimado por ejercicio, y avisos de ejercicios *sin mejorar* cuando las últimas 4 sesiones no superan a las 4 anteriores.
 - **Resumen semanal:** historias que comparan la semana con tu media reciente según tu objetivo (fuerza, hipertrofia, bajar de peso o salud), con un consejo para la siguiente y una imagen para compartir.
 - **Pasos y peso de Health Connect (opcional):** los pasos de la semana y la evolución del peso que guardan Google Fit u otras apps compatibles, con un vistazo en Inicio y los pasos en el resumen semanal. Si quieres, los pesos se guardan en Medidas. No escribe en Health Connect.
-- **Mapa muscular interactivo:** figura anatómica propia en tonos de brasa que visualiza el reparto y la carga por músculo principal y secundario.
+- **Mapa muscular 3D interactivo:** figura anatómica 3D ilustrada (hombre o mujer, girable arrastrando) que colorea cada músculo en semáforo según su carga relativa en la sesión o en la semana.
 - **Seguimiento corporal:** medidas corporales, fotos de progreso con el peso de esos días, objetivos y notas personales.
 - **Herramientas integradas:** cronómetro con vueltas, temporizador de intervalos y **8 calculadoras** (*1RM*, *Discos por lado*, *IMC*, *Gasto diario*, *Grasa corporal*, *Pulso y zonas*, *Calorías quemadas* y *Proporciones*).
 
@@ -55,9 +55,9 @@
 - **Exportación en 5 formatos:** Excel (`.xlsx`), CSV, JSON (`gymstuff-historial`), página web HTML y **Markdown** pensado para pegar o compartir directamente con un chat de IA.
 - **Importación desde GymUp:** importa todo tu historial desde una o varias copias de seguridad de GymUp ordenándolas por fecha.
 
-### Diseño («Viñetas»)
-- **Tinta, papel y faja *obi*:** superficies neutras de alto contraste en modo claro y oscuro, esquinas rectas (`0 dp`), cortes diagonales separados por surcos (`Seam`) y tipografía *Barlow* / *Barlow Condensed*.
-- **Navegación ergonómica:** muesca lateral derecha (`SideRail`) tallada a la altura del pulgar y gesto atrás predictivo nativo.
+### Diseño («Cartel deportivo»)
+- **Tinta, papel y una sola zona de acento:** superficies neutras de alto contraste en modo claro y oscuro, todo recto, filetes de `1 dp`, titulares enormes en *Sofia Sans Extra Condensed* y texto en *Barlow*.
+- **Navegación con palabras:** cinco secciones en una franja inferior y gesto atrás predictivo nativo.
 - **Color e icono personalizables:** 8 colores *obi* compartidos con *mangastuff* más *Fondo de pantalla* (Android 12+), que actualizan también el icono del lanzador con el kanji **力**.
 
 ---
@@ -67,7 +67,7 @@
 ```mermaid
 flowchart LR
     subgraph UI["Interfaz · Jetpack Compose (Material 3)"]
-        NAV["AppNav + SideRail<br/>(Rutas tipadas)"]
+        NAV["AppNav + NavBar<br/>(Rutas tipadas)"]
         SCREENS["Inicio · Rutinas · Ejercicios<br/>Entreno · Progreso · Cuerpo · Más"]
     end
 
@@ -111,7 +111,7 @@ flowchart LR
 | [`app/schemas/`](app/schemas/) | Esquemas JSON exportados por Room para las migraciones automáticas (`AutoMigration`). |
 | [`app/src/test/`](app/src/test/) | Tests unitarios de cálculos, progresión, estadísticas, exportación, rutinas e importación. |
 | [`tools/`](tools/) | Script [`build_catalog.py`](tools/build_catalog.py) y fuentes de traducción/mapeo para regenerar `exercises.json`. |
-| [`docs/`](docs/) | Documentación interna ([`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)), icono y licencia de tipografía ([`docs/OFL-Barlow.txt`](docs/OFL-Barlow.txt)). |
+| [`docs/`](docs/) | Documentación interna ([`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md)), icono y licencias de tipografía ([`docs/OFL-Barlow.txt`](docs/OFL-Barlow.txt), [`docs/OFL-SofiaSans.txt`](docs/OFL-SofiaSans.txt)). |
 
 ---
 
@@ -180,4 +180,4 @@ La app busca la etiqueta `v<versionName>` y el fichero `gymstuff-<versión>.apk`
 
 ---
 
-<sub>Arquitectura, modelo de datos, formatos JSON y convenciones internas en <a href="docs/ARQUITECTURA.md"><code>docs/ARQUITECTURA.md</code></a>. Datos de ejercicios procedentes de <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a> (Unlicense) y tipografía Barlow (<a href="docs/OFL-Barlow.txt">OFL</a>).</sub>
+<sub>Arquitectura, modelo de datos, formatos JSON y convenciones internas en <a href="docs/ARQUITECTURA.md"><code>docs/ARQUITECTURA.md</code></a>. Datos de ejercicios procedentes de <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a> (Unlicense) y tipografías Barlow (<a href="docs/OFL-Barlow.txt">OFL</a>) y Sofia Sans (<a href="docs/OFL-SofiaSans.txt">OFL</a>).</sub>

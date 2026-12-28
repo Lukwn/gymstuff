@@ -3,6 +3,7 @@ package dev.appgym.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -17,11 +18,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.appgym.R
 import dev.appgym.data.repo.AppAccent
@@ -35,12 +39,8 @@ val Barlow = FontFamily(
     Font(R.font.barlow_bold, FontWeight.Bold),
 )
 
-/** Para cifras y titulares grandes: condensada y contundente. */
-val BarlowCondensed = FontFamily(
-    Font(R.font.barlowcondensed_medium, FontWeight.Medium),
-    Font(R.font.barlowcondensed_semibold, FontWeight.SemiBold),
-    Font(R.font.barlowcondensed_bold, FontWeight.Bold),
-)
+/** Titulares y cifras grandes: Sofia Sans Extra Condensed Black, la única letra con ese peso. */
+val TitleFont = FontFamily(Font(R.font.title, FontWeight.Black))
 
 private data class ObiPalette(
     val obi: Color,
@@ -142,9 +142,14 @@ data class GymColors(
     val high: Color,
     val max: Color,
     val record: Color,
-    /** Carga por músculo, de menos a más (tonos de brasa). */
+    /** Carga por músculo, de menos a más: el mismo semáforo que el esfuerzo. */
     val load: List<Color>,
+    /** Lo peligroso sobre un fondo de tinta (menús): contraste ≥ 4,5 en los dos temas. */
+    val dangerOnInk: Color,
 ) {
+    /** El acento como dato sobre el fondo de la página: en claro el obi no se lee sobre papel. */
+    val data: Color get() = record
+
     fun effort(e: Effort): Color = when (e) {
         Effort.WARMUP -> warmup
         Effort.LOW -> low
@@ -154,56 +159,72 @@ data class GymColors(
     }
 }
 
-private fun gymColors(dark: Boolean, obi: Color, onObi: Color, softObi: Color) = if (dark) {
-    GymColors(
+/** El semáforo del esfuerzo y de los músculos, igual en claro y en oscuro: siempre va como bloque de color, nunca como texto. */
+private val warmupGray = Color(0xFF8E8E8E)
+private val trafficLight = listOf(Color(0xFF4CC46A), Color(0xFFFFD21F), Color(0xFFFF9226), Color(0xFFFF4A3A))
+
+private fun gymColors(dark: Boolean, scheme: ColorScheme, obi: Color, onObi: Color, softObi: Color): GymColors {
+    val accent = if (dark) obi else scheme.primary
+    return if (dark) GymColors(
         obi = obi,
         onObi = onObi,
         softObi = softObi,
         ink = Color(0xFFFAFAFA),
         onInk = Color(0xFF0B0B0B),
-        warmup = Color(0xFF8E96A8),
-        low = Color(0xFF4FC9A4),
-        medium = Color(0xFFF0C04A),
-        high = Color(0xFFFF9A5A),
-        max = Color(0xFFFF6F7D),
-        record = Color(0xFFFFD21F),
-        load = listOf(Color(0xFFAC4B22), Color(0xFFDE6C26), Color(0xFFF89B3C), Color(0xFFFFD28A)),
-    )
-} else {
-    GymColors(
+        warmup = warmupGray,
+        low = trafficLight[0],
+        medium = trafficLight[1],
+        high = trafficLight[2],
+        max = trafficLight[3],
+        record = accent,
+        load = trafficLight,
+        dangerOnInk = Color(0xFFCB2F3F),
+    ) else GymColors(
         obi = obi,
         onObi = onObi,
         softObi = softObi,
         ink = Color(0xFF0B0B0B),
         onInk = Color(0xFFFAFAFA),
-        warmup = Color(0xFF687082),
-        low = Color(0xFF14805F),
-        medium = Color(0xFFB38300),
-        high = Color(0xFFD66418),
-        max = Color(0xFFCB2F3F),
-        record = Color(0xFF8A6B00),
-        load = listOf(Color(0xFFE89D3C), Color(0xFFDA7226), Color(0xFFB8441A), Color(0xFF7A2410)),
+        warmup = warmupGray,
+        low = trafficLight[0],
+        medium = trafficLight[1],
+        high = trafficLight[2],
+        max = trafficLight[3],
+        record = accent,
+        load = trafficLight,
+        dangerOnInk = Color(0xFFFF8F8A),
     )
 }
 
 private val LocalGymColors = staticCompositionLocalOf {
     val p = obiPalette(AppAccent.YELLOW)
-    gymColors(dark = true, obi = p.obi, onObi = Color(0xFF0B0B0B), softObi = p.darkSoft)
+    gymColors(dark = true, scheme = darkScheme(p), obi = p.obi, onObi = Color(0xFF0B0B0B), softObi = p.darkSoft)
 }
 
 val MaterialTheme.gym: GymColors
     @Composable get() = LocalGymColors.current
 
-private fun text(size: Int, line: Int, weight: FontWeight, family: FontFamily = Barlow, spacing: Double = 0.0) =
-    TextStyle(fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp)
+private fun text(size: Int, line: Int, weight: FontWeight) =
+    TextStyle(fontFamily = Barlow, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+
+/** Titular apretado: la línea va por debajo del alto de la fuente, repartida arriba y abajo. */
+private fun title(size: Int, line: Int) = TextStyle(
+    fontFamily = TitleFont,
+    fontWeight = FontWeight.Black,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = (-0.012).em,
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+)
 
 private val Type = Typography(
-    displayLarge = text(72, 66, FontWeight.Bold, BarlowCondensed, -0.8),
-    displayMedium = text(52, 48, FontWeight.Bold, BarlowCondensed, -0.5),
-    displaySmall = text(38, 36, FontWeight.Bold, BarlowCondensed, -0.3),
-    headlineLarge = text(34, 34, FontWeight.Bold, BarlowCondensed, -0.3),
-    headlineMedium = text(28, 28, FontWeight.Bold, BarlowCondensed, -0.2),
-    headlineSmall = text(23, 24, FontWeight.Bold, BarlowCondensed),
+    displayLarge = title(92, 74),
+    displayMedium = title(64, 53),
+    displaySmall = title(52, 44),
+    headlineLarge = title(38, 34),
+    headlineMedium = title(32, 29),
+    headlineSmall = title(27, 26),
     titleLarge = text(20, 24, FontWeight.SemiBold),
     titleMedium = text(17, 22, FontWeight.SemiBold),
     titleSmall = text(15, 20, FontWeight.SemiBold),
@@ -246,7 +267,7 @@ fun AppTheme(
     val obi = if (useDynamic) colors.primary else palette.obi
     val onObi = if (useDynamic) (if (obi.luminance() > 0.42f) Color(0xFF0B0B0B) else Color.White) else Color(0xFF0B0B0B)
     val softObi = if (useDynamic) colors.primaryContainer else if (dark) palette.darkSoft else palette.lightSoft
-    CompositionLocalProvider(LocalGymColors provides gymColors(dark, obi, onObi, softObi)) {
+    CompositionLocalProvider(LocalGymColors provides gymColors(dark, colors, obi, onObi, softObi)) {
         MaterialTheme(colorScheme = colors, typography = Type, shapes = AppShapes, content = content)
     }
 }

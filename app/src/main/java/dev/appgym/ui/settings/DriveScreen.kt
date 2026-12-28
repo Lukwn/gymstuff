@@ -15,10 +15,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +40,8 @@ import dev.appgym.data.repo.DriveState
 import dev.appgym.data.repo.DriveStatus
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.shouldWarnDrive
+import dev.appgym.ui.components.AppDialog
+import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
@@ -83,17 +82,18 @@ internal fun DriveScreen(onBack: () -> Unit) {
     LaunchedEffect(state.connected, state.lastOk) { if (state.connected) vm.load() }
     BackHandler(enabled = !free) {}
 
-    Screen("Copias en Google Drive", onBack = { if (free) onBack() }) { padding ->
+    Screen("Google Drive", onBack = { if (free) onBack() }) { padding ->
         Column(Modifier.padding(padding)) {
             vm.busy?.let {
                 Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                     Text("$it…", style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                    ProgressLine(Modifier.padding(top = 8.dp))
                 }
             }
             LazyColumn {
                 if (!state.connected) {
                     item {
+                        BigTitle("Sin conectar", Modifier.padding(horizontal = Gutter).padding(top = 8.dp))
                         Text(
                             "Al terminar cada entreno se guarda una copia en la carpeta gymstuff de tu Drive. " +
                                 "gymstuff solo ve los ficheros que crea ella. Si cambias de móvil, conéctalo para recuperar tus datos.",
@@ -153,7 +153,6 @@ internal fun DriveScreen(onBack: () -> Unit) {
                         ListRow(
                             "Desconectar",
                             Modifier.alpha(if (free) 1f else 0.5f),
-                            leading = { Icon(Icons.Outlined.CloudOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                             onClick = if (free) ({ pending = DrivePending.Disconnect }) else null,
                         )
                     }
@@ -180,10 +179,9 @@ internal fun DriveScreen(onBack: () -> Unit) {
     }
     vm.incomplete?.let { prepared ->
         val count = prepared.missing
-        AlertDialog(
+        AppDialog(
             onDismissRequest = vm::discardIncomplete,
-            shape = MaterialTheme.shapes.medium,
-            title = { Text("Faltan fotos", style = MaterialTheme.typography.headlineSmall) },
+            title = "Faltan fotos",
             text = { Text(if (count == 1) "Falta 1 foto en Drive. El resto de la copia está completo." else "Faltan $count fotos en Drive. El resto de la copia está completo.") },
             confirmButton = {
                 TextButton(vm::restoreIncomplete) {
@@ -195,9 +193,9 @@ internal fun DriveScreen(onBack: () -> Unit) {
     }
     vm.message?.let { message ->
         val dismiss = { vm.message = null; message.onDismiss() }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = dismiss,
-            title = { Text(message.title) },
+            title = message.title,
             text = { Text(message.text) },
             confirmButton = { TextButton(dismiss) { Text("Entendido") } },
         )
@@ -213,7 +211,7 @@ private fun Warning(state: DriveState, free: Boolean, onReconnect: () -> Unit) {
     Panel(Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.errorContainer) {
         Text(
             if (late) "Llevas ${state.missed} entrenos sin copia en Drive" else "No se pudo subir la copia",
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
         )
         Text(
             state.error?.message ?: "Aún no ha habido conexión para subirla.",
@@ -232,17 +230,22 @@ private fun Warning(state: DriveState, free: Boolean, onReconnect: () -> Unit) {
 private fun Status(state: DriveState) {
     val last = if (state.lastOk > 0) "Última copia: ${Fmt.day(state.lastOk)} · ${Fmt.time(state.lastOk)}" else null
     val offline = state.error == null || state.error == DriveError.OFFLINE
-    Panel(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text(
-            when (state.status) {
-                DriveStatus.UPLOADING -> "Subiendo copia"
-                DriveStatus.PENDING -> if (offline) "Pendiente: se subirá cuando haya conexión" else "Pendiente: se reintentará sola"
-                DriveStatus.FAILED -> last ?: "Copia sin subir"
-                else -> last ?: "Conectado"
-            },
-            style = MaterialTheme.typography.titleSmall,
-        )
+    val title = when {
+        state.status == DriveStatus.UPLOADING -> "Subiendo copia"
+        state.status == DriveStatus.PENDING -> "Copia pendiente"
+        state.status == DriveStatus.FAILED -> "Copia sin subir"
+        last != null && !shouldWarnDrive(state.missed) -> "Copia al día"
+        else -> "Conectado"
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        BigTitle(title)
+        if (last != null) Text(last, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
         val details = listOfNotNull(
+            if (state.status != DriveStatus.PENDING) null
+            else if (offline) "Se subirá cuando haya conexión" else "Se reintentará sola",
             state.error?.takeIf { state.status == DriveStatus.PENDING && !offline }?.message,
             when (state.photosPending) {
                 0 -> null
@@ -255,7 +258,7 @@ private fun Status(state: DriveState) {
             Text(
                 it,
                 Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

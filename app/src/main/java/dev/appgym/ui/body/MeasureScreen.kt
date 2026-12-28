@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,16 +16,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Straighten
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -50,17 +45,22 @@ import dev.appgym.domain.Fmt
 import dev.appgym.domain.MeasureType
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.closestByDate
+import dev.appgym.ui.components.AppDialog
+import dev.appgym.ui.components.BigNumber
 import dev.appgym.ui.components.ChartPoint
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
+import dev.appgym.ui.components.GhostButton
+import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.LineChart
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.OverflowMenu
-import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
+import dev.appgym.ui.components.appFieldColors
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.PhotosRoute
@@ -92,16 +92,12 @@ fun MeasureScreen(nav: NavController, type: MeasureType) {
     Screen(
         type.label,
         onBack = { nav.popBackStack() },
-        fab = {
-            if (!all.isNullOrEmpty()) ExtendedFloatingActionButton(
-                text = { Text("Añadir") },
-                icon = { Icon(Icons.Outlined.Add, "Añadir") },
-                onClick = { editing = 0 },
-            )
-        },
+        bottomBar = if (all.isNullOrEmpty()) null else ({
+            InkButton("Añadir", { editing = 0 }, Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp))
+        }),
     ) { padding ->
         if (all == null) return@Screen Loading(Modifier.padding(padding))
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(contentPadding = padding) {
             if (all.isEmpty()) item {
                 EmptyState(
                     Icons.Outlined.Straighten, "Sin datos",
@@ -110,35 +106,36 @@ fun MeasureScreen(nav: NavController, type: MeasureType) {
                 )
             } else {
                 item {
-                    Panel {
-                        LineChart(
-                            all.map { ChartPoint(it.measuredAt, type.unit.shown(it.value, weight)) },
-                            type.label,
-                            format = { "${Fmt.num(it, 1)} ${type.unit.symbol(weight)}" },
-                        )
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
+                        val last = all.first()
+                        BigNumber(Fmt.num(type.unit.shown(last.value, weight), 1), unit = type.unit.symbol(weight))
+                        Text(Fmt.day(last.measuredAt), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall)
                     }
+                    LineChart(
+                        all.map { ChartPoint(it.measuredAt, type.unit.shown(it.value, weight)) },
+                        type.label,
+                        zone = true,
+                        format = { "${Fmt.num(it, 1)} ${type.unit.symbol(weight)}" },
+                    )
                 }
                 item { SectionTitle("Historial") }
                 items(all, key = { it.id }) { m ->
                     val photo = photosByMeasure[m.id]?.minByOrNull { abs(it.takenAt - m.measuredAt) }
-                    ListRow(
-                        type.unit.format(m.value, weight),
-                        detail = listOf(Fmt.day(m.measuredAt), m.note).filter { it.isNotBlank() }.joinToString(" · "),
+                    MeasureRow(
+                        value = type.unit.format(m.value, weight),
+                        date = Fmt.day(m.measuredAt),
+                        note = m.note,
                         leading = photo?.let { { PhotoThumb(it.fileName) { nav.navigate(PhotosRoute(show = it.id)) } } },
-                        trailing = {
-                            OverflowMenu(
-                                listOfNotNull(
-                                    MenuItem("Editar", Icons.Outlined.Edit) { editing = m.id },
-                                    MenuItem("Añadir foto", Icons.Outlined.AddAPhoto) { nav.navigate(PhotosRoute(addAt = m.measuredAt)) }
-                                        .takeIf { bodyWeight },
-                                    MenuItem("Eliminar", Icons.Outlined.Delete, danger = true) { deleting = m.id },
-                                )
-                            )
-                        },
+                        menu = listOfNotNull(
+                            MenuItem("Editar", Icons.Outlined.Edit) { editing = m.id },
+                            MenuItem("Añadir foto", Icons.Outlined.AddAPhoto) { nav.navigate(PhotosRoute(addAt = m.measuredAt)) }
+                                .takeIf { bodyWeight },
+                            MenuItem("Eliminar", Icons.Outlined.Delete, danger = true) { deleting = m.id },
+                        ),
                         onClick = { editing = m.id },
                     )
                 }
-                item { Spacer(Modifier.height(88.dp)) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
     }
@@ -165,9 +162,30 @@ fun MeasureScreen(nav: NavController, type: MeasureType) {
 }
 
 @Composable
+private fun MeasureRow(
+    value: String,
+    date: String,
+    note: String,
+    leading: (@Composable () -> Unit)?,
+    menu: List<MenuItem>,
+    onClick: () -> Unit,
+) {
+    ListRow(
+        date,
+        detail = note,
+        leading = leading,
+        trailing = {
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            OverflowMenu(menu)
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
 private fun PhotoThumb(fileName: String, onClick: () -> Unit) {
     val context = LocalContext.current
-    Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
+    Box(Modifier.size(64.dp).clickable(onClick = onClick)) {
         AsyncImage(remember(fileName) { photoFile(context, fileName) }, "Ver foto", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
@@ -195,25 +213,23 @@ private fun MeasureDialog(
         onDismiss()
     }
 
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (measure == null) "Nueva medición" else "Editar medición") },
+        title = if (measure == null) "Nueva medición" else "Editar medición",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DecimalField(type.label, text, { text = it }, suffix = type.unit.symbol(weight), isError = text.isNotBlank() && value == null)
                 DateRow("Fecha", date) { date = it }
-                OutlinedTextField(note, { note = it }, label = { Text("Nota") })
-                if (onAddPhoto != null) OutlinedButton(
+                OutlinedTextField(note, { note = it }, label = { Text("Nota") }, colors = appFieldColors())
+                if (onAddPhoto != null) GhostButton(
+                    "Guardar y añadir foto",
                     {
                         save()
                         onAddPhoto(date)
                     },
                     Modifier.fillMaxWidth(),
                     enabled = value != null,
-                ) {
-                    Icon(Icons.Outlined.AddAPhoto, null, Modifier.padding(end = 8.dp))
-                    Text("Guardar y añadir foto")
-                }
+                )
             }
         },
         confirmButton = { TextButton(::save, enabled = value != null) { Text("Guardar") } },

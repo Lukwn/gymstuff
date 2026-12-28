@@ -65,8 +65,8 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
   catálogo (`exercises`: clave → id). Cada id tiene dos imágenes en `assets/illustrations/`: `<id>.webp` (720 px, ficha) y
   `<id>_s.webp` (180 px, listas), con transparencia. `IllustrationsTest` comprueba que todo cuadra.
 - **Qué ejercicios:** solo los que se reconocen por su material (498 de 897). Estiramientos, saltos y abdominales de suelo se
-  quedan con el muñeco de músculos, que dice más que un dibujo genérico repetido. `MuscleBadge` lleva el contorno negro, los grises
-  y el acento de las ilustraciones, porque salen mezclados en las listas.
+  quedan con el muñeco de músculos, que dice más que un dibujo genérico repetido. `MuscleBadge` lleva los grises y el
+  acento de las ilustraciones, porque salen mezclados en las listas.
 - **Color:** los grises llevan R = G = B y la pieza de acento va solo en el canal verde. `illustrationMatrix` la tiñe del
   acento sobre fondo neutro (listas) y lo deja todo en grises sobre fondo obi (ficha).
 - **Prioridad:** elección de la entrada (día o entreno), foto propia, elección del ejercicio, la del catálogo y, sin
@@ -269,24 +269,26 @@ descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
 
 ## Diseño
 
-Estética de **viñetas** hermana de mangastuff: superficies neutras puras de tinta y papel (`#0B0B0B` / `#171717` / `#232323`
-en oscuro; `#FAFAFA` / `#EFEFEF` / `#E2E2E2` en claro), esquinas rectas (`0 dp`) y cortes en diagonal separados por surcos
-de 5 dp (`Seam`), sin sombras ni cristal. Titulares y cifras grandes en Barlow Condensed (`display*`, `headline*`), texto
-en Barlow.
+**Una revista impresa**, como mangastuff: fondo negro plano (papel en claro), blanco y un solo acento; titulares enormes en
+Sofia Sans Extra Condensed Black (`TitleFont`: `display*`, `headline*`) y texto en Barlow; ilustraciones a sangre y todo
+recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises: era lo que la hacía parecer poco seria.
 
-- **Un papel por color:** la tinta (`MaterialTheme.gym.ink`, blanco en oscuro y negro en claro) actúa en botones
-  principales (`Empezar`, `Guardar serie`, `Resultados`). El acento **obi** (`MaterialTheme.gym.obi`, amarillo `#FFD21F`
-  por defecto; 8 colores de mangastuff más *Fondo de pantalla* en Ajustes) marca portada, días hechos, pestaña activa y
-  el icono del lanzador (`LauncherIcon` con un `activity-alias` por color, kanji 力 blanco arriba y negro en la faja).
-- **Navegación:** muesca lateral derecha integrada (`SideRail` en `AppNav`) con cinco iconos geométricos derechos, tallada
-  en diagonal a la altura del pulgar; `LocalRailInset` reserva margen interior en las viñetas de las secciones principales
-  sin cortar las superficies a sangre. Desaparece en pantallas de detalle.
-- **Iconos antes que texto redundante:** donde un icono sea inequívoco (navegación lateral, cambiar de entreno, reloj de
-  duración/descanso, añadir en calendario, categorías de ficha, filtro), sustituye etiquetas repetitivas; las acciones
-  principales y contadores ambiguos mantienen su verbo o unidad.
-- **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más, colores de esfuerzo
-  reconocibles (`MaterialTheme.gym.effort`), carga por músculo en cuatro pasos de brasa (`MaterialTheme.gym.load`) y sin
-  tarjetas dentro de tarjetas. Textos en tuteo, mayúscula solo inicial, sin signos de exclamación. Los estados vacíos
+- **Un papel por color:** la tinta (`gym.ink`, blanco en oscuro y negro en claro) actúa y marca lo elegido: botones, chip,
+  sección activa. El acento **obi** (`gym.obi`, amarillo por defecto; 8 colores de mangastuff más *Fondo de pantalla* en
+  Ajustes) es dato: portada, días hechos, progreso, carga y récords; también el icono del lanzador (`LauncherIcon`).
+  `gym.data` es el acento cuando va sobre el fondo: en claro se oscurece para que se lea.
+- **Las cajas se ven por su filete** de 1 dp (`Rule`, `ruleTop`, `ruleBottom`), no por un gris.
+- **Portada** (Inicio y ficha de ejercicio): la ilustración a sangre sobre obi y el título en un bloque del color de la página
+  que muerde su borde de abajo.
+- **Navegación:** cinco palabras abajo (`NavBar` en `AppNav`), con una marca de tinta sobre la activa. No sale en las pantallas
+  de detalle ni con el teclado abierto.
+- **Iconos solo si son el botón** (añadir, menú, cerrar, mover). Las listas de enlaces van con `IndexRow`.
+- **Calendario:** el mes en viñetas; hecho, bloque obi; planificado, borde; hoy, marca arriba; elegido, número en tinta.
+- **Muñeco:** lámina plana en grises, sin rasgos ni sombras; el trabajo, en cuatro pasos del propio acento (`gym.load`).
+- **Controles propios** en `ui/components`: `InkButton`, `GhostButton`, `SquareIconButton`, `AppChip`, `AppSwitch`, `AppDialog`,
+  `AppMenu` y `appFieldColors`. Los de Material redondean por su cuenta: no usarlos directamente.
+- **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más y colores de esfuerzo
+  reconocibles (`gym.effort`). Textos en tuteo, mayúscula solo inicial, sin signos de exclamación. Los estados vacíos
   dicen qué hacer. Borrar datos pide confirmación.
 
 ## Propiedad intelectual

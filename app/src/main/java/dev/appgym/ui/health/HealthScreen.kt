@@ -14,11 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.MonitorWeight
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +40,7 @@ import dev.appgym.data.repo.HealthStatus
 import dev.appgym.data.repo.StepsWeek
 import dev.appgym.domain.WeightEntry
 import dev.appgym.domain.WeightUnit
+import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.InkButton
@@ -53,7 +51,6 @@ import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.SwitchRow
 import dev.appgym.ui.components.appViewModel
-import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -106,19 +103,13 @@ internal fun HealthScreen(onBack: () -> Unit) {
                     }
                     if (!steps && !weight) {
                         item {
-                            Poster {
-                                Column {
-                                    Text(
-                                        "Tus pasos y tu peso",
-                                        style = MaterialTheme.typography.displayLarge,
-                                        color = MaterialTheme.gym.onObi,
-                                    )
-                                    Text(
-                                        "Míralos aquí desde Health Connect. gymstuff solo los lee.",
-                                        Modifier.padding(top = 8.dp),
-                                        color = MaterialTheme.gym.onObi,
-                                    )
-                                }
+                            Column(Modifier.padding(start = Gutter, end = Gutter, top = 16.dp, bottom = 12.dp)) {
+                                BigTitle("Tus pasos y tu peso")
+                                Text(
+                                    "Míralos aquí desde Health Connect. gymstuff solo los lee.",
+                                    Modifier.padding(top = 12.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                             InkButton(
                                 "Conectar con Health Connect",
@@ -151,7 +142,6 @@ internal fun HealthScreen(onBack: () -> Unit) {
                             if (vm.historyAvailable && HealthRepo.HISTORY !in granted) item {
                                 ListRow(
                                     "Leer pesos de hace más de 30 días",
-                                    leading = { RowIcon(Icons.Outlined.History) },
                                     onClick = { launcher.launch(setOf(HealthRepo.HISTORY)) },
                                 )
                             }
@@ -171,7 +161,7 @@ internal fun HealthScreen(onBack: () -> Unit) {
 private fun LazyListScope.stepsSection(result: Result<StepsWeek>?, retry: () -> Unit) {
     val week = result?.getOrNull()
     if (week != null && week.days.any { it.steps != null }) {
-        item { StepsPoster(week) }
+        item { StepsToday(week) }
         item { WeekChart(week.days) }
         item { StepsStats(week) }
         return
@@ -234,17 +224,11 @@ private fun Missing(icon: ImageVector, title: String, onGrant: () -> Unit) {
 }
 
 @Composable
-private fun RowIcon(icon: ImageVector) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
 private fun OpenHealthConnect() {
     val context = LocalContext.current
     ListRow(
         "Abrir Health Connect",
         detail = "Para dar o quitar permisos",
-        leading = { RowIcon(Icons.Outlined.Tune) },
         onClick = { open(context, Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)) },
     )
 }

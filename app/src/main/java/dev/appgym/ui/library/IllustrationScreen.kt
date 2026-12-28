@@ -1,27 +1,23 @@
 package dev.appgym.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,16 +26,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -51,24 +44,23 @@ import dev.appgym.domain.choosing
 import dev.appgym.domain.exerciseKey
 import dev.appgym.domain.planKey
 import dev.appgym.domain.workoutKey
+import dev.appgym.ui.components.AppChip
+import dev.appgym.ui.components.AppDialog
 import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.Illustration
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.MuscleBadge
 import dev.appgym.ui.components.Screen
-import dev.appgym.ui.components.Seam
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.describe
 import dev.appgym.ui.components.illustrations
+import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.state
+import dev.appgym.ui.figure.MuscleBadge
 import dev.appgym.ui.nav.IllustrationRoute
-import dev.appgym.ui.theme.SlantLeftShape
-import dev.appgym.ui.theme.SlantRightShape
 import dev.appgym.ui.theme.gym
-import dev.appgym.ui.theme.overlapSlantStart
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -128,11 +120,11 @@ internal fun IllustrationScreen(nav: NavController, route: IllustrationRoute) {
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             route.entry?.let { ScopeSelector(it, onlyHere) { here -> onlyHere = here } }
             LazyVerticalGrid(
-                GridCells.Fixed(3),
+                GridCells.Fixed(2),
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
-                horizontalArrangement = Arrangement.spacedBy(Seam),
-                verticalArrangement = Arrangement.spacedBy(Seam),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "scope", span = { GridItemSpan(maxLineSpan) }, contentType = "scope") {
                     Text(
@@ -149,14 +141,17 @@ internal fun IllustrationScreen(nav: NavController, route: IllustrationRoute) {
                 }
                 item(key = "muscle", span = { GridItemSpan(maxLineSpan) }, contentType = "option") {
                     val on = own == Illustrations.NONE || (plain && own == null)
-                    Option("Muñeco de músculos", exercise.muscle.label, on, { MuscleBadge(exercise.muscle) }) {
+                    // El título del grupo que sigue ya separa.
+                    Option("Muñeco de músculos", exercise.muscle.label, on, { MuscleBadge(exercise.muscle) }, rule = false) {
                         pick(Illustrations.NONE.takeUnless { plain })
                     }
                 }
                 groups.forEach { group ->
                     item(key = "group-${group.label}", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { SectionTitle(group.label) }
-                    items(group.items, key = { it.id }, contentType = { "illustration" }) { item ->
-                        Cell(item, own == item.id) { pick(item.id) }
+                    itemsIndexed(group.items, key = { _, item -> item.id }, contentType = { _, _ -> "illustration" }) { index, item ->
+                        // El margen va en cada cuadro: en la cuadrícula se doblaría con el de los títulos y las opciones.
+                        val side = if (index % 2 == 0) Modifier.padding(start = Gutter) else Modifier.padding(end = Gutter)
+                        Cell(item, own == item.id, side) { pick(item.id) }
                     }
                 }
             }
@@ -164,10 +159,9 @@ internal fun IllustrationScreen(nav: NavController, route: IllustrationRoute) {
     }
 
     pending?.let { choice ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { pending = null },
-            shape = MaterialTheme.shapes.medium,
-            title = { Text("Hay otras elegidas aparte", style = MaterialTheme.typography.headlineSmall) },
+            title = "Hay otras elegidas aparte",
             text = { Text(othersText(choice.others, route.entry)) },
             confirmButton = { TextButton({ pending = null; save(choice.id, choice.others) }) { Text("Cambiar también") } },
             dismissButton = { TextButton({ pending = null; save(choice.id) }) { Text("Dejar aparte") } },
@@ -178,31 +172,13 @@ internal fun IllustrationScreen(nav: NavController, route: IllustrationRoute) {
 /** En todas partes o solo en la fila [entry] desde la que se abrió. */
 @Composable
 private fun ScopeSelector(entry: String, onlyHere: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(52.dp).selectableGroup()) {
-        Segment("En todas partes", !onlyHere, Modifier.weight(1f).clip(SlantRightShape())) { onChange(false) }
-        // El corte mide 13 dp: solapar 8 deja el surco de [Seam]. El texto de este lado es el más largo.
-        Segment(
-            if (entry.startsWith("w")) "Solo en este entreno" else "Solo en este día", onlyHere,
-            Modifier.weight(1.2f).overlapSlantStart(8.dp).clip(SlantLeftShape()),
-        ) { onChange(true) }
-    }
-}
-
-@Composable
-private fun Segment(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val gym = MaterialTheme.gym
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier.fillMaxHeight().background(if (on) gym.obi else colors.surfaceContainerHigh)
-            .selectable(on, role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
+    Row(
+        Modifier.fillMaxWidth().ruleBottom(MaterialTheme.colorScheme.outlineVariant).horizontalScroll(rememberScrollState())
+            .padding(horizontal = Gutter, vertical = 4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val style = MaterialTheme.typography.headlineSmall
-        Text(
-            text, style = style, color = if (on) gym.onObi else colors.onSurface, maxLines = 1, softWrap = false,
-            // Con la letra del sistema ampliada, el texto encoge en vez de cortarse.
-            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
-        )
+        AppChip(!onlyHere, { onChange(false) }, "En todas partes")
+        AppChip(onlyHere, { onChange(true) }, if (entry.startsWith("w")) "Solo en este entreno" else "Solo en este día")
     }
 }
 
@@ -228,28 +204,29 @@ internal fun othersText(others: List<String>, entry: String?): String {
 }
 
 @Composable
-private fun Option(title: String, detail: String, on: Boolean, badge: @Composable () -> Unit, onClick: () -> Unit) {
+private fun Option(title: String, detail: String, on: Boolean, badge: @Composable () -> Unit, rule: Boolean = true, onClick: () -> Unit) {
     ListRow(
         title,
-        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow).semantics { selected = on; role = Role.RadioButton },
+        Modifier.semantics { selected = on; role = Role.RadioButton },
         detail = detail,
         leading = badge,
-        trailing = { RadioButton(on, null) },
+        trailing = { SquareMark(on) },
+        rule = rule,
         onClick = onClick,
     )
 }
 
 @Composable
-private fun Cell(item: IllustrationItem, on: Boolean, onClick: () -> Unit) {
+private fun Cell(item: IllustrationItem, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val gym = MaterialTheme.gym
     val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.background(if (on) gym.obi else colors.surfaceContainerHigh).selectable(on, role = Role.RadioButton, onClick = onClick)
+        modifier.background(if (on) gym.obi else colors.surfaceContainerHigh).selectable(on, role = Role.RadioButton, onClick = onClick),
     ) {
-        Illustration(item.id, onObi = on, Modifier.fillMaxWidth().aspectRatio(1f), small = false)
+        Illustration(item.id, onObi = on, Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp), small = false)
         Text(
             item.label,
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelMedium,
             color = if (on) gym.onObi else colors.onSurface,
             minLines = 2,

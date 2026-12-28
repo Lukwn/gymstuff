@@ -20,9 +20,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.layout
@@ -97,19 +96,18 @@ internal fun StatusIcons(text: Color) {
     }
 }
 
-/** Una viñeta de lado a lado, a [top] del borde físico de arriba. */
+/** Una franja recta de lado a lado, a [top] del borde físico de arriba. */
 @Composable
 internal fun Slab(
     top: Dp,
     height: Dp,
     color: Color,
-    shape: Shape,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val onColor = if (color == colors.background) colors.onBackground else colors.onSurface
-    Box(Modifier.offset(y = top).fillMaxWidth().height(height).clip(shape).background(color).then(modifier)) {
+    Box(Modifier.offset(y = top).fillMaxWidth().height(height).clipToBounds().background(color).then(modifier)) {
         CompositionLocalProvider(LocalContentColor provides onColor) { content() }
     }
 }

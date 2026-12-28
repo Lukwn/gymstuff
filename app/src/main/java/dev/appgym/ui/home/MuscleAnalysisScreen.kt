@@ -1,6 +1,5 @@
 package dev.appgym.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,12 +23,13 @@ import dev.appgym.domain.missingGroups
 import dev.appgym.domain.plannedSets
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Loading
-import dev.appgym.ui.components.MuscleMap
 import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.components.state
+import dev.appgym.ui.figure.MuscleBars
+import dev.appgym.ui.figure.MuscleZone
 import dev.appgym.ui.nav.MuscleAnalysisRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
@@ -62,18 +62,20 @@ internal fun MuscleAnalysisScreen(nav: NavController, route: MuscleAnalysisRoute
             "Añade ejercicios a la rutina para ver qué músculos trabaja.",
             Modifier.padding(padding),
         )
-        val max = data.sets.values.max()
         val missing = missingGroups(data.sets)
-        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(contentPadding = padding) {
             if (missing.isNotEmpty()) item {
-                Panel(color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Text("Grupos principales sin trabajo", style = MaterialTheme.typography.titleSmall)
-                    Text(missing.joinToString { it.label }, style = MaterialTheme.typography.bodyMedium)
+                Panel {
+                    Text("Grupos principales sin trabajo", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        missing.joinToString { it.label },
+                        Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
-            item { Panel { MuscleMap(data.sets.mapValues { (it.value / max).toFloat() }, Modifier.padding(horizontal = 24.dp)) } }
+            item { MuscleZone(data.sets, Modifier.padding(top = 8.dp)) }
             item { SectionTitle("Series previstas") }
-            item { Panel { MuscleBars(data.sets) } }
+            item { MuscleBars(data.sets, Modifier.padding(bottom = 16.dp)) }
             item {
                 Text(
                     "Cada serie cuenta 1 para el músculo principal y 0,5 para los secundarios. Sin objetivo de series se cuentan 3.",

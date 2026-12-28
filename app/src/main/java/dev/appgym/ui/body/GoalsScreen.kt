@@ -1,9 +1,13 @@
 package dev.appgym.ui.body
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -11,19 +15,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,16 +59,17 @@ import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.DatePickerSheet
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.OverflowMenu
-import dev.appgym.ui.components.Panel
 import dev.appgym.ui.components.Screen
-import dev.appgym.ui.components.Stat
+import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Subscreen
-import dev.appgym.ui.components.Tag
+import dev.appgym.ui.components.appFieldColors
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.state
 import dev.appgym.ui.library.Filters
 import dev.appgym.ui.library.Indexed
@@ -153,16 +154,18 @@ fun GoalsScreen(nav: NavController) {
         Screen(
             "Objetivos",
             onBack = { nav.popBackStack() },
-            fab = {
-                if (!all?.goals.isNullOrEmpty()) ExtendedFloatingActionButton(
-                    text = { Text("Nuevo objetivo") },
-                    icon = { Icon(Icons.Outlined.Add, "Nuevo objetivo") },
-                    onClick = { editing = 0 },
+            bottomBar = if (all?.goals.isNullOrEmpty()) null else ({
+                InkButton(
+                    "Nuevo objetivo", { editing = 0 },
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gutter, vertical = 12.dp),
                 )
-            },
+            }),
         ) { padding ->
             if (all == null) return@Screen Loading(Modifier.padding(padding))
-            LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val (reached, open) = all.goals.partition { status(it, current(it, all)) == GoalStatus.REACHED }
+            @Composable
+            fun row(goal: Goal) = GoalRow(goal, all, weight, onEdit = { editing = goal.id }, onDelete = { deleting = goal.id })
+            LazyColumn(contentPadding = padding) {
                 if (all.goals.isEmpty()) item {
                     EmptyState(
                         Icons.Outlined.Flag, "Sin objetivos",
@@ -170,10 +173,10 @@ fun GoalsScreen(nav: NavController) {
                         action = "Nuevo objetivo", onAction = { editing = 0 },
                     )
                 }
-                items(all.goals, key = { it.id }) { goal ->
-                    GoalPanel(goal, all, weight, onEdit = { editing = goal.id }, onDelete = { deleting = goal.id })
-                }
-                item { Spacer(Modifier.height(88.dp)) }
+                items(open, key = { it.id }) { row(it) }
+                if (reached.isNotEmpty()) item { SectionTitle("Conseguidos") }
+                items(reached, key = { it.id }) { row(it) }
+                item { Spacer(Modifier.height(24.dp)) }
             }
         }
         all?.goals?.firstOrNull { it.id == deleting }?.let { goal ->
@@ -184,32 +187,45 @@ fun GoalsScreen(nav: NavController) {
     }
 }
 
-@Composable
-private fun GoalPanel(goal: Goal, data: GoalsData, weight: WeightUnit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val now = current(goal, data)
+private fun status(goal: Goal, now: Double): GoalStatus {
     val expired = goal.deadline?.let { Fmt.localDate(it).isBefore(LocalDate.now()) } == true
-    val status = BodyCalc.goalStatus(goal.startValue, now, goal.targetValue, expired)
+    return BodyCalc.goalStatus(goal.startValue, now, goal.targetValue, expired)
+}
+
+@Composable
+private fun GoalRow(goal: Goal, data: GoalsData, weight: WeightUnit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    val now = current(goal, data)
+    val status = status(goal, now)
     val progress = BodyCalc.goalProgress(goal.startValue, now, goal.targetValue)
-    val color = when (status) {
-        GoalStatus.ACTIVE -> MaterialTheme.colorScheme.primary
-        GoalStatus.REACHED -> MaterialTheme.gym.low
-        GoalStatus.EXPIRED -> MaterialTheme.colorScheme.error
-    }
     val title = if (goal.type == GoalType.MEASURE) goal.measure?.label.orEmpty()
     else data.exercises.firstOrNull { it.id == goal.exerciseId }?.name.orEmpty()
     fun text(v: Double) = goalText(goal.type, goal.measure, v, weight)
 
-    Panel(onClick = onEdit) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = onEdit).ruleBottom(colors.outlineVariant)
+            .padding(top = 8.dp, bottom = 16.dp),
+    ) {
+        Row(Modifier.padding(start = Gutter, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    listOfNotNull(goal.type.label, goal.deadline?.let { "hasta ${Fmt.day(it)}" }).joinToString(" · "),
+                    listOfNotNull(goal.type.label, "desde ${text(goal.startValue)}", goal.deadline?.let { "hasta ${Fmt.day(it)}" })
+                        .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
+                )
+                // En curso y conseguido ya se distinguen por la sección.
+                if (status == GoalStatus.EXPIRED) Text(status.label, style = MaterialTheme.typography.labelMedium, color = colors.error)
+            }
+            Row(Modifier.padding(start = 8.dp)) {
+                // La unidad va una sola vez, detrás de la meta.
+                Text(text(now).substringBeforeLast(' '), Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    " de ${text(goal.targetValue)}", Modifier.alignByBaseline(),
+                    style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant,
                 )
             }
-            Tag(status.label, color)
             OverflowMenu(
                 listOf(
                     MenuItem("Editar", Icons.Outlined.Edit, onClick = onEdit),
@@ -217,11 +233,11 @@ private fun GoalPanel(goal: Goal, data: GoalsData, weight: WeightUnit, onEdit: (
                 )
             )
         }
-        LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(vertical = 12.dp).height(8.dp), color = color)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat(text(goal.startValue), "Inicio")
-            Stat(text(now), "Actual", color = color)
-            Stat(text(goal.targetValue), "Meta")
+        Box(
+            Modifier.fillMaxWidth().padding(start = Gutter, end = Gutter, top = 4.dp).height(8.dp)
+                .background(colors.surfaceContainerHigh).progressSemantics(progress),
+        ) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(MaterialTheme.gym.obi))
         }
     }
 }
@@ -313,9 +329,10 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
             if (goal == null) "Nuevo objetivo" else "Editar objetivo",
             onBack = onClose,
             bottomBar = {
-                Button(
+                InkButton(
+                    "Guardar objetivo",
                     onClick = {
-                        if (start == null || target == null) return@Button
+                        if (start == null || target == null) return@InkButton
                         val base = goal ?: Goal(type = type, startValue = start, targetValue = target)
                         onSave(
                             base.copy(
@@ -330,7 +347,7 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
                     },
                     enabled = chosen && start != null && target != null && problem == null,
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = Gutter, vertical = 12.dp),
-                ) { Text("Guardar objetivo") }
+                )
             },
         ) { padding ->
             LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -348,7 +365,6 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
                     ListRow(
                         if (isMeasure) "Medida" else "Ejercicio",
                         detail = name ?: "Toca para elegir",
-                        leading = { Icon(Icons.Outlined.Search, null) },
                         onClick = { picking = if (isMeasure) Picking.MEASURE else Picking.EXERCISE },
                     )
                 }
@@ -371,7 +387,6 @@ private fun GoalEditor(goal: Goal?, data: GoalsData, weight: WeightUnit, onClose
                     ListRow(
                         "Fecha límite",
                         detail = deadline?.let { Fmt.day(it) } ?: "Sin fecha",
-                        leading = { Icon(Icons.Outlined.Event, null) },
                         trailing = {
                             if (deadline != null) IconButton({ deadline = null }) { Icon(Icons.Outlined.Close, "Quitar fecha límite") }
                         },
@@ -399,6 +414,7 @@ private fun SearchPicker(title: String, find: (String) -> List<Option>, onClose:
                     label = { Text("Buscar") },
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     singleLine = true,
+                    colors = appFieldColors(),
                 )
             }
             if (shown.isEmpty()) item {

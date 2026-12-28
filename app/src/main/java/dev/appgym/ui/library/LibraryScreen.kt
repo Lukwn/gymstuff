@@ -16,6 +16,7 @@ import dev.appgym.App
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.appViewModel
 import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,7 +47,7 @@ internal fun FavoriteButton(favorite: Boolean, name: String, onToggle: () -> Uni
         Icon(
             if (favorite) Icons.Outlined.Star else Icons.Outlined.StarOutline,
             if (favorite) "Quitar $name de favoritos" else "Marcar $name como favorito",
-            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            tint = if (favorite) MaterialTheme.gym.ink else MaterialTheme.colorScheme.outline,
         )
     }
 }

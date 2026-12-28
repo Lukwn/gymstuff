@@ -16,18 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.SaveAs
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -51,24 +44,29 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.appgym.app
+import dev.appgym.data.repo.Backup
 import dev.appgym.data.repo.DriveState
 import dev.appgym.data.repo.DriveStatus
-import dev.appgym.data.repo.Backup
 import dev.appgym.data.repo.ImportPhase
 import dev.appgym.data.repo.ImportProgress
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.shouldWarnDrive
+import dev.appgym.ui.components.AppDialog
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.InkAccent
+import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.OverflowMenu
+import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.Subscreen
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.theme.gym
 import dev.appgym.ui.workout.KeepScreenOn
 import java.time.LocalDate
 
@@ -117,21 +115,23 @@ internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit, o
                 } else vm.busy?.let {
                     Column(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
                         Text("$it…", style = MaterialTheme.typography.bodyMedium)
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+                        ProgressLine(Modifier.padding(top = 8.dp))
                     }
                 }
                 LazyColumn {
                     item {
-                        Action(Icons.Outlined.Cloud, "Google Drive", driveSummary(drive), free, onDrive)
-                        Button(
+                        InkButton(
+                            "Crear copia",
                             vm::create,
-                            Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(top = 8.dp, bottom = 16.dp),
                             enabled = free,
-                        ) { Text("Crear copia") }
-                        Action(Icons.Outlined.SaveAs, "Guardar en un fichero", "En la carpeta o la nube que elijas", free) {
+                        )
+                        Rule()
+                        Action("Google Drive", driveSummary(drive), free, onDrive)
+                        Action("Guardar en un fichero", "En la carpeta o la nube que elijas", free) {
                             save.launch("gymstuff-${LocalDate.now()}.zip")
                         }
-                        Action(Icons.Outlined.FileOpen, "Restaurar desde un fichero", "Sustituye todos los datos", free) {
+                        Action("Restaurar desde un fichero", "Sustituye todos los datos", free) {
                             open.launch(arrayOf("*/*"))
                         }
                         SectionTitle("Copias en este móvil")
@@ -162,13 +162,13 @@ internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit, o
                     }
                     item {
                         SectionTitle("Exportar e importar")
-                        Action(Icons.Outlined.TableChart, "Exportar historial", "Excel, CSV, JSON, página web o Markdown", free) {
+                        Action("Exportar historial", "Excel, CSV, JSON, página web o Markdown", free) {
                             onExport(false)
                         }
-                        Action(Icons.Outlined.AutoAwesome, "Compartir con IA", "Un resumen para el chat que uses", free) {
+                        Action("Compartir con IA", "Un resumen para el chat que uses", free) {
                             onExport(true)
                         }
-                        Action(Icons.Outlined.FileDownload, "Importar de GymUp", "Cada copia lleva todo tu historial: suele bastar la más reciente", free) {
+                        Action("Importar de GymUp", "Cada copia lleva todo tu historial: suele bastar la más reciente", free) {
                             gymUp.launch(arrayOf("*/*"))
                         }
                     }
@@ -188,9 +188,9 @@ internal fun BackupScreen(onBack: () -> Unit, onExport: (ai: Boolean) -> Unit, o
     }
     vm.message?.let { message ->
         val dismiss = { vm.message = null; message.onDismiss() }
-        AlertDialog(
+        AppDialog(
             onDismissRequest = dismiss,
-            title = { Text(message.title) },
+            title = message.title,
             text = { Text(message.text) },
             confirmButton = { TextButton(dismiss) { Text("Entendido") } },
         )
@@ -211,16 +211,26 @@ private fun ImportBar(progress: ImportProgress, cancelling: Boolean, onCancel: (
     Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }) {
             Text("$label…", style = MaterialTheme.typography.bodyMedium)
-            val bar = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+            val bar = Modifier.padding(vertical = 8.dp)
             if (several) {
-                LinearProgressIndicator({ (progress.index - 1f) / progress.total }, bar)
+                ProgressLine(bar, (progress.index - 1f) / progress.total)
                 Text("${progress.workouts} entrenos nuevos · Deja la app abierta", style = MaterialTheme.typography.bodySmall)
             } else {
-                LinearProgressIndicator(bar)
+                ProgressLine(bar)
             }
         }
-        TextButton(onCancel, Modifier.padding(start = 8.dp), enabled = !cancelling) { Text("Cancelar") }
+        InkAccent { TextButton(onCancel, Modifier.padding(start = 8.dp), enabled = !cancelling) { Text("Cancelar") } }
     }
+}
+
+/** Barra de progreso recta; [fraction] null = sin saber cuánto queda. */
+@Composable
+internal fun ProgressLine(modifier: Modifier = Modifier, fraction: Float? = null) {
+    val bar = modifier.fillMaxWidth()
+    val color = MaterialTheme.gym.data
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    if (fraction == null) LinearProgressIndicator(bar, color, track, StrokeCap.Butt, gapSize = 0.dp)
+    else LinearProgressIndicator({ fraction }, bar, color, track, StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {})
 }
 
 private fun driveSummary(state: DriveState): String = when {
@@ -245,12 +255,12 @@ internal fun RestoreDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
 }
 
 @Composable
-private fun Action(icon: ImageVector, title: String, detail: String, enabled: Boolean, onClick: () -> Unit) {
+private fun Action(title: String, detail: String, enabled: Boolean, onClick: () -> Unit) {
     ListRow(
         title,
         Modifier.alpha(if (enabled) 1f else 0.5f),
         detail = detail,
-        leading = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailing = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
         onClick = if (enabled) onClick else null,
     )
 }
