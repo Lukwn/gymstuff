@@ -133,7 +133,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
                 // Recién acabado, el titular lo celebra; en el historial, solo el nombre.
                 val fresh = remember(id) { data.workout.finishedAt?.let { System.currentTimeMillis() - it < 10 * 60_000 } == true }
                 BigTitle(
-                    if (fresh) "${data.workout.name}, hecha" else data.workout.name,
+                    if (fresh) "${data.workout.name}, ${if (data.workout.name.startsWith("Sesión", true)) "hecha" else "hecho"}" else data.workout.name,
                     Modifier.padding(horizontal = Gutter).padding(top = 4.dp, bottom = 18.dp), maxHeight = 170.dp,
                 )
             }

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import kotlin.math.roundToInt
 
@@ -86,7 +87,8 @@ internal fun Poster(content: @Composable BoxScope.(Frame) -> Unit) {
 @Composable
 internal fun StatusIcons(text: Color) {
     val view = LocalView.current
-    val window = LocalActivity.current?.window ?: return
+    // Un diálogo tiene su propia ventana, y manda la suya.
+    val window = (view.parent as? DialogWindowProvider)?.window ?: LocalActivity.current?.window ?: return
     val dark = text.luminance() < 0.5f
     DisposableEffect(dark) {
         val bars = WindowCompat.getInsetsController(window, view)

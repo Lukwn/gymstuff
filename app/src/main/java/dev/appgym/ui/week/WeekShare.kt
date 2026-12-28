@@ -82,7 +82,7 @@ internal fun ShareStory(frame: Frame, s: WeekSummary, unit: WeightUnit) {
         Box(
             Modifier.fillMaxWidth().height(61.dp).background(gym.ink).clickable(role = Role.Button, onClick = ::send),
             contentAlignment = Alignment.Center,
-        ) { Display("Compartir", d4(), color = gym.onInk) }
+        ) { Display("COMPARTIR", d4(), color = gym.onInk) }
     }
 }
 

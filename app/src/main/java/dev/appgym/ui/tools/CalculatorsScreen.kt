@@ -349,8 +349,10 @@ private fun Proportions(padding: PaddingValues, values: Map<MeasureType, Double>
     var wrist by rememberSaveable { mutableStateOf("") }
     val ideal = BodyCalc.proportions(Fmt.parse(wrist))
     Form(padding, "Regla clásica basada en el tamaño del esqueleto, no una norma a cumplir.") {
+        // Sin medida, el resultado va arriba como en las demás; con ella, la lista sale debajo.
+        if (ideal == null) Result(null, "")
         Input("Contorno de muñeca", wrist, "cm") { wrist = it }
-        if (ideal == null) Result(null, "") else {
+        if (ideal != null) {
             SectionTitle("Medidas orientativas")
             ideal.forEach { (type, value) ->
                 ListRow(

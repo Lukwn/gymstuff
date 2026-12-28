@@ -71,9 +71,17 @@ fun AccentZone(
 /** Alto de cada línea de un titular respecto al cuerpo de letra. */
 private const val LINE = 0.8f
 
+/** Lo que se baja una línea para que sus tildes no pisen la de arriba. */
+private const val ACCENT = 0.12f
+
+private fun lineHeight(lines: List<String>, i: Int) = LINE + if (i > 0 && lines[i].any { it in "ÁÉÍÓÚÜÑ" }) ACCENT else 0f
+
+/** Alto de un titular respecto al cuerpo de letra. */
+private fun textHeight(lines: List<String>) = lines.indices.sumOf { lineHeight(lines, it).toDouble() }.toFloat() + 0.06f
+
 /** Un titular ya repartido: [lines] a [size] píxeles de cuerpo. */
 private class Fitted(val lines: List<String>, val size: Float) {
-    val height: Float get() = size * (lines.size * LINE + 0.06f)
+    val height: Float get() = size * textHeight(lines)
 }
 
 /** Prueba a partir [text] en una, dos o tres líneas y se queda con la letra más grande que cabe en [width] × [height]. */
@@ -92,7 +100,7 @@ private fun fit(text: String, measurer: TextMeasurer, style: TextStyle, width: F
     var best = Fitted(listOf(words.joinToString(" ")), 0f)
     fun split(from: Int, lines: List<String>) {
         if (from == words.size) {
-            val size = minOf(cap, width / lines.maxOf(::wide), height / (lines.size * LINE + 0.06f))
+            val size = minOf(cap, width / lines.maxOf(::wide), height / textHeight(lines))
             if (size > best.size + 0.5f) best = Fitted(lines, size)
             return
         }
@@ -122,11 +130,13 @@ fun BigTitle(
 @Composable
 private fun FittedTitle(text: String, fitted: Fitted, style: TextStyle, color: Color) {
     val density = LocalDensity.current
-    val (size, height, line) = with(density) { Triple(fitted.size.toSp(), fitted.height.toDp(), (fitted.size * LINE).toDp()) }
+    val (size, height) = with(density) { fitted.size.toSp() to fitted.height.toDp() }
     // Una línea por texto: así la altura es exacta y las tildes asoman por encima sin que Compose las aparte.
     Column(Modifier.height(height).padding(top = with(density) { (fitted.size * 0.06f).toDp() }).semantics(mergeDescendants = true) { heading(); contentDescription = text }) {
-        fitted.lines.forEach { words ->
-            Box(Modifier.height(line).wrapContentSize(Alignment.CenterStart, unbounded = true)) {
+        fitted.lines.forEachIndexed { i, words ->
+            val line = with(density) { (fitted.size * LINE).toDp() }
+            val above = with(density) { (fitted.size * (lineHeight(fitted.lines, i) - LINE)).toDp() }
+            Box(Modifier.padding(top = above).height(line).wrapContentSize(Alignment.CenterStart, unbounded = true)) {
                 Text(words, color = color, style = style.copy(fontSize = size, lineHeight = LINE.em), maxLines = 1, softWrap = false)
             }
         }

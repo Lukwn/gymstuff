@@ -258,9 +258,10 @@ descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
   `BackHandler` solo si de verdad retiene.
 - Reutilizar `ui/components` antes de crear nada: `Screen`, `SectionTitle`, `Panel`, `ListRow`, `Stat`, `EmptyState`,
   `ConfirmDialog`, `OverflowMenu`, `Tag`, `NumberStepper`, `ChipRow`, `SwitchRow`, `NoteField`, `RestPickerDialog`,
-  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `MuscleMap`, `ExerciseBadge` (imagen de un
+  `DatePickerSheet`, `TimePickerSheet`, `LineChart`, `BarChart`, `ExerciseBadge` (imagen de un
   ejercicio en las listas; `MuscleBadge` es su reserva), `EditableBadge` (la misma, tocable para cambiarla),
-  `PlateArt` (a través de `Illustration`), `PlateChips`, `Subscreen`.
+  `PlateArt` (a través de `Illustration`), `PlateChips`, `Subscreen`. De cartel (`Cartel.kt`): `AccentZone`, `BigTitle`,
+  `BigNumber`, `CartelPoster`, `Segments`. De la figura (`ui/figure`): `MuscleZone`, `MuscleRoles`, `MuscleBars`.
 - Para formularios, `FieldCell`, `TextCell`, `ChoiceSheet` y `MultiChoiceSheet` de `ui/library/ExerciseFields.kt`.
 - Colores y tipografía solo de `MaterialTheme` (`MaterialTheme.gym` para esfuerzo, récords y carga por músculo).
   Nada de `Color(0x...)` en pantallas.
@@ -269,7 +270,7 @@ descarga el APK y lo instala. Nunca se consulta la red sin abrir esa pantalla.
 
 ## Diseño
 
-**Una revista impresa**, como mangastuff: fondo negro plano (papel en claro), blanco y un solo acento; titulares enormes en
+**Un cartel deportivo**: fondo negro plano (papel en claro), blanco y un solo acento; titulares enormes en mayúsculas en
 Sofia Sans Extra Condensed Black (`TitleFont`: `display*`, `headline*`) y texto en Barlow; ilustraciones a sangre y todo
 recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises: era lo que la hacía parecer poco seria.
 
@@ -277,14 +278,22 @@ recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises
   sección activa. El acento **obi** (`gym.obi`, amarillo por defecto; 8 colores de mangastuff más *Fondo de pantalla* en
   Ajustes) es dato: portada, días hechos, progreso, carga y récords; también el icono del lanzador (`LauncherIcon`).
   `gym.data` es el acento cuando va sobre el fondo: en claro se oscurece para que se lea.
+- **Una sola zona de acento por pantalla** (`AccentZone`, la ilustración, la figura o la gráfica con `zone = true`), con lo que
+  más importa en ella. La única toda a color es la del récord.
 - **Las cajas se ven por su filete** de 1 dp (`Rule`, `ruleTop`, `ruleBottom`), no por un gris.
-- **Portada** (Inicio y ficha de ejercicio): la ilustración a sangre sobre obi y el título en un bloque del color de la página
-  que muerde su borde de abajo.
-- **Navegación:** cinco palabras abajo (`NavBar` en `AppNav`), con una marca de tinta sobre la activa. No sale en las pantallas
+- **Portada** (`CartelPoster`: Inicio, ficha y día): la ilustración a sangre sobre obi y, debajo, el título a lo ancho.
+  Texto y dibujo no se pisan.
+- **Titulares** con `BigTitle`: reparte el texto en una a tres líneas y usa la letra más grande que cabe.
+- **Récord** (`RecordScreen`): la barra cae sobre la tarima y el magnesio sale de donde apoya cada disco; vive por encima de
+  las páginas para que el salto de una superserie no lo cierre.
+- **Navegación:** cinco palabras abajo (`NavBar` en `AppNav`), con una marca de acento sobre la activa. No sale en las pantallas
   de detalle ni con el teclado abierto.
 - **Iconos solo si son el botón** (añadir, menú, cerrar, mover). Las listas de enlaces van con `IndexRow`.
 - **Calendario:** el mes en viñetas; hecho, bloque obi; planificado, borde; hoy, marca arriba; elegido, número en tinta.
-- **Muñeco:** lámina plana en grises, sin rasgos ni sombras; el trabajo, en cuatro pasos del propio acento (`gym.load`).
+- **Figura** (`ui/figure`): malla 3D sin cabeza, hombre o mujer, dibujada con OpenGL como las ilustraciones (tintas planas
+  y línea). El trabajo va en semáforo, de verde a rojo, según las series y en relación con el músculo que más lleva
+  (`loadStep`). En las listas y la elección de músculos, `MuscleBadge` con el acento.
+- **En horizontal** todo tiene que poder usarse: los botones de acción se quedan a la vista.
 - **Controles propios** en `ui/components`: `InkButton`, `GhostButton`, `SquareIconButton`, `AppChip`, `AppSwitch`, `AppDialog`,
   `AppMenu` y `appFieldColors`. Los de Material redondean por su cuenta: no usarlos directamente.
 - **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más y colores de esfuerzo
@@ -294,7 +303,8 @@ recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises
 ## Propiedad intelectual
 
 GymUp sirvió de referencia funcional. No se copia de ella código, textos, imágenes ni nombres. Los ejercicios salen de
-free-exercise-db (Unlicense, solo datos). El muñeco de músculos y las ilustraciones son propios (ver «Ilustraciones»).
+free-exercise-db (Unlicense, solo datos). Las ilustraciones son propias (ver «Ilustraciones») y la figura
+parte de una malla de MakeHuman (CC0) con las líneas y los músculos dibujados para la app.
 
 ## Compilar
 

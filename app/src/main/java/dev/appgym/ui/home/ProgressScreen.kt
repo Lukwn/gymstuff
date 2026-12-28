@@ -205,7 +205,8 @@ private fun Volume(weeks: List<Bar>, unit: WeightUnit) {
     val change = previous?.let { ((week.value - it) / it * 100).roundToInt() }
     val whenText = if (picked == weeks.lastIndex) "esta semana" else "en la ${week.detail.replaceFirstChar { it.lowercase() }}"
     val changeText = when {
-        change == null -> ""
+        // Una semana sin estrenar no es un 100 % menos.
+        change == null || week.value == 0.0 && picked == weeks.lastIndex -> ""
         change > 0 -> ", un $change % más"
         change < 0 -> ", un ${-change} % menos"
         else -> ", igual que la anterior"
