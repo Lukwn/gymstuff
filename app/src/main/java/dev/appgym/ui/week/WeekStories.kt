@@ -541,7 +541,7 @@ private fun Bar(fraction: Float, height: Dp, color: Color) {
 private fun VarietyStory(frame: Frame, s: WeekSummary) {
     val gym = MaterialTheme.gym
     val colors = MaterialTheme.colorScheme
-    Area(frame, 80.dp, height = 60.dp) { BigTitle(secondTitle(s), maxHeight = 60.dp) }
+    Area(frame, 80.dp, height = 60.dp) { BigTitle(secondTitle(s), maxHeight = 52.dp) }
     // La última franja es algo más alta: cierra la pila.
     val heights = listOf(112.dp, 100.dp, 92.dp, 82.dp, 106.dp)
     val fills = listOf(gym.obi, gym.ink, colors.background, colors.background, colors.background)

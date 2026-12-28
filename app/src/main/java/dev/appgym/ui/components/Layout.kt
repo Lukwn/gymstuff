@@ -58,6 +58,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,7 +114,8 @@ fun Screen(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    val sliding = remember { SlidingHeader() }
+    // Se guarda como la posición de la lista: al volver, las dos siguen donde estaban.
+    val sliding = rememberSaveable(saver = Saver({ it.hidden }, ::SlidingHeader)) { SlidingHeader() }
     Scaffold(
         modifier = if (onBack == null) Modifier.nestedScroll(sliding) else Modifier,
         topBar = {
@@ -142,9 +145,9 @@ fun Screen(
 }
 
 /** La cabecera de una sección se va con la lista y solo vuelve al llegar arriba del todo. */
-private class SlidingHeader : NestedScrollConnection {
+private class SlidingHeader(hidden: Float = 0f) : NestedScrollConnection {
     var height by mutableIntStateOf(0)
-    var hidden by mutableFloatStateOf(0f)
+    var hidden by mutableFloatStateOf(hidden)
 
     private fun move(by: Float): Offset {
         val before = hidden

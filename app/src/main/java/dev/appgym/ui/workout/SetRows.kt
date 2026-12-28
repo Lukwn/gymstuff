@@ -1,5 +1,8 @@
 package dev.appgym.ui.workout
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -84,8 +90,12 @@ private fun SetRowBase(
 @Composable
 internal fun SetRowView(
     number: Int?, set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit,
-    groupBar: GroupBar?, record: Boolean, selected: Boolean, onClick: () -> Unit,
+    groupBar: GroupBar?, record: Boolean, selected: Boolean, flash: Boolean = false, onClick: () -> Unit,
 ) {
+    // Recién guardada: el acento barre la fila de lado a lado.
+    val sweep = remember { Animatable(if (flash) 0f else 1f) }
+    LaunchedEffect(flash) { if (flash) sweep.animateTo(1f, tween(650, easing = FastOutSlowInEasing)) }
+    val accent = MaterialTheme.gym.obi
     val colors = MaterialTheme.colorScheme
     val muted = colors.onSurfaceVariant
     val effort = Effort.of(set.effort)
@@ -94,6 +104,14 @@ internal fun SetRowView(
         if (selected) colors.secondaryContainer else Color.Transparent,
         "Editar serie",
         onClick,
+        Modifier.drawWithContent {
+            drawContent()
+            val t = sweep.value
+            if (t < 1f) {
+                val from = size.width * ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                drawRect(accent, Offset(from, 0f), Size(size.width * (t / 0.4f).coerceAtMost(1f) - from, size.height))
+            }
+        },
     ) {
         if (effort != null) {
             Box(Modifier.size(12.dp).background(MaterialTheme.gym.effort(effort)))

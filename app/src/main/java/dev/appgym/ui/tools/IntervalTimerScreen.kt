@@ -28,7 +28,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -200,6 +202,7 @@ private fun Running(nav: NavController) {
     val gym = MaterialTheme.gym
     val work = at?.phase?.kind == PhaseKind.WORK
     val foreground = if (work) gym.onObi else colors.onBackground
+    val wide = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
     val done = when {
         at == null -> rounds
         at.phase.kind == PhaseKind.PREPARE -> 0
@@ -210,11 +213,7 @@ private fun Running(nav: NavController) {
     CompositionLocalProvider(LocalContentColor provides foreground) {
         Column(Modifier.fillMaxSize().background(if (work) gym.obi else colors.background).safeDrawingPadding()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                // Apaisado o con letra grande no cabe: se desplaza, y los botones siguen a mano.
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
+                val heading = @Composable {
                     Column {
                         IconButton({ nav.popBackStack() }, Modifier.padding(start = 4.dp)) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Volver")
@@ -230,10 +229,14 @@ private fun Running(nav: NavController) {
                             style = MaterialTheme.typography.titleMedium,
                         )
                     }
+                }
+                val clock = @Composable { modifier: Modifier ->
                     BigClock(
                         Fmt.clock(at?.secondsLeft ?: total.toLong()), 260.sp,
-                        Modifier.padding(horizontal = Gutter, vertical = 8.dp), color = foreground,
+                        modifier.padding(horizontal = Gutter, vertical = 8.dp), color = foreground,
                     )
+                }
+                val progress = @Composable {
                     Column(Modifier.padding(horizontal = Gutter, vertical = 16.dp)) {
                         Segments(done, rounds, color = foreground)
                         if (at != null) Text(
@@ -243,19 +246,36 @@ private fun Running(nav: NavController) {
                         )
                     }
                 }
+                // Con letra grande puede no caber: se desplaza, y los botones siguen a mano.
+                val page = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
+                if (wide) Row(page, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        heading()
+                        progress()
+                    }
+                    clock(Modifier.weight(1f))
+                } else Column(page, verticalArrangement = Arrangement.SpaceBetween) {
+                    heading()
+                    clock(Modifier)
+                    progress()
+                }
             }
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (at != null) {
-                    GhostButton(
-                        if (timing.running) "Pausar" else "Seguir",
-                        { if (timing.running) timing.pause() else timing.start() },
-                        Modifier.fillMaxWidth(),
-                    )
+                    val pause = @Composable { modifier: Modifier ->
+                        GhostButton(
+                            if (timing.running) "Pausar" else "Seguir",
+                            { if (timing.running) timing.pause() else timing.start() },
+                            modifier,
+                        )
+                    }
+                    if (!wide) pause(Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GhostButton("Terminar", Session::stop, Modifier.weight(1f))
+                        if (wide) pause(Modifier.weight(1f))
                         GhostButton("Saltar", Session::skip, Modifier.weight(1f))
                     }
                 } else {

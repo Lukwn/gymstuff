@@ -2,10 +2,6 @@
 
 package dev.appgym.ui.workout
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +21,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -51,7 +44,6 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -59,30 +51,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -98,8 +86,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -116,7 +102,6 @@ import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Records
-import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
@@ -125,11 +110,9 @@ import dev.appgym.domain.seriesCount
 import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.AccentZone
 import dev.appgym.ui.components.AppDialog
-import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.ConfirmDialog
 import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
-import dev.appgym.ui.components.Illustration
 import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
@@ -150,12 +133,8 @@ import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.nav.WorkoutExerciseRoute
 import dev.appgym.ui.theme.gym
-import dev.appgym.ui.week.StatusIcons
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.pow
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -187,6 +166,8 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     }
     val group = groupOf(entries, index)
     var dialog by remember { mutableStateOf<EntryDialog?>(null) }
+    // Aquí y no en la página: en una superserie se salta al otro ejercicio nada más guardar.
+    var record by rememberSaveable { mutableStateOf<BeatenRecord?>(null) }
 
     fun save(entry: WorkoutExercise) = app.scope.launch { app.db.workouts().updateExercise(entry) }
     fun chooseIllustration(row: WorkoutExerciseFull) = nav.navigate(IllustrationRoute(row.exercise.id, workoutKey(row.entry.id)))
@@ -275,11 +256,14 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
                     app, data.workout, row, settings,
                     onStats = { nav.navigate(ExerciseStatsRoute(row.exercise.id)) },
                     onSaved = ::afterSet,
+                    onRecord = { record = it },
                     onFinish = ::finishExercise,
                 )
             }
         }
     }
+
+    record?.let { RecordScreen(it) { record = null } }
 
     val close = { dialog = null }
     val entry = current.entry
@@ -325,22 +309,10 @@ private fun primaryMetric(tracks: Tracks): PrimaryMetric = when {
     else -> PrimaryMetric.DISTANCE
 }
 
-private class RecordCelebration(
-    val exercise: String,
-    val artId: String?,
-    val barKg: Double?,
-    val set: WorkoutSet,
-    val unit: WeightUnit,
-    val from: Double,
-    val to: Double,
-    val unitSuffix: String,
-    val beforeText: String,
-)
-
 @Composable
 private fun EntryPage(
     app: App, workout: Workout, row: WorkoutExerciseFull, settings: AppSettings,
-    onStats: () -> Unit, onSaved: (Int?) -> Unit, onFinish: () -> Unit,
+    onStats: () -> Unit, onSaved: (Int?) -> Unit, onRecord: (BeatenRecord) -> Unit, onFinish: () -> Unit,
 ) {
     val dao = app.db.workouts()
     val previous by remember(
@@ -355,7 +327,6 @@ private fun EntryPage(
     val advice = rememberAdvice(row, settings, reference)
     var choosing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<WorkoutSet?>(null) }
-    var celebration by remember { mutableStateOf<RecordCelebration?>(null) }
 
     var picked by remember(row.sets.size, last?.entry?.id) { mutableStateOf<Picked?>(null) }
     val matched = remember(row.sets, last) { matchSets(row.sets, last?.sets.orEmpty()) }
@@ -400,7 +371,20 @@ private fun EntryPage(
     val planned = Calc.targetSets(row.entry.target)
     val workDone = row.sets.seriesCount()
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val restLabel = "Descanso ${Fmt.clock((row.entry.rests.work ?: settings.restWorkSec).toLong())}"
+    val rests = row.entry.rests
+    val restSec = if (values.isWork) rests.work ?: settings.restWorkSec else rests.warmup ?: settings.restWarmupSec
+    val restLabel = "Descanso ${Fmt.clock(restSec.toLong())}"
+    // Apaisado, en pantallas bajas o con letra grande no cabe todo fijo: el editor se desplaza con las series.
+    val density = LocalDensity.current
+    val window = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val compact = window < 760.dp || density.fontScale > 1.3f
+    val wide = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
+    /** Posición de la última serie guardada aquí, para el barrido; -1 si ninguna. */
+    var saved by remember(row.entry.id) { mutableIntStateOf(-1) }
+    LaunchedEffect(saved) {
+        delay(1500)
+        saved = -1
+    }
 
     val list = rememberLazyListState()
     var seen by remember { mutableIntStateOf(row.sets.size) }
@@ -410,6 +394,7 @@ private fun EntryPage(
         val next = matched.pending.firstOrNull() ?: return@LaunchedEffect
         if (row.sets.isEmpty()) return@LaunchedEffect
         withFrameNanos {}
+        if (compact) return@LaunchedEffect list.animateScrollToItem(0)
         val info = list.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.key == "g${next.id}" }
         if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) {
@@ -417,87 +402,93 @@ private fun EntryPage(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        if (planned != null && planned > 0) {
-            Segments(workDone, planned, Modifier.padding(horizontal = Gutter).padding(bottom = 8.dp))
-        }
-        if (loaded) {
-            // La métrica principal va en la única zona de acento de la pantalla.
-            AccentZone(padding = PaddingValues(horizontal = Gutter, vertical = 10.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        when (primary) {
-                            PrimaryMetric.WEIGHT -> {
-                                HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 96.dp)
-                                if (scene != null) {
-                                    InlinePlates(row.exercise, scene, values.weightKg, unit) {
-                                        app.scope.launch { app.db.exercises().setBarWeight(row.exercise.id, it) }
+    val editor = @Composable {
+        Column {
+            if (planned != null && planned > 0) {
+                Segments(workDone, planned, Modifier.padding(horizontal = Gutter).padding(bottom = 8.dp))
+            }
+            if (loaded) {
+                // La métrica principal va en la única zona de acento de la pantalla.
+                AccentZone(padding = PaddingValues(horizontal = Gutter, vertical = 10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            when (primary) {
+                                PrimaryMetric.WEIGHT -> {
+                                    HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 96.dp)
+                                    if (scene != null) {
+                                        InlinePlates(row.exercise, scene, values.weightKg, unit) {
+                                            app.scope.launch { app.db.exercises().setBarWeight(row.exercise.id, it) }
+                                        }
+                                    } else {
+                                        Text(
+                                            row.exercise.equipment.label,
+                                            Modifier.padding(top = 4.dp),
+                                            style = MaterialTheme.typography.titleSmall,
+                                        )
                                     }
-                                } else {
-                                    Text(
-                                        row.exercise.equipment.label,
-                                        Modifier.padding(top = 4.dp),
-                                        style = MaterialTheme.typography.titleSmall,
-                                    )
+                                }
+                                PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 96.dp)
+                                PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 96.dp)
+                                PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 96.dp)
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val inc: () -> Unit = {
+                                when (primary) {
+                                    PrimaryMetric.WEIGHT -> weight = (weight ?: 0.0) + weightStep
+                                    PrimaryMetric.REPS -> reps = (reps ?: 0.0) + settings.repsStep
+                                    PrimaryMetric.TIME -> minutes = (minutes ?: 0.0) + settings.timeStepSec / 60.0
+                                    PrimaryMetric.DISTANCE -> distance = (distance ?: 0.0) + settings.distanceStepM
                                 }
                             }
-                            PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 96.dp)
-                            PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 96.dp)
-                            PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 96.dp)
-                        }
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val inc: () -> Unit = {
-                            when (primary) {
-                                PrimaryMetric.WEIGHT -> weight = (weight ?: 0.0) + weightStep
-                                PrimaryMetric.REPS -> reps = (reps ?: 0.0) + settings.repsStep
-                                PrimaryMetric.TIME -> minutes = (minutes ?: 0.0) + settings.timeStepSec / 60.0
-                                PrimaryMetric.DISTANCE -> distance = (distance ?: 0.0) + settings.distanceStepM
+                            val dec: () -> Unit = {
+                                when (primary) {
+                                    PrimaryMetric.WEIGHT -> weight = ((weight ?: 0.0) - weightStep).coerceAtLeast(0.0)
+                                    PrimaryMetric.REPS -> reps = ((reps ?: 0.0) - settings.repsStep).coerceAtLeast(0.0)
+                                    PrimaryMetric.TIME -> minutes = ((minutes ?: 0.0) - settings.timeStepSec / 60.0).coerceAtLeast(0.0)
+                                    PrimaryMetric.DISTANCE -> distance = ((distance ?: 0.0) - settings.distanceStepM).coerceAtLeast(0.0)
+                                }
                             }
+                            StepSquare(Icons.Outlined.Add, "Subir", inc, onObi = true)
+                            StepSquare(Icons.Outlined.Remove, "Bajar", dec, onObi = true)
                         }
-                        val dec: () -> Unit = {
-                            when (primary) {
-                                PrimaryMetric.WEIGHT -> weight = ((weight ?: 0.0) - weightStep).coerceAtLeast(0.0)
-                                PrimaryMetric.REPS -> reps = ((reps ?: 0.0) - settings.repsStep).coerceAtLeast(0.0)
-                                PrimaryMetric.TIME -> minutes = ((minutes ?: 0.0) - settings.timeStepSec / 60.0).coerceAtLeast(0.0)
-                                PrimaryMetric.DISTANCE -> distance = ((distance ?: 0.0) - settings.distanceStepM).coerceAtLeast(0.0)
-                            }
-                        }
-                        StepSquare(Icons.Outlined.Add, "Subir", inc, onObi = true)
-                        StepSquare(Icons.Outlined.Remove, "Bajar", dec, onObi = true)
                     }
                 }
-            }
-            if (tracks.reps && primary != PrimaryMetric.REPS) {
-                SecondaryMetricRow(
-                    value = reps, prefix = "×", unit = "reps", description = "Repeticiones",
-                    onChange = { reps = it },
-                    onMinus = { reps = ((reps ?: 0.0) - settings.repsStep).coerceAtLeast(0.0) },
-                    onPlus = { reps = (reps ?: 0.0) + settings.repsStep },
-                )
-            }
-            if (tracks.time && primary != PrimaryMetric.TIME) {
-                SecondaryMetricRow(
-                    value = minutes, prefix = "", unit = "min", description = "Tiempo, min",
-                    onChange = { minutes = it },
-                    onMinus = { minutes = ((minutes ?: 0.0) - settings.timeStepSec / 60.0).coerceAtLeast(0.0) },
-                    onPlus = { minutes = (minutes ?: 0.0) + settings.timeStepSec / 60.0 },
-                )
-            }
-            if (tracks.distance && primary != PrimaryMetric.DISTANCE) {
-                SecondaryMetricRow(
-                    value = distance, prefix = "", unit = "m", description = "Distancia, m",
-                    onChange = { distance = it },
-                    onMinus = { distance = ((distance ?: 0.0) - settings.distanceStepM).coerceAtLeast(0.0) },
-                    onPlus = { distance = (distance ?: 0.0) + settings.distanceStepM },
-                )
-            }
-            if (tracks.weight && tracks.reps && !imeOpen) {
-                LiveStats(values.weightKg, values.reps, history?.oneRepMax, unit)
+                if (tracks.reps && primary != PrimaryMetric.REPS) {
+                    SecondaryMetricRow(
+                        value = reps, prefix = "×", unit = "reps", description = "Repeticiones",
+                        onChange = { reps = it },
+                        onMinus = { reps = ((reps ?: 0.0) - settings.repsStep).coerceAtLeast(0.0) },
+                        onPlus = { reps = (reps ?: 0.0) + settings.repsStep },
+                    )
+                }
+                if (tracks.time && primary != PrimaryMetric.TIME) {
+                    SecondaryMetricRow(
+                        value = minutes, prefix = "", unit = "min", description = "Tiempo, min",
+                        onChange = { minutes = it },
+                        onMinus = { minutes = ((minutes ?: 0.0) - settings.timeStepSec / 60.0).coerceAtLeast(0.0) },
+                        onPlus = { minutes = (minutes ?: 0.0) + settings.timeStepSec / 60.0 },
+                    )
+                }
+                if (tracks.distance && primary != PrimaryMetric.DISTANCE) {
+                    SecondaryMetricRow(
+                        value = distance, prefix = "", unit = "m", description = "Distancia, m",
+                        onChange = { distance = it },
+                        onMinus = { distance = ((distance ?: 0.0) - settings.distanceStepM).coerceAtLeast(0.0) },
+                        onPlus = { distance = (distance ?: 0.0) + settings.distanceStepM },
+                    )
+                }
+                if (tracks.weight && tracks.reps && !imeOpen) {
+                    LiveStats(values.weightKg, values.reps, history?.oneRepMax, unit)
+                }
             }
         }
+    }
 
+    Column(Modifier.fillMaxSize()) {
+        if (!compact) editor()
         LazyColumn(Modifier.weight(1f), state = list) {
+            if (compact) item(key = "editor") { editor() }
             item(key = "referencia") {
                 val small = MaterialTheme.typography.bodySmall
                 val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -522,6 +513,7 @@ private fun EntryPage(
                 SetRowView(
                     number, set, matched.previous[i], unit,
                     bars[set.id], set.id == best?.id, set.id == editing?.id,
+                    flash = i == row.sets.lastIndex && i == saved,
                 ) {
                     picked = null
                     editing = if (editing?.id == set.id) null else set
@@ -575,7 +567,8 @@ private fun EntryPage(
             }
         }
 
-        if (loaded) {
+        // Con el teclado abierto y poco alto, el pie taparía lo que se escribe; vuelve al cerrarlo.
+        if (loaded && !(compact && imeOpen)) {
             val colors = MaterialTheme.colorScheme
             Column(
                 Modifier
@@ -586,11 +579,11 @@ private fun EntryPage(
                     .padding(horizontal = Gutter, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                EffortPicker(effort) { effort = if (effort == it) null else it }
-                val saved = row.sets.indexOfFirst { it.id == editing?.id }
-                if (saved >= 0) {
-                    val set = row.sets[saved]
-                    val join = if (saved > 0 && row.sets[saved - 1].isWork == set.isWork) joinWithPrevious(row.sets, set) else emptyList()
+                if (!wide) EffortPicker(effort) { effort = if (effort == it) null else it }
+                val place = row.sets.indexOfFirst { it.id == editing?.id }
+                if (place >= 0) {
+                    val set = row.sets[place]
+                    val join = if (place > 0 && row.sets[place - 1].isWork == set.isWork) joinWithPrevious(row.sets, set) else emptyList()
                     val split = splitGroup(row.sets, set)
                     if (join.isNotEmpty() || split.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (join.isNotEmpty()) GroupButton("Agrupar con la anterior", Icons.Outlined.Link) {
@@ -604,6 +597,7 @@ private fun EntryPage(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (wide) Box(Modifier.weight(1f)) { EffortPicker(effort) { effort = if (effort == it) null else it } }
                     val edited = editing
                     if (edited != null) {
                         IconButton({ app.scope.launch { dao.deleteSet(edited) }; editing = null }) {
@@ -632,12 +626,13 @@ private fun EntryPage(
                                 val oldRecords = history
                                 val alreadyBeaten = row.sets.any { it.beats(oldRecords) }
                                 if (workout.status == WorkoutStatus.ACTIVE && !alreadyBeaten && values.beats(oldRecords)) {
-                                    celebration = buildCelebration(row.exercise.name, illustration, row.exercise.barKg, values, oldRecords!!, unit)
+                                    beatenRecord(row.exercise.name, values, oldRecords!!, unit)?.let(onRecord)
                                 }
                                 app.scope.launch {
                                     app.workouts.addSet(values.copy(completedAt = at), row.sets, grouped = joins(values))
                                     if (row.entry.finishedAt != null) dao.updateExercise(row.entry.copy(finishedAt = null))
                                 }
+                                saved = row.sets.size
                                 onSaved(values.effort)
                             }
                         },
@@ -652,8 +647,6 @@ private fun EntryPage(
     if (choosing && reference != null) ReferenceSheet(
         app, workout, row.entry, reference, unit, onDismiss = { choosing = false },
     ) { app.scope.launch { dao.setReference(row.entry.id, it) } }
-
-    celebration?.let { rec -> RecordOverlay(rec) { celebration = null } }
 }
 
 private fun WorkoutSet.beats(old: Records?): Boolean {
@@ -663,46 +656,6 @@ private fun WorkoutSet.beats(old: Records?): Boolean {
     return better(mine.oneRepMax, old.oneRepMax) || better(mine.maxWeight, old.maxWeight) ||
         (weightKg == null && better(mine.maxReps, old.maxReps)) ||
         better(mine.maxTimeSec?.toDouble(), old.maxTimeSec?.toDouble()) || better(mine.maxDistanceM, old.maxDistanceM)
-}
-
-private fun buildCelebration(
-    name: String, artId: String?, barKg: Double?, set: WorkoutSet, old: Records, unit: WeightUnit,
-): RecordCelebration {
-    val mine = Records.of(listOf(set))
-    val w = set.weightKg
-    val r = set.reps
-    return when {
-        w != null && old.maxWeight != null && w > old.maxWeight + 1e-6 -> RecordCelebration(
-            name, artId, barKg, set, unit,
-            from = old.maxWeight * unit.perKg, to = w * unit.perKg,
-            unitSuffix = " ${unit.label}" + (r?.let { " × ${Fmt.num(it)}" }.orEmpty()),
-            beforeText = "$name · antes ${Fmt.weight(old.maxWeight, unit)}",
-        )
-        mine.oneRepMax != null && old.oneRepMax != null && mine.oneRepMax > old.oneRepMax + 1e-6 -> RecordCelebration(
-            name, artId, barKg, set, unit,
-            from = old.oneRepMax * unit.perKg, to = mine.oneRepMax * unit.perKg,
-            unitSuffix = " ${unit.label} 1RM",
-            beforeText = "$name · antes ${Fmt.oneRepMax(old.oneRepMax, unit)}",
-        )
-        r != null && old.maxReps != null && r > old.maxReps + 1e-6 -> RecordCelebration(
-            name, artId, barKg, set, unit,
-            from = old.maxReps, to = r,
-            unitSuffix = " reps",
-            beforeText = "$name · antes ${Fmt.num(old.maxReps)} reps",
-        )
-        set.distanceM != null && old.maxDistanceM != null && set.distanceM > old.maxDistanceM + 1e-6 -> RecordCelebration(
-            name, artId, barKg, set, unit,
-            from = old.maxDistanceM, to = set.distanceM,
-            unitSuffix = " m",
-            beforeText = "$name · antes ${Fmt.distance(old.maxDistanceM)}",
-        )
-        else -> RecordCelebration(
-            name, artId, barKg, set, unit,
-            from = (old.maxTimeSec ?: 0).toDouble(), to = (set.timeSec ?: 0).toDouble(),
-            unitSuffix = " s",
-            beforeText = "$name · nuevo récord",
-        )
-    }
 }
 
 /** Cifra enorme editable al tocar: encoge hasta caber en una línea, con la unidad pegada a la línea base. */
@@ -838,106 +791,6 @@ private fun EffortPicker(value: Int?, onPick: (Int) -> Unit) {
                 }
                 Box(Modifier.fillMaxWidth().height(4.dp).background(color))
             }
-        }
-    }
-}
-
-/** La única pantalla a todo color: celebra un récord nuevo con golpe de barra y magnesio. */
-@Composable
-private fun RecordOverlay(record: RecordCelebration, onDismiss: () -> Unit) {
-    val gym = MaterialTheme.gym
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { progress.animateTo(1f, tween(1100, easing = LinearEasing)) }
-    val t = progress.value * 1100f
-    val hit = 240f
-    val f = (t / hit).coerceIn(0f, 1f)
-    val dropY = if (t < hit) -340f * (1f - f * f) else -14f * sin(PI * ((t - hit) / 180f).coerceIn(0f, 1f)).toFloat()
-    val rot = if (t < hit) -3f * (1f - f * f) else -0.8f * sin(PI * ((t - hit) / 180f).coerceIn(0f, 1f)).toFloat()
-    val shake = if (t > hit) exp(-(t - hit) / 90f) * cos((t - hit) / 22f) * 6f else 0f
-    val slamP = ((t - hit) / 180f).coerceIn(0f, 1f)
-    val slamScale = if (slamP >= 1f) 1f else 1.45f - 0.45f * (1f - 2f.pow(-10f * slamP))
-    val numP = ((t - hit - 100f) / 360f).coerceIn(0f, 1f)
-    val shown = record.from + (record.to - record.from) * (1f - (1f - numP).pow(3))
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        StatusIcons(gym.onObi)
-        CompositionLocalProvider(LocalContentColor provides gym.onObi) {
-            Box(Modifier.fillMaxSize().background(gym.obi).safeDrawingPadding()) {
-                // Ilustración y magnesio con golpe al caer.
-                Box(Modifier.fillMaxSize().graphicsLayer { translationY = shake }) {
-                    val drawId = record.artId ?: "peso_muerto"
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 86.dp)
-                            .size(340.dp)
-                            .graphicsLayer { translationY = dropY; rotationZ = rot },
-                    ) {
-                        Illustration(
-                            drawId, onObi = true, Modifier.fillMaxSize(), small = false,
-                            weightKg = record.set.weightKg, barKg = record.barKg,
-                        )
-                    }
-                    if (t > hit) ChalkPuffs(((t - hit) / 650f).coerceIn(0f, 1f), gym.onObi)
-                }
-                Column(Modifier.fillMaxSize().padding(horizontal = Gutter, vertical = 20.dp)) {
-                    Box(Modifier.graphicsLayer {
-                        alpha = if (t < hit) 0f else 1f
-                        scaleX = slamScale
-                        scaleY = slamScale
-                    }) {
-                        BigTitle("Récord", maxHeight = 136.dp)
-                    }
-                    if (t > hit + 60f) {
-                        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                Fmt.num(shown, if (record.to % 1.0 == 0.0 && record.from % 1.0 == 0.0) 0 else 1),
-                                Modifier.alignByBaseline(),
-                                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
-                            )
-                            Text(
-                                record.unitSuffix,
-                                Modifier.alignByBaseline().padding(start = 4.dp),
-                                style = MaterialTheme.typography.headlineLarge,
-                            )
-                        }
-                        Text(record.beforeText, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
-                        shape = RectangleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = gym.onObi, contentColor = gym.obi),
-                    ) {
-                        Text("SEGUIR", style = MaterialTheme.typography.headlineLarge.copy(fontSize = 36.sp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Nubes planas de magnesio con contorno negro al caer la barra. */
-@Composable
-private fun ChalkPuffs(progress: Float, outline: Color) {
-    val alpha = (1f - progress).coerceIn(0f, 1f)
-    Canvas(Modifier.fillMaxSize()) {
-        val baseY = size.height - 125.dp.toPx()
-        val seeds = listOf(
-            Triple(0.18f, -1f, 22f), Triple(0.24f, -0.6f, 15f), Triple(0.29f, -0.2f, 18f),
-            Triple(0.71f, 0.2f, 18f), Triple(0.77f, 0.6f, 15f), Triple(0.83f, 1f, 22f),
-        )
-        seeds.forEachIndexed { i, (xFrac, dir, radius) ->
-            val ease = 1f - (1f - progress).pow(2)
-            val cx = size.width * xFrac + dir * ease * 46.dp.toPx()
-            val cy = baseY - ease * (22 + (i % 3) * 14).dp.toPx()
-            val r = (radius * (0.6f + 0.6f * ease)).dp.toPx()
-            drawCircle(Color.White.copy(alpha = alpha * 0.92f), r, Offset(cx, cy))
-            drawCircle(outline.copy(alpha = alpha), r, Offset(cx, cy), style = Stroke(2.dp.toPx()))
         }
     }
 }

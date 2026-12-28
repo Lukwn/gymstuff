@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -190,7 +192,9 @@ internal fun ExerciseStatsScreen(nav: NavController, id: Long) {
             val shown = metric?.takeIf { it in data.progress } ?: data.progress.keys.firstOrNull()
             // El valor de cada sesión en la magnitud elegida, por su fecha.
             val values = data.progress[shown].orEmpty().associate { it.x to it.y }
-            LazyColumn(Modifier.weight(1f), contentPadding = bottom) {
+            // Una lista por pestaña: las sesiones se repiten en dos y, compartiéndola, la de progreso se abría pasado el gráfico.
+            val list = key(tab) { rememberLazyListState() }
+            LazyColumn(Modifier.weight(1f), list, contentPadding = bottom) {
                 when (tab) {
                     0 -> items(data.history, key = { it.workoutId }) { s ->
                         SessionRow(s, shown?.let { m -> values[s.startedAt]?.let { show(m, it, data.unit) } }) {

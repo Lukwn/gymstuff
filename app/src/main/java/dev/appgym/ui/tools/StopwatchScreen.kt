@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -120,8 +121,10 @@ fun StopwatchScreen(nav: NavController) {
 private fun tenths(millis: Long): String = "${Fmt.clock(millis / 1000)},${millis % 1000 / 100}"
 
 @Composable
-private fun Time(text: String, modifier: Modifier = Modifier) {
-    BigClock(text, 190.sp, modifier.padding(horizontal = Gutter))
+private fun Time(text: String) {
+    // Apaisado solo quedan unos 170 dp entre las pestañas y los botones.
+    val wide = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
+    BigClock(text, if (wide) 120.sp else 190.sp, Modifier.padding(horizontal = Gutter, vertical = if (wide) 8.dp else 40.dp))
 }
 
 /** Las dos acciones, fijas al pie. */
@@ -140,17 +143,7 @@ private fun Controls(primary: String, onPrimary: () -> Unit, primaryEnabled: Boo
 @Composable
 private fun StopwatchTime() {
     val elapsed by elapsedOf(Stopwatch.timing)
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 40.dp).semantics(mergeDescendants = true) {},
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Time(Fmt.clock(elapsed / 1000))
-        Text(
-            ",${elapsed % 1000 / 100}",
-            style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    Time(tenths(elapsed))
 }
 
 @Composable
@@ -197,7 +190,7 @@ private fun CountdownPanel() {
     val elapsed by elapsedOf(timing, total)
     val left = (total * 1000L - elapsed).coerceAtLeast(0)
     // Redondeo hacia arriba: el cero solo aparece al terminar.
-    Time(Fmt.clock((left + 999) / 1000), Modifier.padding(vertical = 40.dp))
+    Time(Fmt.clock((left + 999) / 1000))
     if (!timing.running) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             NumberStepper(

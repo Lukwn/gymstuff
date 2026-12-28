@@ -107,5 +107,5 @@ object Fmt {
     fun group(sets: List<SetValues>, unit: WeightUnit): String = sets.joinToString(" + ") { set(it, unit) }
 
     /** Las series de un ejercicio, con los grupos unidos. */
-    fun sets(sets: List<SetValues>, unit: WeightUnit): String = sets.bySeries().joinToString("   ") { group(it, unit) }
+    fun sets(sets: List<SetValues>, unit: WeightUnit): String = sets.bySeries().joinToString("   ") { series -> series.joinToString(" + ") { set(it, unit).replace(' ', '\u00A0') } }
 }
