@@ -95,7 +95,10 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
 - **Discos del gimnasio:** `platesKg` y `platesLb` en Ajustes (los de 25 kg no van por defecto); los usan los dibujos y la
   calculadora.
 - **Qué peso se ve:** en las listas, la serie más pesada del ejercicio (`App.maxWeights`, entrenos `DONE`); en un entreno,
-  la más pesada de ese entreno si ya la hay; en la franja del ejercicio en curso, el que se está escribiendo.
+  la más pesada de ese entreno si ya la hay; en el ejercicio en curso, el que se está escribiendo.
+- **Al apuntar una serie:** el dibujo va a la izquierda sobre obi (`ExercisePanel`) con los discos del peso del editor (sin
+  ilustración, la foto propia o el músculo) y tocarlo cambia la ilustración. La cifra va al lado, sobre el fondo, así el
+  dibujo solo se corta contra el borde de la pantalla o el fondo.
 - **Origen:** como las ilustraciones; las fuentes están fuera del repositorio.
 
 ## Lista de ejercicios

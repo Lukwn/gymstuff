@@ -1,14 +1,14 @@
 package dev.appgym.ui.workout
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.Icon
@@ -22,14 +22,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import dev.appgym.data.db.Exercise
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.PlateLoad
@@ -38,11 +39,46 @@ import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.emptyWeight
 import dev.appgym.domain.loadText
 import dev.appgym.domain.perSideText
+import dev.appgym.ui.components.Illustration
+import dev.appgym.ui.components.OneLine
 import dev.appgym.ui.components.rememberPlateLoad
+import dev.appgym.ui.figure.MuscleBadge
 import dev.appgym.ui.library.BarWeightMenu
+import dev.appgym.ui.theme.gym
+import java.io.File
+
+internal val ExerciseArtSize = 176.dp
 
 /**
- * Discos por lado dentro de la franja de peso: silueta mínima de la barra, pesos y menú para cambiar la barra.
+ * El dibujo del ejercicio sobre el acento, con los discos de [weightKg]; sin ilustración, la foto propia o el músculo.
+ * Tocarlo cambia la ilustración.
+ */
+@Composable
+internal fun ExercisePanel(
+    exercise: Exercise, illustration: String?, photo: String?, scene: PlateScene?, weightKg: Double?, onClick: () -> Unit,
+) {
+    val load = rememberPlateLoad(scene, weightKg ?: 0.0, exercise.barKg)
+    val description = "Cambiar ilustración de ${exercise.name}" +
+        if (scene != null && load != null) ", ${scene.loadText(load)}" else ""
+    Box(
+        Modifier
+            .size(ExerciseArtSize)
+            .clipToBounds()
+            .background(MaterialTheme.gym.obi)
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = description },
+    ) {
+        if (photo != null) AsyncImage(File(photo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else if (illustration != null) Illustration(
+            illustration, onObi = true, Modifier.fillMaxSize(), small = false,
+            weightKg = if (scene == null) null else weightKg ?: 0.0, barKg = exercise.barKg,
+        )
+        else MuscleBadge(exercise.muscle, size = ExerciseArtSize, onObi = true)
+    }
+}
+
+/**
+ * Discos en texto bajo la cifra del peso, con el menú para cambiar la barra; el dibujo va en [ExercisePanel].
  * [onBar] recibe lo que pesa sin discos, en kg.
  */
 @Composable
@@ -64,6 +100,7 @@ internal fun InlinePlates(
         else -> buildString {
             append(perSideText(load.perSide))
             if (!load.exact) append(" · faltan ${Fmt.num(load.missing)} ${unit.label}")
+            else if (scene.sides > 1 && load.perSide.distinct().size <= 2) append(" por lado")
         }
     }
     Box {
@@ -75,44 +112,15 @@ internal fun InlinePlates(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (load.perSide.isNotEmpty()) MiniPlates(load.perSide, unit)
-            Text(
+            OneLine(
                 text,
-                Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.weight(1f, fill = false),
                 color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                min = 10,
             )
             Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp), tint = ink)
         }
         BarWeightMenu(open, { open = false }, scene, unit, onBar)
-    }
-}
-
-/** Silueta mínima de un extremo de barra cargado con [plates]. */
-@Composable
-private fun MiniPlates(plates: List<Double>, unit: WeightUnit) {
-    val ink = LocalContentColor.current
-    val shown = plates.take(6)
-    val maxPlate = if (unit == WeightUnit.KG) 25.0 else 45.0
-    val widthDp = (16 + shown.size * 6).dp
-    Canvas(Modifier.width(widthDp).height(26.dp).padding(vertical = 1.dp)) {
-        val mid = size.height / 2f
-        val barH = 3.dp.toPx()
-        // Eje horizontal de la barra.
-        drawRect(ink, Offset(0f, mid - barH / 2f), Size(size.width, barH))
-        val stopW = 2.5.dp.toPx()
-        val stopH = size.height * 0.48f
-        drawRect(ink, Offset(5.dp.toPx(), mid - stopH / 2f), Size(stopW, stopH))
-        var x = 9.5.dp.toPx()
-        val plateW = 4.dp.toPx()
-        val gap = 2.dp.toPx()
-        shown.forEach { w ->
-            val ratio = (w / maxPlate).toFloat().coerceIn(0.32f, 1f)
-            val h = size.height * (0.42f + 0.58f * ratio)
-            drawRect(ink, Offset(x, mid - h / 2f), Size(plateW, h))
-            x += plateW + gap
-        }
     }
 }
