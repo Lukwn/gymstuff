@@ -47,7 +47,7 @@ import dev.appgym.ui.library.BarWeightMenu
 import dev.appgym.ui.theme.gym
 import java.io.File
 
-internal val ExerciseArtSize = 176.dp
+internal val ExerciseArtSize = 144.dp
 
 /**
  * El dibujo del ejercicio sobre el acento, con los discos de [weightKg]; sin ilustración, la foto propia o el músculo.
