@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +26,13 @@ import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -73,6 +77,7 @@ import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.AppDialog
 import dev.appgym.ui.components.BigTitle
 import dev.appgym.ui.components.ConfirmDialog
+import dev.appgym.ui.components.ContextMenu
 import dev.appgym.ui.components.DatePickerSheet
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.ExerciseBadge
@@ -90,10 +95,13 @@ import dev.appgym.ui.components.Segments
 import dev.appgym.ui.components.TimePickerSheet
 import dev.appgym.ui.components.appFieldColors
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.menuClickable
 import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ExercisePickerRoute
+import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.WorkoutExerciseRoute
 import dev.appgym.ui.nav.WorkoutResultsRoute
 import dev.appgym.ui.nav.WorkoutRoute
@@ -123,16 +131,14 @@ fun WorkoutScreen(nav: NavController, id: Long) {
     val settings by app.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var dialog by remember { mutableStateOf<WorkoutDialog?>(null) }
+    var resting by remember { mutableStateOf<Long?>(null) }
+    var removing by remember { mutableStateOf<Long?>(null) }
 
     val data = full ?: return Screen("Entreno", onBack = { nav.popBackStack() }) { Loading() }
     val workout = data.workout
     val active = workout.status == WorkoutStatus.ACTIVE
     KeepScreenOn(active && settings.keepScreenOn)
     if (active) AskNotifications(app)
-
-    fun again(status: WorkoutStatus, at: Long) {
-        scope.launch { app.workouts.repeat(id, status, at)?.let { nav.navigate(WorkoutRoute(it)) } }
-    }
 
     val topTitle = when (workout.status) {
         WorkoutStatus.ACTIVE -> {
@@ -160,11 +166,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
                 add(MenuItem("Cambiar hora", Icons.Outlined.Schedule) { dialog = WorkoutDialog.Time })
                 if (workout.status == WorkoutStatus.DONE) {
                     add(MenuItem("Repetir ahora", Icons.Outlined.EventRepeat) {
-                        scope.launch {
-                            val running = app.db.workouts().activeId()
-                            if (running != null) nav.navigate(WorkoutRoute(running))
-                            else again(WorkoutStatus.ACTIVE, System.currentTimeMillis())
-                        }
+                        scope.launch { app.repeatNow(id)?.let { nav.navigate(WorkoutRoute(it)) } }
                     })
                     add(MenuItem("Reabrir", Icons.Outlined.LockOpen) { scope.launch { app.workouts.reopen(workout) } })
                 }
@@ -181,10 +183,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
                 when (workout.status) {
                     WorkoutStatus.ACTIVE -> dialog = WorkoutDialog.Finish
                     WorkoutStatus.DONE -> nav.navigate(WorkoutResultsRoute(id))
-                    WorkoutStatus.PLANNED -> scope.launch {
-                        val running = app.db.workouts().activeId()
-                        if (running != null) nav.navigate(WorkoutRoute(running)) else app.workouts.startPlanned(workout)
-                    }
+                    WorkoutStatus.PLANNED -> scope.launch { app.startUnlessRunning(workout)?.let { nav.navigate(WorkoutRoute(it)) } }
                 }
             }
             Box(
@@ -205,6 +204,19 @@ fun WorkoutScreen(nav: NavController, id: Long) {
         }
         // Una sola zona de acento: señala el ejercicio que toca ahora.
         val currentId = if (active) items.firstOrNull { !it.isDone }?.entry?.id else null
+        fun exerciseMenu(row: WorkoutExerciseFull) = buildList {
+            val index = items.indexOfFirst { it.entry.id == row.entry.id }
+            add(MenuItem("Resultados anteriores", Icons.Outlined.Insights) { nav.navigate(ExerciseStatsRoute(row.exercise.id)) })
+            add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(row.exercise.id)) })
+            add(MenuItem("Descanso entre series", Icons.Outlined.Timer) { resting = row.entry.id })
+            if (index >= 0 && canLinkNext(items, index)) add(MenuItem("Superserie con el siguiente", Icons.Outlined.Link) {
+                app.scope.launch { app.db.workouts().updateExercises(linkNext(items, index)) }
+            })
+            if (index >= 0 && groupOf(items, index).size > 1) add(MenuItem("Deshacer superserie", Icons.Outlined.LinkOff) {
+                app.scope.launch { app.db.workouts().updateExercises(unlinkGroup(items, index)) }
+            })
+            add(MenuItem("Quitar del entreno", Icons.Outlined.Delete, danger = true) { removing = row.entry.id })
+        }
         LazyColumn(state = listState, contentPadding = padding) {
             item { Header(data, settings.weightUnit) }
             if (items.isEmpty()) item {
@@ -247,6 +259,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
                                     )
                                 }
                             },
+                            menu = { exerciseMenu(row) },
                             onClick = { nav.navigate(WorkoutExerciseRoute(id, row.entry.id)) },
                         )
                     }
@@ -273,16 +286,8 @@ fun WorkoutScreen(nav: NavController, id: Long) {
     }
 
     val close = { dialog = null }
-    when (dialog) {
+    when (val open = dialog) {
         null -> Unit
-        WorkoutDialog.Delete -> ConfirmDialog("Eliminar entreno", "Se borrarán también sus series. No se puede deshacer.", "Eliminar", close) {
-            if (active) app.restTimer.stop()
-            app.scope.launch { app.db.workouts().delete(workout) }
-            nav.popBackStack()
-        }
-        WorkoutDialog.Rename -> RenameDialog(workout.name, close) { app.scope.launch { app.db.workouts().update(workout.copy(name = it)) } }
-        WorkoutDialog.Date -> DatePickerSheet(workout.startedAt, close) { app.scope.launch { app.db.workouts().update(workout.movedTo(it)) } }
-        WorkoutDialog.Time -> TimePickerSheet(workout.startedAt, close) { app.scope.launch { app.db.workouts().update(workout.movedTo(it)) } }
         WorkoutDialog.Finish -> FinishDialog(data, close) { at ->
             app.restTimer.stop()
             app.scope.launch {
@@ -292,10 +297,44 @@ fun WorkoutScreen(nav: NavController, id: Long) {
             }
             nav.navigate(WorkoutResultsRoute(id)) { popUpTo<WorkoutRoute> { inclusive = true } }
         }
+        else -> WorkoutEditDialog(app, open, workout, close) { nav.popBackStack() }
+    }
+    data.exercises.find { it.entry.id == resting }?.let { WorkRestDialog(app, it.entry, settings) { resting = null } }
+    data.exercises.find { it.entry.id == removing }?.let { RemoveEntryDialog(app, it) { removing = null } }
+}
+
+internal enum class WorkoutDialog { Delete, Rename, Date, Time, Finish }
+
+/** Eliminar, nombre, fecha y hora de un entreno. [WorkoutDialog.Finish] es solo de su pantalla. */
+@Composable
+internal fun WorkoutEditDialog(app: App, dialog: WorkoutDialog, workout: Workout, onDismiss: () -> Unit, onDeleted: () -> Unit = {}) {
+    // Se relee antes de guardar para no pisar lo que haya cambiado mientras tanto.
+    fun update(change: (Workout) -> Workout) {
+        app.scope.launch { app.db.workouts().get(workout.id)?.let { app.db.workouts().update(change(it.workout)) } }
+    }
+    when (dialog) {
+        WorkoutDialog.Delete -> ConfirmDialog("Eliminar entreno", "Se borrarán también sus series. No se puede deshacer.", "Eliminar", onDismiss) {
+            if (workout.status == WorkoutStatus.ACTIVE) app.restTimer.stop()
+            app.scope.launch { app.db.workouts().delete(workout) }
+            onDeleted()
+        }
+        WorkoutDialog.Rename -> RenameDialog(workout.name, onDismiss) { name -> update { it.copy(name = name) } }
+        WorkoutDialog.Date -> DatePickerSheet(workout.startedAt, onDismiss) { at -> update { it.movedTo(at) } }
+        WorkoutDialog.Time -> TimePickerSheet(workout.startedAt, onDismiss) { at -> update { it.movedTo(at) } }
+        WorkoutDialog.Finish -> Unit
     }
 }
 
-private enum class WorkoutDialog { Delete, Rename, Date, Time, Finish }
+/** El entreno al que ir al repetir [id]: el que ya está en curso o, si no, su copia. */
+internal suspend fun App.repeatNow(id: Long): Long? =
+    db.workouts().activeId() ?: workouts.repeat(id, WorkoutStatus.ACTIVE, System.currentTimeMillis())
+
+/** Empieza el entreno planificado. Con otro en curso no lo hace y devuelve el id de ese. */
+internal suspend fun App.startUnlessRunning(workout: Workout): Long? {
+    val running = db.workouts().activeId()
+    if (running == null) workouts.startPlanned(workout)
+    return running
+}
 
 /** Cambia el inicio sin alterar la duración. */
 private fun Workout.movedTo(start: Long) = copy(startedAt = start, finishedAt = finishedAt?.let { it + (start - startedAt) })
@@ -353,7 +392,8 @@ private val WorkoutExerciseFull.isDone: Boolean
 
 @Composable
 private fun ExerciseRow(
-    row: WorkoutExerciseFull, current: Boolean, summary: String, handle: @Composable () -> Unit, onClick: () -> Unit,
+    row: WorkoutExerciseFull, current: Boolean, summary: String, handle: @Composable () -> Unit,
+    menu: () -> List<MenuItem>, onClick: () -> Unit,
 ) {
     val planned = Calc.targetSets(row.entry.target)
     val work = row.sets.seriesCount()
@@ -368,45 +408,47 @@ private fun ExerciseRow(
         else -> null
     }
     CompositionLocalProvider(LocalContentColor provides ink) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .then(if (current) Modifier else Modifier.ruleBottom(colors.outlineVariant, Gutter))
-                .heightIn(min = if (current) 96.dp else 70.dp)
-                .padding(start = Gutter, end = 4.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box {
-                val heaviest = remember(row.sets) { row.sets.mapNotNull { it.weightKg }.maxOrNull() }
-                ExerciseBadge(
-                    row.exercise, entry = workoutKey(row.entry.id), size = badgeSize, weightKg = heaviest, onObi = current,
-                )
-                if (row.entry.superset != null) Box(
-                    Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = badgeSize)
-                        .background(if (current) gym.onObi else colors.onSurfaceVariant)
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(row.exercise.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val detail = summary.ifEmpty { row.entry.target.ifEmpty { "Sin series" } }
-                Text(
-                    detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (current) gym.onObi else colors.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (count != null) Text(
-                count,
+        ContextMenu(menu) { onLongClick ->
+            Row(
                 Modifier
-                    .alpha(if (done && !current) 0.55f else 1f)
-                    .semantics { if (done) contentDescription = "Hecho, $count" },
-                style = if (current) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
-            )
-            handle()
+                    .fillMaxWidth()
+                    .menuClickable(onLongClick, onClick = onClick)
+                    .then(if (current) Modifier else Modifier.ruleBottom(colors.outlineVariant, Gutter))
+                    .heightIn(min = if (current) 96.dp else 70.dp)
+                    .padding(start = Gutter, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box {
+                    val heaviest = remember(row.sets) { row.sets.mapNotNull { it.weightKg }.maxOrNull() }
+                    ExerciseBadge(
+                        row.exercise, entry = workoutKey(row.entry.id), size = badgeSize, weightKg = heaviest, onObi = current,
+                    )
+                    if (row.entry.superset != null) Box(
+                        Modifier.align(Alignment.CenterStart).size(width = 4.dp, height = badgeSize)
+                            .background(if (current) gym.onObi else colors.onSurfaceVariant)
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(row.exercise.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val detail = summary.ifEmpty { row.entry.target.ifEmpty { "Sin series" } }
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (current) gym.onObi else colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (count != null) Text(
+                    count,
+                    Modifier
+                        .alpha(if (done && !current) 0.55f else 1f)
+                        .semantics { if (done) contentDescription = "Hecho, $count" },
+                    style = if (current) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.headlineMedium,
+                )
+                handle()
+            }
         }
     }
 }

@@ -16,6 +16,8 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.DayFull
+import dev.appgym.data.db.ProgramDay
 import dev.appgym.data.repo.ProgramRepo
 import dev.appgym.domain.Calc
 import dev.appgym.domain.planKey
@@ -62,6 +65,7 @@ import dev.appgym.ui.nav.DayRoute
 import dev.appgym.ui.nav.MuscleAnalysisRoute
 import dev.appgym.ui.nav.ProgramEditRoute
 import dev.appgym.ui.nav.ProgramRoute
+import dev.appgym.ui.nav.StartWorkoutRoute
 import dev.appgym.ui.settings.ShareRequest
 import dev.appgym.ui.settings.share
 import kotlinx.coroutines.CancellationException
@@ -81,28 +85,11 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
     val scope = rememberCoroutineScope()
     var addingDay by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    var shareError by rememberSaveable { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
+    var deletingDay by remember { mutableStateOf<ProgramDay?>(null) }
+    val share = rememberShareProgram(vm.repo)
 
     val data = full ?: return Screen("Rutina", onBack = { nav.popBackStack() }) { Loading() }
     val program = data.program
-
-    fun share() {
-        scope.launch {
-            try {
-                val file = vm.repo.export(id)
-                if (file == null) shareError = "No se ha podido crear el fichero."
-                else if (!context.share(ShareRequest(file, "application/json"))) {
-                    shareError = "No hay ninguna app que acepte este fichero."
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("ProgramScreen", "No se pudo exportar la rutina", e)
-                shareError = "No se ha podido crear el fichero."
-            }
-        }
-    }
 
     Screen(
         "Rutina",
@@ -128,6 +115,13 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
             val a = items.indexOfFirst { it.day.id == from.key }
             val b = items.indexOfFirst { it.day.id == to.key }
             if (a >= 0 && b >= 0) items = items.toMutableList().apply { add(b, removeAt(a)) }
+        }
+        fun dayMenu(day: DayFull) = buildList {
+            val dayId = day.day.id
+            if (day.exercises.isNotEmpty()) add(MenuItem("Empezar", Icons.Outlined.PlayArrow) { nav.navigate(StartWorkoutRoute(dayId = dayId)) })
+            add(MenuItem("Analizar músculos", Icons.Outlined.Insights) { nav.navigate(MuscleAnalysisRoute(dayId = dayId)) })
+            add(MenuItem("Duplicar día", Icons.Outlined.ContentCopy) { vm.app.scope.launch { vm.repo.duplicateDay(dayId) } })
+            add(MenuItem("Eliminar día", Icons.Outlined.Delete, danger = true) { deletingDay = day.day })
         }
         LazyColumn(state = listState, contentPadding = padding) {
             item {
@@ -168,6 +162,7 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
                                 }),
                             ) { Icon(Icons.Outlined.DragHandle, "Mover ${day.day.name}", tint = MaterialTheme.colorScheme.outline) }
                         },
+                        menu = { dayMenu(day) },
                         onClick = { nav.navigate(DayRoute(day.day.id)) },
                     )
                 }
@@ -188,34 +183,68 @@ internal fun ProgramScreen(nav: NavController, id: Long) {
                     "Compartir",
                     detail = "Fichero JSON",
                     trailing = { Icon(Icons.AutoMirrored.Outlined.ArrowForward, null) },
-                    onClick = ::share,
+                    onClick = { share(id) },
                 )
             }
         }
     }
 
-    shareError?.let { message ->
-        AppDialog(
-            onDismissRequest = { shareError = null },
-            title = "No se puede compartir",
-            text = { Text(message) },
-            confirmButton = { TextButton({ shareError = null }) { Text("Entendido") } },
-        )
-    }
     if (addingDay) NameDialog("Nuevo día", "Día ${data.days.size + 1}", "Añadir", { addingDay = false }) { name ->
         scope.launch { nav.navigate(DayRoute(vm.repo.addDay(id, name))) }
     }
-    if (deleting) ConfirmDialog(
-        "Eliminar rutina", "Se borrarán sus días. Los entrenos ya registrados se conservan.", "Eliminar", { deleting = false },
-    ) {
+    deletingDay?.let { day ->
+        DeleteDayDialog({ deletingDay = null }) { vm.app.scope.launch { vm.app.db.programs().deleteDay(day) } }
+    }
+    if (deleting) DeleteProgramDialog({ deleting = false }) {
         vm.app.scope.launch { vm.app.db.programs().delete(program) }
         nav.popBackStack()
     }
 }
 
+@Composable
+internal fun DeleteProgramDialog(onDismiss: () -> Unit, onDelete: () -> Unit) {
+    ConfirmDialog("Eliminar rutina", "Se borrarán sus días. Los entrenos ya registrados se conservan.", "Eliminar", onDismiss, onDelete)
+}
+
+/** Exporta una rutina y la ofrece a otras apps; si falla, lo dice en un diálogo. */
+@Composable
+internal fun rememberShareProgram(repo: ProgramRepo): (Long) -> Unit {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+
+    error?.let { message ->
+        AppDialog(
+            onDismissRequest = { error = null },
+            title = "No se puede compartir",
+            text = { Text(message) },
+            confirmButton = { TextButton({ error = null }) { Text("Entendido") } },
+        )
+    }
+
+    return { id ->
+        scope.launch {
+            try {
+                val file = repo.export(id)
+                if (file == null) error = "No se ha podido crear el fichero."
+                else if (!context.share(ShareRequest(file, "application/json"))) {
+                    error = "No hay ninguna app que acepte este fichero."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ProgramScreen", "No se pudo exportar la rutina", e)
+                error = "No se ha podido crear el fichero."
+            }
+        }
+    }
+}
+
 /** Un día: el dibujo de su primer ejercicio, lo que lleva y las series previstas si todos los objetivos las dicen. */
 @Composable
-private fun DayRow(day: DayFull, dragging: Boolean, handle: @Composable () -> Unit, onClick: () -> Unit) {
+private fun DayRow(
+    day: DayFull, dragging: Boolean, handle: @Composable () -> Unit, menu: () -> List<MenuItem>, onClick: () -> Unit,
+) {
     val exercises = day.exercises
     val counts = exercises.map { Calc.targetSets(it.plan.target) }
     val sets = if (counts.isEmpty() || null in counts) null else counts.filterNotNull().sum()
@@ -238,6 +267,7 @@ private fun DayRow(day: DayFull, dragging: Boolean, handle: @Composable () -> Un
             )
             handle()
         },
+        menu = menu,
         onClick = onClick,
     )
 }

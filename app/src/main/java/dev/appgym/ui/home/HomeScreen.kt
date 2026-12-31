@@ -215,6 +215,7 @@ internal fun HomeScreen(nav: NavController) {
     val surveyDone by week.surveyDone.collectAsStateWithLifecycle()
     var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     var selected by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    val workoutMenu = rememberWorkoutMenu(nav)
 
     if (!surveyDone && needsSurvey != false) {
         LaunchedEffect(needsSurvey) {
@@ -258,7 +259,7 @@ internal fun HomeScreen(nav: NavController) {
                 )
             }
             item { SelectedDayBar(nav, date) }
-            items(data.days[date].orEmpty(), key = { it.workout.id }) { WorkoutRow(nav, it, data.unit) }
+            items(data.days[date].orEmpty(), key = { it.workout.id }) { WorkoutRow(nav, it, data.unit, workoutMenu) }
         }
         Box(
             Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)

@@ -296,6 +296,8 @@ recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises
 - **Figura** (`ui/figure`): malla 3D sin cabeza, hombre o mujer, dibujada con OpenGL como las ilustraciones (tintas planas
   y línea). El trabajo va en semáforo, de verde a rojo, según las series y en relación con el músculo que más lleva
   (`loadStep`). En las listas y la elección de músculos, `MuscleBadge` con el acento.
+- **Menú contextual:** mantener pulsada una fila (`menu` de `ListRow`, o `ContextMenu` si no lo es) abre las acciones de su
+  menú de tres puntos; borrar pide confirmación. Al elegir ejercicios para añadirlos no lo hay.
 - **En horizontal** todo tiene que poder usarse: los botones de acción se quedan a la vista.
 - **Controles propios** en `ui/components`: `InkButton`, `GhostButton`, `SquareIconButton`, `AppChip`, `AppSwitch`, `AppDialog`,
   `AppMenu` y `appFieldColors`. Los de Material redondean por su cuenta: no usarlos directamente.

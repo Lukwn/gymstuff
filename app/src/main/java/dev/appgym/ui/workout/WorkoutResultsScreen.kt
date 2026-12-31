@@ -1,5 +1,6 @@
 package dev.appgym.ui.workout
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -118,10 +119,7 @@ fun WorkoutResultsScreen(nav: NavController, id: Long) {
         onBack = { nav.popBackStack() },
         actions = {
             IconButton({ nav.navigate(WorkoutRoute(id)) { popUpTo<WorkoutResultsRoute> { inclusive = true } } }) { Icon(Icons.Outlined.Edit, "Editar entreno") }
-            IconButton({
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(data, unit))
-                context.startActivity(Intent.createChooser(send, "Compartir entreno"))
-            }) { Icon(Icons.Outlined.Share, "Compartir") }
+            IconButton({ context.shareWorkout(data, unit) }) { Icon(Icons.Outlined.Share, "Compartir") }
         },
     ) { padding ->
         val uploaded = drive.connected && drive.workoutId == id
@@ -264,6 +262,11 @@ private fun DriveLine(drive: DriveState, onFailed: () -> Unit) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+internal fun Context.shareWorkout(data: WorkoutFull, unit: WeightUnit) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(data, unit))
+    startActivity(Intent.createChooser(send, "Compartir entreno"))
 }
 
 internal fun shareText(data: WorkoutFull, unit: WeightUnit): String = buildString {

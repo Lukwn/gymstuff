@@ -119,6 +119,7 @@ private class ProgressVm(val app: App) : ViewModel() {
 internal fun ProgressScreen(nav: NavController) {
     val vm = appViewModel { ProgressVm(it) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val workoutMenu = rememberWorkoutMenu(nav)
 
     Screen("Progreso") { padding ->
         val data = state ?: return@Screen Loading()
@@ -151,7 +152,7 @@ internal fun ProgressScreen(nav: NavController) {
             }
             if (data.recent.isNotEmpty()) {
                 item { SectionTitle("Últimos entrenos", action = "Ver todo") { nav.navigate(HistoryRoute) } }
-                items(data.recent, key = { it.workout.id }) { WorkoutRow(nav, it, data.unit) }
+                items(data.recent, key = { it.workout.id }) { WorkoutRow(nav, it, data.unit, workoutMenu) }
             }
             if (data.stalled.isNotEmpty()) {
                 item { SectionTitle("Sin mejorar") }

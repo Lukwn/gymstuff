@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.Program
+import dev.appgym.data.db.Workout
 import dev.appgym.data.repo.allSets
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.SearchText
@@ -49,6 +50,7 @@ import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appFieldColors
@@ -141,7 +143,7 @@ private fun MonthHeader(m: Month, unit: WeightUnit) {
 }
 
 @Composable
-private fun HistoryRow(nav: NavController, item: WorkoutItem, unit: WeightUnit) {
+private fun HistoryRow(nav: NavController, item: WorkoutItem, unit: WeightUnit, menu: (Workout) -> List<MenuItem>) {
     val w = item.workout
     val s = item.session
     val day = Fmt.date(w.startedAt, "d MMM")
@@ -155,6 +157,7 @@ private fun HistoryRow(nav: NavController, item: WorkoutItem, unit: WeightUnit) 
         trailing = if (w.status != WorkoutStatus.DONE) null else {
             { Text(seriesText(s.sets), style = MaterialTheme.typography.headlineSmall) }
         },
+        menu = { menu(w) },
         onClick = { nav.open(w) },
     )
 }
@@ -165,6 +168,7 @@ internal fun HistoryScreen(nav: NavController) {
     val state by vm.state.collectAsStateWithLifecycle()
     val text by vm.query.collectAsStateWithLifecycle()
     var month by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    val workoutMenu = rememberWorkoutMenu(nav)
 
     Screen("Historial", onBack = { nav.popBackStack() }) { padding ->
         val data = state ?: return@Screen Loading()
@@ -212,11 +216,11 @@ internal fun HistoryScreen(nav: NavController) {
             }
             if (data.pending.isNotEmpty()) {
                 item { SectionTitle("Planificados y en curso") }
-                items(data.pending, key = { it.workout.id }) { HistoryRow(nav, it, data.unit) }
+                items(data.pending, key = { it.workout.id }) { HistoryRow(nav, it, data.unit, workoutMenu) }
             }
             data.months.forEach { m ->
                 stickyHeader(key = m.month.toString()) { MonthHeader(m, data.unit) }
-                items(m.items, key = { it.workout.id }) { HistoryRow(nav, it, data.unit) }
+                items(m.items, key = { it.workout.id }) { HistoryRow(nav, it, data.unit, workoutMenu) }
             }
             item { Spacer(Modifier.height(16.dp)) }
         }

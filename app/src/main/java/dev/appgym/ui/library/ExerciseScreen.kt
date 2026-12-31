@@ -140,7 +140,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
                     MenuItem(
                         if (exercise.isArchived) "Desarchivar" else "Archivar",
                         if (exercise.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                    ) { update(exercise.copy(isArchived = !exercise.isArchived)) }
+                    ) { toggleArchived(app, id) }
                 )
                 if (exercise.isCustom) add(MenuItem("Eliminar", Icons.Outlined.Delete, danger = true) {
                     scope.launch { deleting = dao.usage(id) }
@@ -211,23 +211,27 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
         }
     }
 
-    deleting?.let { uses ->
-        ConfirmDialog(
-            "Eliminar ejercicio",
-            if (uses == 0) "Desaparecerá también de las rutinas que lo incluyan. No se puede deshacer."
-            else "Aparece $uses ${if (uses == 1) "vez" else "veces"} en tus entrenos y se borrarán esas series. " +
-                "Para conservar el historial, mejor archívalo.",
-            "Eliminar",
-            { deleting = null },
-        ) {
-            val context = app.applicationContext
-            app.scope.launch {
-                dao.delete(exercise)
-                exercise.photoPath?.let { deleteExercisePhoto(context, it) }
-                app.illustrations.pick(exerciseKey(id), null)
-            }
-            nav.popBackStack()
+    deleting?.let { uses -> DeleteExerciseDialog(app, exercise, uses, { deleting = null }) { nav.popBackStack() } }
+}
+
+/** Confirmación según las veces que se haya usado ([uses]); borra también su foto y la ilustración elegida. */
+@Composable
+internal fun DeleteExerciseDialog(app: App, exercise: Exercise, uses: Int, onDismiss: () -> Unit, onDeleted: () -> Unit = {}) {
+    ConfirmDialog(
+        "Eliminar ejercicio",
+        if (uses == 0) "Desaparecerá también de las rutinas que lo incluyan. No se puede deshacer."
+        else "Aparece $uses ${if (uses == 1) "vez" else "veces"} en tus entrenos y se borrarán esas series. " +
+            "Para conservar el historial, mejor archívalo.",
+        "Eliminar",
+        onDismiss,
+    ) {
+        val context = app.applicationContext
+        app.scope.launch {
+            app.db.exercises().delete(exercise)
+            exercise.photoPath?.let { deleteExercisePhoto(context, it) }
+            app.illustrations.pick(exerciseKey(exercise.id), null)
         }
+        onDeleted()
     }
 }
 
