@@ -122,6 +122,7 @@ import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.NoteField
+import dev.appgym.ui.components.OneLine
 import dev.appgym.ui.components.OverflowMenu
 import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
@@ -462,17 +463,17 @@ private fun EntryPage(
                 Row(Modifier.fillMaxWidth().ruleTop(line).ruleBottom(line).height(ExerciseArtSize)) {
                     ExercisePanel(row.exercise, illustration, photo, scene, values.weightKg, onIllustration)
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = Gutter, top = 10.dp, bottom = 10.dp),
+                        Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = Gutter, top = 4.dp, bottom = 6.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column {
                             // Alto fijo: la línea del campo mide más que las cifras y aplastaría los botones.
-                            Box(Modifier.height(72.dp).wrapContentHeight(unbounded = true)) {
+                            Box(Modifier.height(52.dp).wrapContentHeight(unbounded = true)) {
                                 when (primary) {
-                                    PrimaryMetric.WEIGHT -> HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 86.dp)
-                                    PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 86.dp)
-                                    PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 86.dp)
-                                    PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 86.dp)
+                                    PrimaryMetric.WEIGHT -> HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 67.dp)
+                                    PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 67.dp)
+                                    PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 67.dp)
+                                    PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 67.dp)
                                 }
                             }
                             if (primary == PrimaryMetric.WEIGHT && scene != null) {
@@ -480,10 +481,12 @@ private fun EntryPage(
                                     app.scope.launch { app.db.exercises().setBarWeight(row.exercise.id, it) }
                                 }
                             } else {
-                                Text(
+                                // El mismo alto que los discos: con letra grande encoge en vez de aplastar los botones.
+                                OneLine(
                                     row.exercise.equipment.label,
-                                    Modifier.padding(top = 4.dp),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    MaterialTheme.typography.titleSmall,
+                                    Modifier.height(34.dp).wrapContentHeight(),
+                                    min = 10,
                                 )
                             }
                         }
@@ -782,12 +785,13 @@ private fun SecondaryMetricRow(
     onChange: (Double?) -> Unit, onMinus: () -> Unit, onPlus: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.weight(1f)) {
-            HeroNumberField(value, unit, description, onChange, prefix = prefix, size = 62.dp)
+        // Alto fijo, el de los botones: la línea del campo mide más que las cifras y estiraría la fila.
+        Box(Modifier.weight(1f).height(48.dp).wrapContentHeight(unbounded = true)) {
+            HeroNumberField(value, unit, description, onChange, prefix = prefix, size = 54.dp)
         }
         StepSquare(Icons.Outlined.Remove, "Menos $description", onMinus)
         StepSquare(Icons.Outlined.Add, "Más $description", onPlus)
