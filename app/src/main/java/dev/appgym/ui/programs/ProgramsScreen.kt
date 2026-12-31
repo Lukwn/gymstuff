@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import dev.appgym.App
+import dev.appgym.data.db.Program
 import dev.appgym.data.db.ProgramFull
 import dev.appgym.data.repo.ImportedRoutines
 import dev.appgym.data.repo.ProgramRepo
@@ -54,16 +58,19 @@ import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.suggestedDay
 import dev.appgym.ui.components.AccentZone
 import dev.appgym.ui.components.AppDialog
+import dev.appgym.ui.components.ContextMenu
 import dev.appgym.ui.components.EmptyState
 import dev.appgym.ui.components.GhostButton
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.InkButton
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.OneLine
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.SectionTitle
 import dev.appgym.ui.components.appViewModel
+import dev.appgym.ui.components.menuClickable
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.ProgramEditRoute
 import dev.appgym.ui.nav.ProgramRoute
@@ -116,6 +123,15 @@ internal fun ProgramsScreen(nav: NavController) {
     val templates by vm.templates.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<Program?>(null) }
+    val share = rememberShareProgram(vm.repo)
+
+    fun programMenu(program: Program) = listOf(
+        MenuItem("Editar", Icons.Outlined.Edit) { nav.navigate(ProgramEditRoute(program.id)) },
+        MenuItem("Duplicar", Icons.Outlined.ContentCopy) { vm.app.scope.launch { vm.repo.duplicate(program.id) } },
+        MenuItem("Compartir", Icons.Outlined.Share) { share(program.id) },
+        MenuItem("Eliminar rutina", Icons.Outlined.Delete, danger = true) { deleting = program },
+    )
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::import) }
 
     Screen("Rutinas") { padding ->
@@ -134,7 +150,7 @@ internal fun ProgramsScreen(nav: NavController) {
                 EmptyState(Icons.Outlined.ViewAgenda, "Aún no tienes rutinas", "Crea la tuya, importa un fichero o parte de una plantilla.")
             }
             if (current != null) item(key = "current") {
-                CurrentProgram(current, nextDay) { nav.navigate(ProgramRoute(current.program.id)) }
+                CurrentProgram(current, nextDay, { programMenu(current.program) }) { nav.navigate(ProgramRoute(current.program.id)) }
             }
             items(items.filter { it.program.id != current?.program?.id }, key = { it.program.id }) { program ->
                 ReorderableItem(reorder, key = program.program.id) { dragging ->
@@ -150,6 +166,7 @@ internal fun ProgramsScreen(nav: NavController) {
                                 }),
                             ) { Icon(Icons.Outlined.DragHandle, "Mover ${program.program.name}", tint = MaterialTheme.colorScheme.outline) }
                         },
+                        menu = { programMenu(program.program) },
                         onClick = { nav.navigate(ProgramRoute(program.program.id)) },
                     )
                 }
@@ -186,6 +203,9 @@ internal fun ProgramsScreen(nav: NavController) {
         }
     }
 
+    deleting?.let { program ->
+        DeleteProgramDialog({ deleting = null }) { vm.app.scope.launch { vm.app.db.programs().delete(program) } }
+    }
     vm.imported?.let { result ->
         val single = result.ids.singleOrNull()
         val close = {
@@ -220,24 +240,28 @@ internal fun days(count: Int) = if (count == 1) "1 día" else "$count días"
 
 /** La rutina en uso: la única zona de acento de la pantalla. */
 @Composable
-private fun CurrentProgram(program: ProgramFull, nextDay: Long?, onClick: () -> Unit) {
-    AccentZone(Modifier.clickable(role = Role.Button, onClick = onClick)) {
-        Text("En uso", style = MaterialTheme.typography.titleSmall)
-        OneLine(
-            program.program.name.uppercase(Fmt.locale), MaterialTheme.typography.displaySmall,
-            Modifier.padding(vertical = 8.dp), min = 20,
-        )
-        Text(
-            program.days.joinToString(" · ") { if (it.day.id == nextDay) "${it.day.name}, la siguiente" else it.day.name },
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun CurrentProgram(program: ProgramFull, nextDay: Long?, menu: () -> List<MenuItem>, onClick: () -> Unit) {
+    ContextMenu(menu) { onLongClick ->
+        AccentZone(Modifier.menuClickable(onLongClick, role = Role.Button, onClick = onClick)) {
+            Text("En uso", style = MaterialTheme.typography.titleSmall)
+            OneLine(
+                program.program.name.uppercase(Fmt.locale), MaterialTheme.typography.displaySmall,
+                Modifier.padding(vertical = 8.dp), min = 20,
+            )
+            Text(
+                program.days.joinToString(" · ") { if (it.day.id == nextDay) "${it.day.name}, la siguiente" else it.day.name },
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
 @Composable
-private fun ProgramRow(program: ProgramFull, dragging: Boolean, handle: @Composable () -> Unit, onClick: () -> Unit) {
+private fun ProgramRow(
+    program: ProgramFull, dragging: Boolean, handle: @Composable () -> Unit, menu: () -> List<MenuItem>, onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     ListRow(
         program.program.name,
@@ -247,6 +271,7 @@ private fun ProgramRow(program: ProgramFull, dragging: Boolean, handle: @Composa
             handle()
             Icon(Icons.AutoMirrored.Outlined.ArrowForward, null)
         },
+        menu = menu,
         onClick = onClick,
     )
 }

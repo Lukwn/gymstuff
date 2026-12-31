@@ -48,28 +48,45 @@ fun <T : SetValues> matchSets(today: List<T>, last: List<T>): MatchedSets<T> {
 fun <T : SetValues> MatchedSets<T>.continuesGroup(next: T?): Boolean =
     previous.lastOrNull()?.let { next?.joins(it) } == true
 
+/** Si [next] es el otro lado de la última serie de [today]: las dos van en el mismo grupo. */
+fun <T : SetValues> MatchedSets<T>.otherSideNext(today: List<T>, unilateral: Boolean, next: T? = pending.firstOrNull()): Boolean =
+    continuesGroup(next) && next?.isWork == today.last().isWork || unilateral && openSide(today)
+
+/** Si a la última le falta el otro lado. Las sueltas van por parejas: marcar el ejercicio no junta las ya hechas. */
+private fun openSide(sets: List<SetValues>): Boolean {
+    val last = sets.lastOrNull() ?: return false
+    if (last.setGroup != null) return sets.count { it.setGroup == last.setGroup } < 2
+    return sets.takeLastWhile { it.setGroup == null && it.isWork == last.isWork }.size % 2 == 1
+}
+
 private fun SetValues.joins(other: SetValues) = setGroup != null && setGroup == other.setGroup
 
 /** Una serie o un grupo tal como se enseña: lo hecho hoy y lo que queda de él. [number] es null si es de calentamiento. */
 data class SeriesBlock<T>(val number: Int?, val done: List<T>, val pending: List<T>)
 
-/** Las series de hoy y las pendientes en bloques. Un grupo a medias es uno solo; los números siguen la cuenta de hoy. */
-fun <T : SetValues> MatchedSets<T>.blocks(today: List<T>): List<SeriesBlock<T>> {
-    val done = today.runs()
-    val left = pending.runs()
+/** Las series de hoy y las pendientes en bloques, como quedarán al guardarlas. Los números siguen la cuenta de hoy. */
+fun <T : SetValues> MatchedSets<T>.blocks(today: List<T>, unilateral: Boolean): List<SeriesBlock<T>> {
+    val done = today.runs(pairLoose = false)
     val first = pending.firstOrNull()
-    val half = continuesGroup(first) && done.isNotEmpty() && first?.isWork == today.last().isWork
-    val all = done.mapIndexed { i, run -> run to if (half && i == done.lastIndex) left.first() else emptyList() } +
-        left.drop(if (half) 1 else 0).map { emptyList<T>() to it }
+    // Lo pendiente que va con la última de hoy: el resto de su grupo o, si era suelta, solo el otro lado.
+    val rest = when {
+        first == null || first.isWork != today.lastOrNull()?.isWork || !otherSideNext(today, unilateral) -> emptyList()
+        continuesGroup(first) -> pending.takeWhile { it.joins(first) }
+        else -> listOf(first)
+    }
+    val all = done.mapIndexed { i, run -> run to if (i == done.lastIndex) rest else emptyList() } +
+        pending.drop(rest.size).runs(pairLoose = unilateral).map { emptyList<T>() to it }
     var number = 0
-    return all.map { (made, rest) -> SeriesBlock(if ((made + rest).any { it.isWork }) ++number else null, made, rest) }
+    return all.map { (made, left) -> SeriesBlock(if ((made + left).any { it.isWork }) ++number else null, made, left) }
 }
 
-/** Trozos seguidos: cada serie suelta o cada grupo. */
-private fun <T : SetValues> List<T>.runs(): List<List<T>> {
+/** Trozos seguidos: cada grupo o serie suelta; con [pairLoose], las sueltas van de dos en dos. */
+private fun <T : SetValues> List<T>.runs(pairLoose: Boolean): List<List<T>> {
     val runs = mutableListOf<MutableList<T>>()
     for (set in this) {
-        if (runs.lastOrNull()?.let { set.joins(it.last()) } == true) runs.last() += set else runs += mutableListOf(set)
+        val run = runs.lastOrNull()
+        val pairs = pairLoose && run?.size == 1 && set.setGroup == null && run[0].setGroup == null && set.isWork == run[0].isWork
+        if (run != null && (pairs || set.joins(run.last()))) run += set else runs += mutableListOf(set)
     }
     return runs
 }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
@@ -103,6 +104,7 @@ import dev.appgym.data.db.WorkoutSet
 import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.joinWithPrevious
 import dev.appgym.data.repo.splitGroup
+import dev.appgym.data.repo.withSet
 import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
@@ -110,9 +112,9 @@ import dev.appgym.domain.Records
 import dev.appgym.domain.SeriesBlock
 import dev.appgym.domain.WorkoutStatus
 import dev.appgym.domain.blocks
-import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
 import dev.appgym.domain.matchSets
+import dev.appgym.domain.otherSideNext
 import dev.appgym.domain.seriesCount
 import dev.appgym.domain.workoutKey
 import dev.appgym.ui.components.AppDialog
@@ -124,8 +126,8 @@ import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
 import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.NoteField
+import dev.appgym.ui.components.OneLine
 import dev.appgym.ui.components.OverflowMenu
-import dev.appgym.ui.components.RestPickerDialog
 import dev.appgym.ui.components.Screen
 import dev.appgym.ui.components.Segments
 import dev.appgym.ui.components.appViewModel
@@ -139,6 +141,7 @@ import dev.appgym.ui.nav.ExerciseRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.IllustrationRoute
 import dev.appgym.ui.nav.WorkoutExerciseRoute
+import dev.appgym.ui.programs.RestsDialog
 import dev.appgym.ui.theme.gym
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -189,13 +192,19 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     fun chooseIllustration(row: WorkoutExerciseFull) = nav.navigate(IllustrationRoute(row.exercise.id, workoutKey(row.entry.id)))
     fun goTo(i: Int) = scope.launch { pager.animateScrollToPage(i) }
 
-    fun rest(seconds: Int?, fallback: Int, next: WorkoutExerciseFull) {
-        if (settings.restAuto && data.workout.status == WorkoutStatus.ACTIVE) app.restTimer.start(seconds ?: fallback, next.exercise.name)
+    fun rest(seconds: Int?, fallback: Int, next: WorkoutExerciseFull, label: String = next.exercise.name) {
+        if (settings.restAuto && data.workout.status == WorkoutStatus.ACTIVE) app.restTimer.start(seconds ?: fallback, label)
     }
 
     /** Descanso y salto tras guardar una serie. En superserie solo se descansa al cerrar la ronda. */
-    fun afterSet(effort: Int?) {
+    fun afterSet(effort: Int?, sideOpen: Boolean) {
         val rests = current.entry.rests
+        // Con el otro lado pendiente no se salta, tampoco en superserie.
+        if (sideOpen) {
+            val name = current.exercise.name
+            val label = if (current.exercise.unilateral) "Otro lado · $name" else name
+            return rest(rests.sides, settings.restSidesSec, current, label)
+        }
         val place = group.indexOf(index)
         val roundOpen = group.size > 1 && place < group.lastIndex
         val next = if (group.size > 1 && settings.autoNextInSuperset) group[(place + 1) % group.size] else index
@@ -245,18 +254,13 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
                 add(MenuItem("Resultados anteriores", Icons.Outlined.Insights) { nav.navigate(ExerciseStatsRoute(current.exercise.id)) })
                 add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(current.exercise.id)) })
                 add(MenuItem("Ilustración", Icons.Outlined.Image) { chooseIllustration(current) })
-                add(MenuItem("Descanso entre series", Icons.Outlined.Timer) { dialog = EntryDialog.RestWork })
-                add(MenuItem("Descanso de calentamiento", Icons.Outlined.Timer) { dialog = EntryDialog.RestWarmup })
-                add(MenuItem("Descanso al terminar", Icons.Outlined.Timer) { dialog = EntryDialog.RestAfter })
+                add(MenuItem("Descansos", Icons.Outlined.Timer) { dialog = EntryDialog.Rests })
                 add(MenuItem("Qué se mide", Icons.Outlined.Straighten) { dialog = EntryDialog.Tracks })
-                if (index < entries.lastIndex && index + 1 !in group) add(MenuItem("Superserie con el siguiente", Icons.Outlined.Link) {
-                    val next = entries[index + 1].entry
-                    val number = current.entry.superset ?: next.superset ?: ((entries.maxOfOrNull { it.entry.superset ?: 0 } ?: 0) + 1)
-                    val members = (group + groupOf(entries, index + 1)).distinct().map { entries[it].entry.copy(superset = number) }
-                    app.scope.launch { app.db.workouts().updateExercises(members) }
+                if (canLinkNext(entries, index)) add(MenuItem("Superserie con el siguiente", Icons.Outlined.Link) {
+                    app.scope.launch { app.db.workouts().updateExercises(linkNext(entries, index)) }
                 })
                 if (group.size > 1) add(MenuItem("Deshacer superserie", Icons.Outlined.LinkOff) {
-                    app.scope.launch { app.db.workouts().updateExercises(group.map { entries[it].entry.copy(superset = null) }) }
+                    app.scope.launch { app.db.workouts().updateExercises(unlinkGroup(entries, index)) }
                 })
                 add(MenuItem("Quitar del entreno", Icons.Outlined.Delete, danger = true) { dialog = EntryDialog.Delete })
             })
@@ -286,23 +290,13 @@ fun WorkoutExerciseScreen(nav: NavController, route: WorkoutExerciseRoute) {
     val entry = current.entry
     when (dialog) {
         null -> Unit
-        EntryDialog.RestWork -> RestPickerDialog("Descanso entre series", entry.rests.work ?: settings.restWorkSec, "Usar el global", close) {
-            save(entry.copy(rests = entry.rests.copy(work = it)))
-        }
-        EntryDialog.RestWarmup -> RestPickerDialog("Descanso de calentamiento", entry.rests.warmup ?: settings.restWarmupSec, "Usar el global", close) {
-            save(entry.copy(rests = entry.rests.copy(warmup = it)))
-        }
-        EntryDialog.RestAfter -> RestPickerDialog("Descanso al terminar", entry.rests.afterExercise ?: settings.restAfterExerciseSec, "Usar el global", close) {
-            save(entry.copy(rests = entry.rests.copy(afterExercise = it)))
-        }
+        EntryDialog.Rests -> RestsDialog(app, entry.rests, current.exercise, settings, close) { save(entry.copy(rests = it)) }
         EntryDialog.Tracks -> TracksDialog(entry.tracks, close) { save(entry.copy(tracks = it)) }
-        EntryDialog.Delete -> ConfirmDialog("Quitar ejercicio", "Se borrarán las series que hayas registrado de ${current.exercise.name}.", "Quitar", close) {
-            app.scope.launch { app.db.workouts().deleteExercise(entry) }
-        }
+        EntryDialog.Delete -> RemoveEntryDialog(app, current, close)
     }
 }
 
-private enum class EntryDialog { RestWork, RestWarmup, RestAfter, Tracks, Delete }
+private enum class EntryDialog { Rests, Tracks, Delete }
 
 /** Índices contiguos de la superserie a la que pertenece [index]; solo él si no hay. */
 internal fun groupOf(entries: List<WorkoutExerciseFull>, index: Int): List<Int> {
@@ -312,6 +306,34 @@ internal fun groupOf(entries: List<WorkoutExerciseFull>, index: Int): List<Int> 
     while (a > 0 && entries[a - 1].entry.superset == n) a--
     while (b < entries.lastIndex && entries[b + 1].entry.superset == n) b++
     return (a..b).toList()
+}
+
+internal fun canLinkNext(entries: List<WorkoutExerciseFull>, index: Int) =
+    index < entries.lastIndex && index + 1 !in groupOf(entries, index)
+
+/** Las entradas que cambian al unir en superserie el ejercicio de [index], con su grupo, y el siguiente. */
+internal fun linkNext(entries: List<WorkoutExerciseFull>, index: Int): List<WorkoutExercise> {
+    val number = entries[index].entry.superset ?: entries[index + 1].entry.superset
+        ?: ((entries.maxOfOrNull { it.entry.superset ?: 0 } ?: 0) + 1)
+    return (groupOf(entries, index) + groupOf(entries, index + 1)).distinct().map { entries[it].entry.copy(superset = number) }
+}
+
+/** Las entradas de la superserie de [index], ya sueltas. */
+internal fun unlinkGroup(entries: List<WorkoutExerciseFull>, index: Int): List<WorkoutExercise> =
+    groupOf(entries, index).map { entries[it].entry.copy(superset = null) }
+
+@Composable
+internal fun RemoveEntryDialog(app: App, row: WorkoutExerciseFull, onDismiss: () -> Unit) {
+    ConfirmDialog("Quitar ejercicio", "Se borrarán las series que hayas registrado de ${row.exercise.name}.", "Quitar", onDismiss) {
+        app.scope.launch { app.db.workouts().deleteExercise(row.entry) }
+    }
+}
+
+/** Los cambios de «Agrupar con la anterior» y «Separar grupo» para [set]; vacío lo que no se puede hacer. */
+private fun grouping(sets: List<WorkoutSet>, set: WorkoutSet): Pair<List<WorkoutSet>, List<WorkoutSet>> {
+    val place = sets.indexOfFirst { it.id == set.id }
+    val join = if (place > 0 && sets[place - 1].isWork == set.isWork) joinWithPrevious(sets, set) else emptyList()
+    return join to splitGroup(sets, set).takeIf { it.size > 1 }.orEmpty()
 }
 
 /** Clase sin equals: tocar dos veces la misma serie la vuelve a copiar. */
@@ -329,7 +351,7 @@ private fun primaryMetric(tracks: Tracks): PrimaryMetric = when {
 @Composable
 private fun EntryPage(
     app: App, workout: Workout, row: WorkoutExerciseFull, settings: AppSettings, drafts: MutableMap<Long, Draft>,
-    onStats: () -> Unit, onSaved: (Int?) -> Unit, onRecord: (BeatenRecord) -> Unit, onFinish: () -> Unit,
+    onStats: () -> Unit, onSaved: (Int?, Boolean) -> Unit, onRecord: (BeatenRecord) -> Unit, onFinish: () -> Unit,
     onIllustration: () -> Unit,
 ) {
     val dao = app.db.workouts()
@@ -353,8 +375,13 @@ private fun EntryPage(
     // La serie nueva parte de su equivalente de la sesión de referencia; si no la hay, de la anterior de hoy.
     val ghost = if (editing == null) picked?.set ?: matched.pending.firstOrNull() else null
     val seed = editing ?: ghost ?: row.sets.lastOrNull()
-    val continues = matched.continuesGroup(ghost)
-    val joins = { set: WorkoutSet -> continues && set.isWork == row.sets.last().isWork }
+    val continues = matched.otherSideNext(row.sets, row.exercise.unilateral, ghost)
+    val joins = { set: WorkoutSet -> continues && set.isWork == row.sets.lastOrNull()?.isWork }
+    /** Si, guardada [set], queda por hacer el otro lado. */
+    fun leavesSideOpen(set: WorkoutSet): Boolean {
+        val after = withSet(row.sets, set, joins(set))
+        return matchSets(after, last?.sets.orEmpty()).otherSideNext(after, row.exercise.unilateral)
+    }
 
     val unit = settings.weightUnit
     val tracks = row.entry.tracks
@@ -388,6 +415,20 @@ private fun EntryPage(
 
     val art = illustrations()
     val entryKey = workoutKey(row.entry.id)
+    var deleting by remember { mutableStateOf<WorkoutSet?>(null) }
+
+    fun regroup(changes: List<WorkoutSet>) {
+        app.scope.launch { dao.updateSets(changes) }
+        editing = null
+    }
+
+    fun setMenu(set: WorkoutSet) = buildList {
+        add(MenuItem("Editar", Icons.Outlined.Edit) { picked = null; editing = set })
+        val (join, split) = grouping(row.sets, set)
+        if (join.isNotEmpty()) add(MenuItem("Agrupar con la anterior", Icons.Outlined.Link) { regroup(join) })
+        if (split.isNotEmpty()) add(MenuItem("Separar grupo", Icons.Outlined.LinkOff) { regroup(split) })
+        add(MenuItem("Borrar serie", Icons.Outlined.Delete, danger = true) { deleting = set })
+    }
     val illustration = art.resolve(row.exercise.id, row.exercise.catalogKey, entryKey)
     val photo = art.photo(row.exercise, entryKey)
     val scene = illustration?.takeIf { tracks.weight && photo == null }
@@ -397,8 +438,12 @@ private fun EntryPage(
     val workDone = row.sets.seriesCount()
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val rests = row.entry.rests
-    val restSec = if (values.isWork) rests.work ?: settings.restWorkSec else rests.warmup ?: settings.restWarmupSec
-    val restLabel = "Descanso ${Fmt.clock(restSec.toLong())}"
+    val restSec = when {
+        leavesSideOpen(values) -> rests.sides ?: settings.restSidesSec
+        values.isWork -> rests.work ?: settings.restWorkSec
+        else -> rests.warmup ?: settings.restWarmupSec
+    }
+    val restLabel = if (restSec == 0) "Sin descanso" else "Descanso ${Fmt.clock(restSec.toLong())}"
     // Apaisado, en pantallas bajas o con letra grande no cabe todo fijo: el editor se desplaza con las series.
     val density = LocalDensity.current
     val window = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
@@ -411,7 +456,7 @@ private fun EntryPage(
         saved = -1
     }
 
-    val blocks = remember(row.sets, matched) { matched.blocks(row.sets) }
+    val blocks = remember(row.sets, matched, row.exercise.unilateral) { matched.blocks(row.sets, row.exercise.unilateral) }
     val list = rememberLazyListState()
     val nextView = remember { BringIntoViewRequester() }
     var seen by remember { mutableIntStateOf(row.sets.size) }
@@ -443,17 +488,17 @@ private fun EntryPage(
                 Row(Modifier.fillMaxWidth().ruleTop(line).ruleBottom(line).height(ExerciseArtSize)) {
                     ExercisePanel(row.exercise, illustration, photo, scene, values.weightKg, onIllustration)
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = Gutter, top = 10.dp, bottom = 10.dp),
+                        Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = Gutter, top = 4.dp, bottom = 6.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column {
                             // Alto fijo: la línea del campo mide más que las cifras y aplastaría los botones.
-                            Box(Modifier.height(72.dp).wrapContentHeight(unbounded = true)) {
+                            Box(Modifier.height(52.dp).wrapContentHeight(unbounded = true)) {
                                 when (primary) {
-                                    PrimaryMetric.WEIGHT -> HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 86.dp)
-                                    PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 86.dp)
-                                    PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 86.dp)
-                                    PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 86.dp)
+                                    PrimaryMetric.WEIGHT -> HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 67.dp)
+                                    PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 67.dp)
+                                    PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 67.dp)
+                                    PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 67.dp)
                                 }
                             }
                             if (primary == PrimaryMetric.WEIGHT && scene != null) {
@@ -461,10 +506,12 @@ private fun EntryPage(
                                     app.scope.launch { app.db.exercises().setBarWeight(row.exercise.id, it) }
                                 }
                             } else {
-                                Text(
+                                // El mismo alto que los discos: con letra grande encoge en vez de aplastar los botones.
+                                OneLine(
                                     row.exercise.equipment.label,
-                                    Modifier.padding(top = 4.dp),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    MaterialTheme.typography.titleSmall,
+                                    Modifier.height(34.dp).wrapContentHeight(),
+                                    min = 10,
                                 )
                             }
                         }
@@ -557,6 +604,7 @@ private fun EntryPage(
                             SetRowView(
                                 set, matched.previous[i], unit, set.id == best?.id, set.id == editing?.id,
                                 flash = i == row.sets.lastIndex && i == saved,
+                                menu = { setMenu(set) },
                             ) {
                                 picked = null
                                 editing = if (editing?.id == set.id) null else set
@@ -624,20 +672,11 @@ private fun EntryPage(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (!wide) EffortPicker(effort) { effort = if (effort == it) null else it }
-                val place = row.sets.indexOfFirst { it.id == editing?.id }
-                if (place >= 0) {
-                    val set = row.sets[place]
-                    val join = if (place > 0 && row.sets[place - 1].isWork == set.isWork) joinWithPrevious(row.sets, set) else emptyList()
-                    val split = splitGroup(row.sets, set)
-                    if (join.isNotEmpty() || split.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (join.isNotEmpty()) GroupButton("Agrupar con la anterior", Icons.Outlined.Link) {
-                            app.scope.launch { dao.updateSets(join) }
-                            editing = null
-                        }
-                        if (split.size > 1) GroupButton("Separar grupo", Icons.Outlined.LinkOff) {
-                            app.scope.launch { dao.updateSets(split) }
-                            editing = null
-                        }
+                row.sets.find { it.id == editing?.id }?.let { set ->
+                    val (join, split) = grouping(row.sets, set)
+                    if (join.isNotEmpty() || split.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (join.isNotEmpty()) GroupButton("Agrupar con la anterior", Icons.Outlined.Link) { regroup(join) }
+                        if (split.isNotEmpty()) GroupButton("Separar grupo", Icons.Outlined.LinkOff) { regroup(split) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -672,12 +711,13 @@ private fun EntryPage(
                                 if (workout.status == WorkoutStatus.ACTIVE && !alreadyBeaten && values.beats(oldRecords)) {
                                     beatenRecord(row.exercise.name, values, oldRecords!!, unit)?.let(onRecord)
                                 }
+                                val sideOpen = leavesSideOpen(values)
                                 app.scope.launch {
                                     app.workouts.addSet(values.copy(completedAt = at), row.sets, grouped = joins(values))
                                     if (row.entry.finishedAt != null) dao.updateExercise(row.entry.copy(finishedAt = null))
                                 }
                                 saved = row.sets.size
-                                onSaved(values.effort)
+                                onSaved(values.effort, sideOpen)
                             }
                         },
                         Modifier.weight(1f),
@@ -688,6 +728,12 @@ private fun EntryPage(
         }
     }
 
+    deleting?.let { set ->
+        ConfirmDialog("Borrar serie", "No se puede deshacer.", "Borrar", { deleting = null }) {
+            app.scope.launch { dao.deleteSet(set) }
+            if (editing?.id == set.id) editing = null
+        }
+    }
     if (choosing && reference != null) ReferenceSheet(
         app, workout, row.entry, reference, unit, onDismiss = { choosing = false },
     ) { app.scope.launch { dao.setReference(row.entry.id, it) } }
@@ -773,12 +819,13 @@ private fun SecondaryMetricRow(
     onChange: (Double?) -> Unit, onMinus: () -> Unit, onPlus: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.weight(1f)) {
-            HeroNumberField(value, unit, description, onChange, prefix = prefix, size = 62.dp)
+        // Alto fijo, el de los botones: la línea del campo mide más que las cifras y estiraría la fila.
+        Box(Modifier.weight(1f).height(48.dp).wrapContentHeight(unbounded = true)) {
+            HeroNumberField(value, unit, description, onChange, prefix = prefix, size = 54.dp)
         }
         StepSquare(Icons.Outlined.Remove, "Menos $description", onMinus)
         StepSquare(Icons.Outlined.Add, "Más $description", onPlus)

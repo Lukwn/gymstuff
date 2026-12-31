@@ -28,11 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.PlanExercise
-import dev.appgym.data.db.Rests
 import dev.appgym.data.db.Tracks
-import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ProgramRepo
-import dev.appgym.domain.Fmt
 import dev.appgym.domain.planKey
 import dev.appgym.ui.components.AccentZone
 import dev.appgym.ui.components.BigNumber
@@ -78,18 +75,46 @@ private class PlanExerciseVm(val app: App, id: Long) : ViewModel() {
 
 private val targets = listOf("3x8-12", "4x8-10", "3x12-15", "4x6-8", "5x5", "3x10", "3x30 s")
 
-private enum class RestKind(val label: String, val get: (Rests) -> Int?, val set: (Rests, Int?) -> Rests, val global: (AppSettings) -> Int) {
-    WORK("Entre series", { it.work }, { r, v -> r.copy(work = v) }, { it.restWorkSec }),
-    WARMUP("Tras calentamiento", { it.warmup }, { r, v -> r.copy(warmup = v) }, { it.restWarmupSec }),
-    AFTER("Al terminar el ejercicio", { it.afterExercise }, { r, v -> r.copy(afterExercise = v) }, { it.restAfterExerciseSec }),
-}
-
 internal fun Tracks.describe(): String = listOfNotNull(
     "peso".takeIf { weight }, "repeticiones".takeIf { reps }, "tiempo".takeIf { time }, "distancia".takeIf { distance },
 ).joinToString(", ").replaceFirstChar { it.uppercase() }
 
 /** «5x5» se enseña como «5×5». */
 internal fun prettyTarget(target: String): String = target.replace(Regex("""(\d)\s*[xX*]\s*(?=\d)"""), "$1×")
+
+/** Los de la superserie de [id]; vacío si va suelto. */
+internal fun planGroup(plans: List<PlanExercise>, id: Long): List<PlanExercise> {
+    val number = plans.first { it.id == id }.superset ?: return emptyList()
+    return plans.filter { it.superset == number }.takeIf { it.size > 1 }.orEmpty()
+}
+
+/** El siguiente de [id], si se puede unir con él: no va ya en su superserie. */
+internal fun nextToLink(plans: List<PlanExercise>, id: Long): PlanExercise? {
+    val next = plans.getOrNull(plans.indexOfFirst { it.id == id } + 1) ?: return null
+    return next.takeIf { planGroup(plans, id).none { it.id == next.id } }
+}
+
+/** El día con el ejercicio [id] y su grupo en la misma superserie que [other] y el suyo. */
+internal fun linkPlans(plans: List<PlanExercise>, id: Long, other: Long): List<PlanExercise> {
+    val plan = plans.first { it.id == id }
+    val members = planGroup(plans, id).map { it.id }.ifEmpty { listOf(id) } +
+        plans.first { it.id == other }.let { n ->
+            if (n.superset == null) listOf(n.id) else plans.filter { it.superset == n.superset }.map { it.id }
+        }
+    val number = plan.superset ?: ((plans.maxOfOrNull { it.superset ?: 0 } ?: 0) + 1)
+    return plans.map { if (it.id in members) it.copy(superset = number) else it }
+}
+
+/** El día con la superserie de [id] deshecha. */
+internal fun unlinkPlans(plans: List<PlanExercise>, id: Long): List<PlanExercise> {
+    val members = planGroup(plans, id).map { it.id }
+    return plans.map { if (it.id in members) it.copy(superset = null) else it }
+}
+
+@Composable
+internal fun RemovePlanDialog(name: String, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    ConfirmDialog("Quitar del día", "Se quitará $name de este día.", "Quitar", onDismiss, onRemove)
+}
 
 /** Filas bajo un título de sección, cerradas por arriba con su filete. */
 @Composable
@@ -109,8 +134,10 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
     if (index < 0) return Screen("Ejercicio", onBack = { nav.popBackStack() }) { Loading() }
     val row = rows[index]
     val plan = row.plan
-    val group = plan.superset?.let { n -> rows.filter { it.plan.superset == n } }.orEmpty().takeIf { it.size > 1 }.orEmpty()
-    val next = rows.getOrNull(index + 1)?.takeIf { candidate -> group.none { it.plan.id == candidate.plan.id } }
+    val plans = rows.map { it.plan }
+    val grouped = planGroup(plans, id).map { it.id }
+    val group = rows.filter { it.plan.id in grouped }
+    val next = nextToLink(plans, id)?.let { rows[index + 1] }
 
     var target by remember(id) { mutableStateOf(plan.target) }
     var note by remember(id) { mutableStateOf(plan.note) }
@@ -123,25 +150,9 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
         vm.app.scope.launch { vm.app.db.programs().upsertPlan(updated) }
     }
 
-    fun link(other: Long) {
-        val members = group.map { it.plan.id }.ifEmpty { listOf(id) } +
-            rows.first { it.plan.id == other }.plan.let { n ->
-                if (n.superset == null) listOf(n.id) else rows.filter { it.plan.superset == n.superset }.map { it.plan.id }
-            }
-        val number = plan.superset ?: ((rows.maxOfOrNull { it.plan.superset ?: 0 } ?: 0) + 1)
-        val ordered = rows.map {
-            val current = if (it.plan.id == id) it.plan.copy(target = target, note = note) else it.plan
-            if (current.id in members) current.copy(superset = number) else current
-        }
-        vm.app.scope.launch { vm.repo.arrange(ordered) }
-    }
-
-    fun unlink() {
-        val members = group.map { it.plan.id }
-        val ordered = rows.map {
-            val current = if (it.plan.id == id) it.plan.copy(target = target, note = note) else it.plan
-            if (current.id in members) current.copy(superset = null) else current
-        }
+    /** Guarda el orden con las superseries cambiadas, sin perder lo que se está escribiendo aquí. */
+    fun arrange(change: (List<PlanExercise>) -> List<PlanExercise>) {
+        val ordered = change(plans.map { if (it.id == id) it.copy(target = target, note = note) else it })
         vm.app.scope.launch { vm.repo.arrange(ordered) }
     }
 
@@ -170,18 +181,11 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
             item { SectionTitle("Descansos") }
             item {
                 Ruled {
-                    RestKind.entries.forEach { kind ->
-                        val own = kind.get(plan.rests)
-                        val seconds = Fmt.clock((own ?: kind.global(settings)).toLong())
-                        ListRow(
-                            kind.label,
-                            detail = if (own == null) "Global de Ajustes" else "Solo en este ejercicio",
-                            trailing = {
-                                Text(seconds, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
-                            },
-                            onClick = { editingRest = kind },
-                        )
-                    }
+                    RestRows(
+                        plan.rests, settings, row.exercise.unilateral,
+                        onUnilateral = { vm.app.scope.launch { vm.app.db.exercises().setUnilateral(row.exercise.id, it) } },
+                        onEdit = { editingRest = it },
+                    )
                 }
             }
             item { SectionTitle("Registro") }
@@ -201,12 +205,12 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
                     if (next != null) ListRow(
                         "Unir en superserie con el siguiente",
                         detail = next.exercise.name,
-                        onClick = { link(next.plan.id) },
+                        onClick = { arrange { linkPlans(it, id, next.plan.id) } },
                     )
                     if (group.isNotEmpty()) ListRow(
                         "Deshacer superserie",
                         detail = group.joinToString(" + ") { it.exercise.name },
-                        onClick = ::unlink,
+                        onClick = { arrange { unlinkPlans(it, id) } },
                     )
                     ListRow(
                         "Ilustración",
@@ -234,7 +238,7 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
         }
     }
     if (editingTracks) TracksDialog(plan.tracks, { editingTracks = false }) { save { copy(tracks = it) } }
-    if (removing) ConfirmDialog("Quitar del día", "Se quitará ${row.exercise.name} de este día.", "Quitar", { removing = false }) {
+    if (removing) RemovePlanDialog(row.exercise.name, { removing = false }) {
         vm.app.scope.launch { vm.repo.remove(plan) }
         nav.popBackStack()
     }

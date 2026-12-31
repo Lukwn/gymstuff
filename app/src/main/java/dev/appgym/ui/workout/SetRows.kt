@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,9 +48,12 @@ import dev.appgym.domain.isWork
 import dev.appgym.domain.meanGapSec
 import dev.appgym.domain.seriesCount
 import dev.appgym.domain.setTotals
+import dev.appgym.ui.components.ContextMenu
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Tag
+import dev.appgym.ui.components.menuClickable
 import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.theme.gym
@@ -61,19 +63,22 @@ import kotlin.math.roundToInt
 @Composable
 private fun SetRowBase(
     background: Color, onClickLabel: String, onClick: () -> Unit,
-    modifier: Modifier = Modifier, minHeight: Int = 54, content: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier, minHeight: Int = 54, menu: (() -> List<MenuItem>)? = null,
+    content: @Composable RowScope.() -> Unit,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(background)
-            .clickable(onClickLabel = onClickLabel, onClick = onClick)
-            .heightIn(min = minHeight.dp)
-            .padding(start = 12.dp, end = Gutter, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
-    )
+    ContextMenu(menu) { onLongClick ->
+        Row(
+            modifier
+                .fillMaxWidth()
+                .background(background)
+                .menuClickable(onLongClick, onClickLabel = onClickLabel, onClick = onClick)
+                .heightIn(min = minHeight.dp)
+                .padding(start = 12.dp, end = Gutter, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
 }
 
 /** Una serie con su número; si es un grupo, uno solo para todas sus filas. [strong]: hecha o la que toca. */
@@ -114,7 +119,8 @@ internal fun SeriesBlockView(number: Int?, size: Int, strong: Boolean, rows: @Co
 /** Serie hecha, comparada con [last] si la hay. */
 @Composable
 internal fun SetRowView(
-    set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit, record: Boolean, selected: Boolean, flash: Boolean = false, onClick: () -> Unit,
+    set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit, record: Boolean, selected: Boolean, flash: Boolean = false,
+    menu: (() -> List<MenuItem>)? = null, onClick: () -> Unit,
 ) {
     // Recién guardada: el acento barre la fila de lado a lado.
     val sweep = remember { Animatable(if (flash) 0f else 1f) }
@@ -135,6 +141,7 @@ internal fun SetRowView(
                 drawRect(accent, Offset(from, 0f), Size(size.width * (t / 0.4f).coerceAtMost(1f) - from, size.height))
             }
         },
+        menu = menu,
     ) {
         if (effort != null) Box(Modifier.size(12.dp).background(MaterialTheme.gym.effort(effort)))
         Column(Modifier.weight(1f)) {

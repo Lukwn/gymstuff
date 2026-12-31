@@ -24,6 +24,7 @@ import dev.appgym.domain.sessionOf
 import dev.appgym.domain.stall
 import dev.appgym.domain.stallMuted
 import dev.appgym.ui.components.ListRow
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.nav.WorkoutResultsRoute
 import dev.appgym.ui.nav.WorkoutRoute
 import java.time.LocalDate
@@ -52,7 +53,7 @@ internal fun seriesText(n: Int) = if (n == 1) "1 serie" else "$n series"
 internal fun workoutsText(n: Int) = if (n == 1) "1 entreno" else "$n entrenos"
 
 @Composable
-internal fun WorkoutRow(nav: NavController, item: WorkoutItem, unit: WeightUnit) {
+internal fun WorkoutRow(nav: NavController, item: WorkoutItem, unit: WeightUnit, menu: (Workout) -> List<MenuItem>) {
     val w = item.workout
     val s = item.session
     ListRow(
@@ -73,6 +74,7 @@ internal fun WorkoutRow(nav: NavController, item: WorkoutItem, unit: WeightUnit)
                 )
             }
         },
+        menu = { menu(w) },
         onClick = { nav.open(w) },
     )
 }

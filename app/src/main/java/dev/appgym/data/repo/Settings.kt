@@ -42,6 +42,7 @@ data class AppSettings(
     val keepScreenOn: Boolean = true,
     val restAuto: Boolean = true,
     val restWorkSec: Int = 120,
+    val restSidesSec: Int = 30,
     val restWarmupSec: Int = 60,
     val restAfterExerciseSec: Int = 180,
     val restSound: Boolean = true,

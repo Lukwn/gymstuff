@@ -57,6 +57,9 @@ interface ExerciseDao {
     @Query("UPDATE exercise SET barKg = :kg WHERE id = :id")
     suspend fun setBarWeight(id: Long, kg: Double?)
 
+    @Query("UPDATE exercise SET unilateral = :value WHERE id = :id")
+    suspend fun setUnilateral(id: Long, value: Boolean)
+
     @Query("UPDATE exercise SET stallMutedAt = :at WHERE id = :id")
     suspend fun muteStall(id: Long, at: Long)
 

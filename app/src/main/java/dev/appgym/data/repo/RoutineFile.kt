@@ -25,7 +25,7 @@ data class Template(
 @Serializable
 data class TemplateDay(val name: String, val note: String = "", val exercises: List<TemplateExercise> = emptyList())
 
-/** [alias], [muscle], [secondary] y [equipment] solo hacen falta para crear los ejercicios que no son del catálogo. */
+/** [alias], [muscle], [secondary], [equipment] y [unilateral] solo hacen falta para crear los ejercicios que no son del catálogo. */
 @Serializable
 data class TemplateExercise(
     val key: String? = null,
@@ -39,6 +39,7 @@ data class TemplateExercise(
     val note: String = "",
     val tracks: Tracks? = null,
     val rests: Rests? = null,
+    val unilateral: Boolean = false,
 )
 
 /** Lectura y escritura del fichero de rutina (docs/ARQUITECTURA.md). */
@@ -102,6 +103,7 @@ fun ProgramFull.toTemplate() = Template(
                     note = plan.note,
                     tracks = plan.tracks,
                     rests = plan.rests.takeIf { it != Rests() },
+                    unilateral = custom && exercise.unilateral,
                 )
             },
         )

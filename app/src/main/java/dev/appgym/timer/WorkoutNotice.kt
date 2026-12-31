@@ -8,9 +8,9 @@ import dev.appgym.domain.Calc
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.WeightUnit
 import dev.appgym.domain.bySeries
-import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
 import dev.appgym.domain.matchSets
+import dev.appgym.domain.otherSideNext
 import dev.appgym.domain.seriesCount
 
 /** Ejercicio y serie en curso, y el que viene después. */
@@ -43,8 +43,7 @@ fun placeOf(exercises: List<WorkoutExerciseFull>, viewedId: Long): Place? {
 /** El segundo brazo se agrupará al guardarlo: hasta entonces se sigue en la misma serie. */
 private fun Place.withGroup(last: List<WorkoutSet>): Place {
     val matched = matchSets(current.sets, last)
-    val pending = matched.pending.firstOrNull()
-    val same = matched.continuesGroup(pending) && pending?.isWork == true && current.sets.last().isWork
+    val same = matched.otherSideNext(current.sets, current.exercise.unilateral) && current.sets.last().isWork
     return if (same) copy(set = set - 1) else this
 }
 

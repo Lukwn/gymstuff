@@ -16,7 +16,11 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
+import dev.appgym.data.db.PlanExercise
 import dev.appgym.data.db.PlanExerciseFull
 import dev.appgym.data.db.ProgramDay
 import dev.appgym.data.repo.ProgramRepo
@@ -66,6 +71,8 @@ import dev.appgym.ui.components.photo
 import dev.appgym.ui.components.state
 import dev.appgym.ui.nav.DayRoute
 import dev.appgym.ui.nav.ExercisePickerRoute
+import dev.appgym.ui.nav.ExerciseRoute
+import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.MuscleAnalysisRoute
 import dev.appgym.ui.nav.PlanExerciseRoute
 import dev.appgym.ui.nav.StartWorkoutRoute
@@ -86,6 +93,8 @@ internal fun DayScreen(nav: NavController, id: Long) {
     val settings by vm.app.settings.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var resting by rememberSaveable { mutableStateOf<Long?>(null) }
+    var removing by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val data = full ?: return Screen("Día", onBack = { nav.popBackStack() }) { Loading() }
     val day = data.day
@@ -116,6 +125,26 @@ internal fun DayScreen(nav: NavController, id: Long) {
             val b = items.indexOfFirst { it.plan.id == to.key }
             if (a >= 0 && b >= 0) items = items.toMutableList().apply { add(b, removeAt(a)) }
         }
+        fun exerciseMenu(row: PlanExerciseFull) = buildList {
+            val id = row.plan.id
+            val plans = items.map { it.plan }
+            fun arrange(ordered: List<PlanExercise>) {
+                vm.app.scope.launch { vm.repo.arrange(ordered) }
+            }
+            add(MenuItem("Resultados anteriores", Icons.Outlined.Insights) { nav.navigate(ExerciseStatsRoute(row.exercise.id)) })
+            add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(row.exercise.id)) })
+            add(MenuItem("Descansos", Icons.Outlined.Timer) { resting = id })
+            // La fila puede seguir aquí un instante después de salir de la lista.
+            if (plans.any { it.id == id }) {
+                nextToLink(plans, id)?.let { next ->
+                    add(MenuItem("Superserie con el siguiente", Icons.Outlined.Link) { arrange(linkPlans(plans, id, next.id)) })
+                }
+                if (planGroup(plans, id).isNotEmpty()) {
+                    add(MenuItem("Deshacer superserie", Icons.Outlined.LinkOff) { arrange(unlinkPlans(plans, id)) })
+                }
+            }
+            add(MenuItem("Quitar del día", Icons.Outlined.Delete, danger = true) { removing = id })
+        }
         LazyColumn(state = listState, contentPadding = padding) {
             item { CartelPoster(day.name, posterArt(items), zone = 170.dp, titleHeight = 110.dp) }
             if (items.isEmpty()) item {
@@ -138,6 +167,7 @@ internal fun DayScreen(nav: NavController, id: Long) {
                         dragging = dragging,
                         inSuperset = row.plan.superset != null && items.count { it.plan.superset == row.plan.superset } > 1,
                         rest = row.plan.rests.work ?: settings.restWorkSec,
+                        sides = row.plan.rests.sides ?: settings.restSidesSec,
                         handle = {
                             IconButton(
                                 {},
@@ -147,6 +177,7 @@ internal fun DayScreen(nav: NavController, id: Long) {
                                 }),
                             ) { Icon(Icons.Outlined.DragHandle, "Mover ${row.exercise.name}", tint = MaterialTheme.colorScheme.outline) }
                         },
+                        menu = { exerciseMenu(row) },
                         onClick = { nav.navigate(PlanExerciseRoute(row.plan.id)) },
                     )
                 }
@@ -158,12 +189,24 @@ internal fun DayScreen(nav: NavController, id: Long) {
         }
     }
 
-    if (deleting) ConfirmDialog(
-        "Eliminar día", "Se borrará con sus ejercicios. Los entrenos ya registrados se conservan.", "Eliminar", { deleting = false },
-    ) {
+    data.exercises.find { it.plan.id == resting }?.let { row ->
+        RestsDialog(vm.app, row.plan.rests, row.exercise, settings, { resting = null }) {
+            val updated = row.plan.copy(rests = it)
+            vm.app.scope.launch { vm.app.db.programs().upsertPlan(updated) }
+        }
+    }
+    data.exercises.find { it.plan.id == removing }?.let { row ->
+        RemovePlanDialog(row.exercise.name, { removing = null }) { vm.app.scope.launch { vm.repo.remove(row.plan) } }
+    }
+    if (deleting) DeleteDayDialog({ deleting = false }) {
         vm.app.scope.launch { vm.app.db.programs().deleteDay(day) }
         nav.popBackStack()
     }
+}
+
+@Composable
+internal fun DeleteDayDialog(onDismiss: () -> Unit, onDelete: () -> Unit) {
+    ConfirmDialog("Eliminar día", "Se borrará con sus ejercicios. Los entrenos ya registrados se conservan.", "Eliminar", onDismiss, onDelete)
 }
 
 /** El dibujo del primer ejercicio que lo tenga; si ninguno, la primera foto. Como la portada de Inicio. */
@@ -200,12 +243,16 @@ private fun DayFields(app: App, day: ProgramDay) {
 }
 
 @Composable
-private fun PlanRow(row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolean, rest: Int, handle: @Composable () -> Unit, onClick: () -> Unit) {
+private fun PlanRow(
+    row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolean, rest: Int, sides: Int, handle: @Composable () -> Unit,
+    menu: () -> List<MenuItem>, onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val target = row.plan.target
     val detail = listOfNotNull(
         "Sin objetivo".takeIf { target.isBlank() },
         "Descanso ${Fmt.clock(rest.toLong())}",
+        "Entre lados ${Fmt.clock(sides.toLong())}".takeIf { row.exercise.unilateral },
         "Superserie".takeIf { inSuperset },
     ).joinToString(" · ")
     ListRow(
@@ -227,6 +274,7 @@ private fun PlanRow(row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolea
             )
             handle()
         },
+        menu = menu,
         onClick = onClick,
     )
 }

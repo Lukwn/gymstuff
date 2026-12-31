@@ -68,6 +68,7 @@ import dev.appgym.ui.components.ExerciseBadge
 import dev.appgym.ui.components.Gutter
 import dev.appgym.ui.components.ListRow
 import dev.appgym.ui.components.Loading
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.heaviestWeight
 import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.state
@@ -116,6 +117,7 @@ internal fun ExerciseBrowser(
     trailing: @Composable RowScope.(Exercise) -> Unit,
     bottomSpace: PaddingValues = PaddingValues(0.dp),
     isSelected: ((Exercise) -> Boolean)? = null,
+    menu: ((Exercise) -> List<MenuItem>)? = null,
 ) {
     val results by vm.results.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
@@ -205,7 +207,7 @@ internal fun ExerciseBrowser(
             LazyListState()
         }
         if (!found.groups.isNullOrEmpty()) {
-            GroupedList(vm, found.groups, groupState, bottomSpace, isSelected, trailing, onClick)
+            GroupedList(vm, found.groups, groupState, bottomSpace, isSelected, trailing, onClick, menu)
             return@Column
         }
         // Cada búsqueda empieza arriba; al volver de un detalle se conserva la posición.
@@ -213,7 +215,7 @@ internal fun ExerciseBrowser(
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = bottomSpace) {
             if (found.items.isEmpty()) item { NoResults(found.criteria, onCreate) }
             items(found.items, key = { it.id }, contentType = { "exercise" }) { exercise ->
-                ExerciseRow(exercise, "${exercise.muscle.label} · ${exercise.equipment.label}", isSelected, trailing, onClick)
+                ExerciseRow(exercise, "${exercise.muscle.label} · ${exercise.equipment.label}", isSelected, trailing, onClick, menu = menu)
             }
         }
     }
@@ -227,6 +229,7 @@ internal fun ExerciseRow(
     trailing: @Composable RowScope.(Exercise) -> Unit,
     onClick: (Exercise) -> Unit,
     modifier: Modifier = Modifier,
+    menu: ((Exercise) -> List<MenuItem>)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val selected = isSelected?.invoke(exercise)
@@ -253,6 +256,7 @@ internal fun ExerciseRow(
             }
             trailing(exercise)
         },
+        menu = menu?.let { build -> { build(exercise) } },
         onClick = { onClick(exercise) },
     )
 }
