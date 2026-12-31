@@ -7,6 +7,7 @@ import dev.appgym.domain.SetDiff
 import dev.appgym.domain.SetTotals
 import dev.appgym.domain.SetValues
 import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.blocks
 import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.diffs
 import dev.appgym.domain.matchSets
@@ -132,6 +133,56 @@ class SetCompareTest {
     @Test
     fun `a group of three continues after two`() =
         assertTrue(continues(listOf(work("a", 1), work("b", 1)), listOf(work("1", 1), work("2", 1), work("3", 1))))
+
+    private fun checkBlocks(today: List<ComparedSet>, last: List<ComparedSet>, vararg expected: String, unilateral: Boolean = false) = assertEquals(
+        expected.toList(),
+        matchSets(today, last).blocks(today, unilateral).map { b ->
+            "${b.number ?: "C"}:${b.done.joinToString(",") { it.name }}|${b.pending.joinToString(",") { it.name }}"
+        },
+    )
+
+    @Test
+    fun `pending pairs make one block each`() = checkBlocks(emptyList(), pairs, "1:|L1,R1", "2:|L2,R2")
+
+    @Test
+    fun `an ungrouped arm done shares the block with the other one`() =
+        checkBlocks(listOf(work("l")), pairs, "1:l|R1", "2:|L2,R2")
+
+    @Test
+    fun `a grouped pair done leaves the other pending`() =
+        checkBlocks(listOf(work("l", 5), work("r", 5)), pairs, "1:l,r|", "2:|L2,R2")
+
+    @Test
+    fun `a group of three with two done is one block`() = checkBlocks(
+        listOf(work("a", 1), work("b", 1)), listOf(work("1", 1), work("2", 1), work("3", 1)), "1:a,b|3",
+    )
+
+    @Test
+    fun `a warmup has no number and uses none`() {
+        checkBlocks(listOf(warm("w")), listOf(warm("W"), work("1"), work("2")), "C:w|", "1:|1", "2:|2")
+        checkBlocks(emptyList(), listOf(warm("W"), work("1")), "C:|W", "1:|1")
+    }
+
+    @Test
+    fun `loose sets without history`() = checkBlocks(listOf(work("a"), work("b")), emptyList(), "1:a|", "2:b|")
+
+    @Test
+    fun `more sets today than last time`() =
+        checkBlocks(listOf(work("a"), work("b")), listOf(work("1")), "1:a|", "2:b|")
+
+    @Test
+    fun `a unilateral exercise pairs loose sets like saving does`() {
+        val loose = listOf(work("1"), work("2"), work("3"), work("4"))
+        checkBlocks(emptyList(), loose, "1:|1,2", "2:|3,4", unilateral = true)
+        checkBlocks(listOf(work("a")), loose, "1:a|2", "2:|3,4", unilateral = true)
+        checkBlocks(listOf(work("a", 1), work("b", 1)), loose, "1:a,b|", "2:|3,4", unilateral = true)
+        checkBlocks(listOf(work("a")), listOf(warm("W"), work("1"), work("2")), "1:a|2", unilateral = true)
+        checkBlocks(emptyList(), listOf(warm("W"), work("1"), work("2")), "C:|W", "1:|1,2", unilateral = true)
+    }
+
+    @Test
+    fun `an open side takes only the first of a pending pair`() =
+        checkBlocks(listOf(work("a"), work("b"), work("c")), listOf(work("1"), work("2"), work("3", 1), work("4", 1)), "1:a|", "2:b|", "3:c|4", unilateral = true)
 
     private fun otherSide(today: List<ComparedSet>, last: List<ComparedSet> = emptyList(), unilateral: Boolean = true) =
         matchSets(today, last).otherSideNext(today, unilateral)

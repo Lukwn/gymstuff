@@ -61,6 +61,36 @@ private fun openSide(sets: List<SetValues>): Boolean {
 
 private fun SetValues.joins(other: SetValues) = setGroup != null && setGroup == other.setGroup
 
+/** Una serie o un grupo tal como se enseña: lo hecho hoy y lo que queda de él. [number] es null si es de calentamiento. */
+data class SeriesBlock<T>(val number: Int?, val done: List<T>, val pending: List<T>)
+
+/** Las series de hoy y las pendientes en bloques, como quedarán al guardarlas. Los números siguen la cuenta de hoy. */
+fun <T : SetValues> MatchedSets<T>.blocks(today: List<T>, unilateral: Boolean): List<SeriesBlock<T>> {
+    val done = today.runs(pairLoose = false)
+    val first = pending.firstOrNull()
+    // Lo pendiente que va con la última de hoy: el resto de su grupo o, si era suelta, solo el otro lado.
+    val rest = when {
+        first == null || first.isWork != today.lastOrNull()?.isWork || !otherSideNext(today, unilateral) -> emptyList()
+        continuesGroup(first) -> pending.takeWhile { it.joins(first) }
+        else -> listOf(first)
+    }
+    val all = done.mapIndexed { i, run -> run to if (i == done.lastIndex) rest else emptyList() } +
+        pending.drop(rest.size).runs(pairLoose = unilateral).map { emptyList<T>() to it }
+    var number = 0
+    return all.map { (made, left) -> SeriesBlock(if ((made + left).any { it.isWork }) ++number else null, made, left) }
+}
+
+/** Trozos seguidos: cada grupo o serie suelta; con [pairLoose], las sueltas van de dos en dos. */
+private fun <T : SetValues> List<T>.runs(pairLoose: Boolean): List<List<T>> {
+    val runs = mutableListOf<MutableList<T>>()
+    for (set in this) {
+        val run = runs.lastOrNull()
+        val pairs = pairLoose && run?.size == 1 && set.setGroup == null && run[0].setGroup == null && set.isWork == run[0].isWork
+        if (run != null && (pairs || set.joins(run.last()))) run += set else runs += mutableListOf(set)
+    }
+    return runs
+}
+
 /** Diferencia de una magnitud. [better] es null si más o menos no es mejor ni peor. */
 data class SetDiff(val metric: Metric, val amount: Double, val better: Boolean?)
 

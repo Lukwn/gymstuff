@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,12 +28,15 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.appgym.data.db.WorkoutSet
 import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
@@ -55,35 +60,20 @@ import dev.appgym.ui.theme.gym
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Barra lateral de un grupo. [Start] deja un hueco arriba para separarlo del grupo anterior. */
-internal enum class GroupBar { Start, Rest }
-
-internal fun groupBars(sets: List<WorkoutSet>): Map<Long, GroupBar> = sets.bySeries().filter { it.size > 1 }
-    .flatMap { group -> group.mapIndexed { i, s -> s.id to if (i == 0) GroupBar.Start else GroupBar.Rest } }.toMap()
-
 @Composable
 private fun SetRowBase(
-    groupBar: GroupBar?, background: Color, onClickLabel: String, onClick: () -> Unit,
+    background: Color, onClickLabel: String, onClick: () -> Unit,
     modifier: Modifier = Modifier, minHeight: Int = 54, menu: (() -> List<MenuItem>)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val bar = MaterialTheme.colorScheme.onSurfaceVariant
-    val line = MaterialTheme.colorScheme.outlineVariant
     ContextMenu(menu) { onLongClick ->
         Row(
             modifier
                 .fillMaxWidth()
                 .background(background)
-                .drawBehind {
-                    if (groupBar != null) {
-                        val top = if (groupBar == GroupBar.Start) 4.dp.toPx() else 0f
-                        drawRect(bar, Offset(0f, top), Size(4.dp.toPx(), size.height - top))
-                    }
-                }
                 .menuClickable(onLongClick, onClickLabel = onClickLabel, onClick = onClick)
-                .ruleBottom(line)
                 .heightIn(min = minHeight.dp)
-                .padding(horizontal = Gutter, vertical = 6.dp),
+                .padding(start = 12.dp, end = Gutter, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
@@ -91,11 +81,45 @@ private fun SetRowBase(
     }
 }
 
+/** Una serie con su número; si es un grupo, uno solo para todas sus filas. [strong]: hecha o la que toca. */
+@Composable
+internal fun SeriesBlockView(number: Int?, size: Int, strong: Boolean, rows: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val line = colors.outlineVariant
+    val label = (number?.let { "Serie $it" } ?: "Calentamiento") + if (size > 1) ", $size juntas" else ""
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .ruleBottom(line)
+            .drawBehind {
+                val thick = 1.dp.toPx()
+                drawRect(line, Offset(48.dp.toPx() - thick, 0f), Size(thick, this.size.height))
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.width(48.dp).clearAndSetSemantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            val style = MaterialTheme.typography.headlineLarge
+            Text(
+                number?.toString() ?: "C",
+                Modifier.padding(horizontal = 4.dp),
+                style = style,
+                color = if (strong) colors.onSurface else colors.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize),
+            )
+        }
+        Column(Modifier.weight(1f), content = rows)
+    }
+}
+
 /** Serie hecha, comparada con [last] si la hay. */
 @Composable
 internal fun SetRowView(
-    number: Int?, set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit,
-    groupBar: GroupBar?, record: Boolean, selected: Boolean, flash: Boolean = false,
+    set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit, record: Boolean, selected: Boolean, flash: Boolean = false,
     menu: (() -> List<MenuItem>)? = null, onClick: () -> Unit,
 ) {
     // Recién guardada: el acento barre la fila de lado a lado.
@@ -106,7 +130,6 @@ internal fun SetRowView(
     val muted = colors.onSurfaceVariant
     val effort = Effort.of(set.effort)
     SetRowBase(
-        groupBar,
         if (selected) colors.secondaryContainer else Color.Transparent,
         "Editar serie",
         onClick,
@@ -120,16 +143,7 @@ internal fun SetRowView(
         },
         menu = menu,
     ) {
-        if (effort != null) {
-            Box(Modifier.size(12.dp).background(MaterialTheme.gym.effort(effort)))
-        } else {
-            Text(
-                number?.toString() ?: "C",
-                Modifier.width(14.dp),
-                style = MaterialTheme.typography.titleSmall,
-                color = muted,
-            )
-        }
+        if (effort != null) Box(Modifier.size(12.dp).background(MaterialTheme.gym.effort(effort)))
         Column(Modifier.weight(1f)) {
             Text(Fmt.set(set, unit), style = MaterialTheme.typography.headlineSmall)
             if (last != null) Text(
@@ -182,25 +196,18 @@ internal fun SetRowView(
 /** Serie de la sesión de referencia que aún no se ha hecho hoy. [current] es la que toca ahora. */
 @Composable
 internal fun GhostRowView(
-    number: Int?, set: WorkoutSet, unit: WeightUnit, groupBar: GroupBar?, current: Boolean,
+    set: WorkoutSet, unit: WeightUnit, current: Boolean, modifier: Modifier = Modifier,
     restLabel: String? = null, suggestion: String? = null, reason: String? = null, applied: Boolean = false, onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = colors.onSurfaceVariant
     SetRowBase(
-        groupBar,
         if (current) colors.surfaceContainerLow else Color.Transparent,
         if (suggestion != null && !applied) "Usar la sugerencia" else "Copiar al editor",
         onClick,
-        Modifier.semantics { stateDescription = "De la sesión de referencia" + if (applied) ", sugerencia aplicada" else "" },
+        modifier.semantics { stateDescription = "De la sesión de referencia" + if (applied) ", sugerencia aplicada" else "" },
         minHeight = if (current) 54 else 44,
     ) {
-        Text(
-            number?.toString() ?: "C",
-            Modifier.width(14.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (current) colors.onSurface else muted,
-        )
         Column(Modifier.weight(1f)) {
             val head = "Antes ${Fmt.set(set, unit)}" + if (suggestion != null) " · $suggestion" else ""
             Text(

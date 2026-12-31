@@ -33,7 +33,8 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
 - Comparar con ella: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
   Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
 - Un lado cada vez: con `Exercise.unilateral` el segundo lado se agrupa aunque no haya referencia; sin marcarlo, solo si
-  la referencia iba agrupada. `otherSideNext` lo decide para la pantalla, el descanso y la notificación.
+  la referencia iba agrupada. `otherSideNext` lo decide para la pantalla, el descanso y la notificación,
+  y `blocks` junta en la lista lo hecho y lo pendiente de cada grupo.
 - Con el otro lado pendiente se descansa «entre lados» (`Rests.sides` o el de Ajustes; 0 = sin cuenta atrás), también en
   calentamientos, y en superserie no se salta al otro ejercicio.
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
@@ -307,6 +308,8 @@ recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises
 - **En horizontal** todo tiene que poder usarse: los botones de acción se quedan a la vista.
 - **Controles propios** en `ui/components`: `InkButton`, `GhostButton`, `SquareIconButton`, `AppChip`, `AppSwitch`, `AppDialog`,
   `AppMenu` y `appFieldColors`. Los de Material redondean por su cuenta: no usarlos directamente.
+- **Series:** un número grande por serie, a la izquierda; un grupo lleva uno solo para todas sus filas, sin filetes entre
+  ellas.
 - **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más y colores de esfuerzo
   reconocibles (`gym.effort`). Textos en tuteo, mayúscula solo inicial, sin signos de exclamación. Los estados vacíos
   dicen qué hacer. Borrar datos pide confirmación.
