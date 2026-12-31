@@ -51,6 +51,17 @@ class RoutineFileTest {
     }
 
     @Test
+    fun `one side at a time and no rest between sides survive the round trip`() {
+        val item = TemplateExercise(name = "Remo", muscle = "LATS", rests = Rests(sides = 0), unilateral = true)
+        val routines = listOf(Template("A", days = listOf(TemplateDay("D", exercises = listOf(item)))))
+        assertEquals(routines, RoutineFile.decode(RoutineFile.encode(routines)))
+        // Un fichero de antes no los trae.
+        val old = minimal.replace("\"name\":\"D\"", "\"name\":\"D\",\"exercises\":[{\"name\":\"Remo\",\"rests\":{\"work\":90}}]")
+        val read = RoutineFile.decode(old).single().days.single().exercises.single()
+        assertEquals(TemplateExercise(name = "Remo", rests = Rests(work = 90)), read)
+    }
+
+    @Test
     fun `byte order mark is ignored`() {
         assertEquals("A", RoutineFile.decode("\uFEFF$minimal").single().name)
     }
@@ -88,6 +99,7 @@ class RoutineFileTest {
         val catalog = Exercise(id = 1, catalogKey = "Plank", name = "Plancha", alias = "Plank", muscle = Muscle.ABDOMINALS)
         val custom = Exercise(
             id = 2, name = "Remo", alias = "Row", muscle = Muscle.LATS, secondary = listOf(Muscle.BICEPS), equipment = Equipment.CABLE,
+            unilateral = true,
         )
         val days = listOf(
             DayFull(ProgramDay(id = 2, programId = 1, name = "Dos", position = 1), emptyList()),
@@ -112,6 +124,7 @@ class RoutineFileTest {
         assertEquals(listOf("BICEPS"), second.secondary)
         assertEquals("CABLE", second.equipment)
         assertEquals(Rests(work = 60), second.rests)
+        assertTrue(second.unilateral)
     }
 
     @Test

@@ -27,7 +27,7 @@ class CatalogTest {
     @Test
     fun `al traducir se respeta lo que ha escrito el usuario`() {
         val fresh = Exercise(catalogKey = "Squat", name = "Sentadilla", muscle = Muscle.QUADRICEPS, instructions = "Baja.")
-        val old = fresh.copy(id = 7, instructions = "Go down.", note = "Rack 3", isFavorite = true)
+        val old = fresh.copy(id = 7, instructions = "Go down.", note = "Rack 3", isFavorite = true, unilateral = true)
         val edited = old.copy(name = "Mi sentadilla", isEdited = true)
 
         assertEquals(old.copy(instructions = "Baja."), refreshed(old, fresh, "Go down."))

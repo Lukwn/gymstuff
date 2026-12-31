@@ -38,6 +38,8 @@ data class Rests(
     val work: Int? = null,
     val warmup: Int? = null,
     val afterExercise: Int? = null,
+    /** De un lado al otro; 0 = sin descanso. */
+    val sides: Int? = null,
 )
 
 @Serializable
@@ -77,6 +79,8 @@ data class Exercise(
     val stallMutedAt: Long? = null,
     /** Lo que pesa sin discos; null = lo de la ilustración. */
     val barKg: Double? = null,
+    /** Se hace un brazo o una pierna y luego el otro: las dos series van en un grupo. */
+    @ColumnInfo(defaultValue = "0") val unilateral: Boolean = false,
 ) {
     val isCustom: Boolean get() = catalogKey == null
 }

@@ -84,6 +84,7 @@ import dev.appgym.ui.figure.MuscleRoles
 import dev.appgym.ui.nav.ExerciseEditRoute
 import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.IllustrationRoute
+import dev.appgym.ui.programs.UnilateralRow
 import dev.appgym.ui.workout.pastSessions
 import dev.appgym.ui.workout.weightStepKg
 import kotlinx.coroutines.Dispatchers
@@ -178,6 +179,7 @@ internal fun ExerciseScreen(nav: NavController, id: Long) {
             if (exercise.tracks.weight && scene != null) item {
                 BarWeightRow(scene, exercise.barKg, heaviest, settings.weightUnit) { app.scope.launch { dao.setBarWeight(id, it) } }
             }
+            item { UnilateralRow(exercise.unilateral) { app.scope.launch { dao.setUnilateral(id, it) } } }
             item { SectionTitle("Músculos") }
             item { MuscleRoles(exercise.muscle, exercise.secondary) }
             item { Facts(exercise) }

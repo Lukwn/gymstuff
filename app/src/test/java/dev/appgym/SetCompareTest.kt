@@ -11,6 +11,7 @@ import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.diffs
 import dev.appgym.domain.matchSets
 import dev.appgym.domain.meanGapSec
+import dev.appgym.domain.otherSideNext
 import dev.appgym.domain.setTotals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,6 +132,41 @@ class SetCompareTest {
     @Test
     fun `a group of three continues after two`() =
         assertTrue(continues(listOf(work("a", 1), work("b", 1)), listOf(work("1", 1), work("2", 1), work("3", 1))))
+
+    private fun otherSide(today: List<ComparedSet>, last: List<ComparedSet> = emptyList(), unilateral: Boolean = true) =
+        matchSets(today, last).otherSideNext(today, unilateral)
+
+    @Test
+    fun `without marking or reference there is never another side`() {
+        assertFalse(otherSide(emptyList(), unilateral = false))
+        assertFalse(otherSide(listOf(work("l")), unilateral = false))
+        assertFalse(otherSide(listOf(work("l", 1)), unilateral = false))
+    }
+
+    @Test
+    fun `a grouped reference works the same without marking`() {
+        assertTrue(otherSide(listOf(work("l")), pairs, unilateral = false))
+        assertFalse(otherSide(listOf(work("l", 5), work("r", 5)), pairs, unilateral = false))
+        assertFalse(otherSide(listOf(warm("w")), pairs, unilateral = false))
+    }
+
+    @Test
+    fun `a marked exercise is open after one side`() {
+        assertFalse(otherSide(emptyList()))
+        assertTrue(otherSide(listOf(work("l"))))
+        assertTrue(otherSide(listOf(work("l", 1))))
+        assertFalse(otherSide(listOf(work("l", 1), work("r", 1))))
+        assertTrue(otherSide(listOf(warm("w"))))
+    }
+
+    @Test
+    fun `a warmup and a work set are not two sides`() = assertTrue(otherSide(listOf(warm("w"), work("l"))))
+
+    @Test
+    fun `two loose sets already done are a pair`() {
+        assertFalse(otherSide(listOf(work("a"), work("b"))))
+        assertTrue(otherSide(listOf(work("a"), work("b"), work("c"))))
+    }
 
     @Test
     fun `diffs keep sign and order`() = assertEquals(

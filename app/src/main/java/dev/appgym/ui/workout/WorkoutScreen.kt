@@ -105,6 +105,7 @@ import dev.appgym.ui.nav.ExerciseStatsRoute
 import dev.appgym.ui.nav.WorkoutExerciseRoute
 import dev.appgym.ui.nav.WorkoutResultsRoute
 import dev.appgym.ui.nav.WorkoutRoute
+import dev.appgym.ui.programs.RestsDialog
 import dev.appgym.ui.theme.gym
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
@@ -208,7 +209,7 @@ fun WorkoutScreen(nav: NavController, id: Long) {
             val index = items.indexOfFirst { it.entry.id == row.entry.id }
             add(MenuItem("Resultados anteriores", Icons.Outlined.Insights) { nav.navigate(ExerciseStatsRoute(row.exercise.id)) })
             add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(row.exercise.id)) })
-            add(MenuItem("Descanso entre series", Icons.Outlined.Timer) { resting = row.entry.id })
+            add(MenuItem("Descansos", Icons.Outlined.Timer) { resting = row.entry.id })
             if (index >= 0 && canLinkNext(items, index)) add(MenuItem("Superserie con el siguiente", Icons.Outlined.Link) {
                 app.scope.launch { app.db.workouts().updateExercises(linkNext(items, index)) }
             })
@@ -299,7 +300,12 @@ fun WorkoutScreen(nav: NavController, id: Long) {
         }
         else -> WorkoutEditDialog(app, open, workout, close) { nav.popBackStack() }
     }
-    data.exercises.find { it.entry.id == resting }?.let { WorkRestDialog(app, it.entry, settings) { resting = null } }
+    data.exercises.find { it.entry.id == resting }?.let { row ->
+        RestsDialog(app, row.entry.rests, row.exercise, settings, { resting = null }) {
+            val updated = row.entry.copy(rests = it)
+            app.scope.launch { app.db.workouts().updateExercise(updated) }
+        }
+    }
     data.exercises.find { it.entry.id == removing }?.let { RemoveEntryDialog(app, it) { removing = null } }
 }
 

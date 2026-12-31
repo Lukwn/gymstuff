@@ -28,11 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.PlanExercise
-import dev.appgym.data.db.Rests
 import dev.appgym.data.db.Tracks
-import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ProgramRepo
-import dev.appgym.domain.Fmt
 import dev.appgym.domain.planKey
 import dev.appgym.ui.components.AccentZone
 import dev.appgym.ui.components.BigNumber
@@ -78,12 +75,6 @@ private class PlanExerciseVm(val app: App, id: Long) : ViewModel() {
 
 private val targets = listOf("3x8-12", "4x8-10", "3x12-15", "4x6-8", "5x5", "3x10", "3x30 s")
 
-internal enum class RestKind(val label: String, val get: (Rests) -> Int?, val set: (Rests, Int?) -> Rests, val global: (AppSettings) -> Int) {
-    WORK("Entre series", { it.work }, { r, v -> r.copy(work = v) }, { it.restWorkSec }),
-    WARMUP("Tras calentamiento", { it.warmup }, { r, v -> r.copy(warmup = v) }, { it.restWarmupSec }),
-    AFTER("Al terminar el ejercicio", { it.afterExercise }, { r, v -> r.copy(afterExercise = v) }, { it.restAfterExerciseSec }),
-}
-
 internal fun Tracks.describe(): String = listOfNotNull(
     "peso".takeIf { weight }, "repeticiones".takeIf { reps }, "tiempo".takeIf { time }, "distancia".takeIf { distance },
 ).joinToString(", ").replaceFirstChar { it.uppercase() }
@@ -118,13 +109,6 @@ internal fun linkPlans(plans: List<PlanExercise>, id: Long, other: Long): List<P
 internal fun unlinkPlans(plans: List<PlanExercise>, id: Long): List<PlanExercise> {
     val members = planGroup(plans, id).map { it.id }
     return plans.map { if (it.id in members) it.copy(superset = null) else it }
-}
-
-@Composable
-internal fun PlanRestDialog(kind: RestKind, plan: PlanExercise, settings: AppSettings, onDismiss: () -> Unit, onSave: (Rests) -> Unit) {
-    RestPickerDialog(kind.label, kind.get(plan.rests) ?: kind.global(settings), "Usar el global", onDismiss) {
-        onSave(kind.set(plan.rests, it))
-    }
 }
 
 @Composable
@@ -197,18 +181,11 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
             item { SectionTitle("Descansos") }
             item {
                 Ruled {
-                    RestKind.entries.forEach { kind ->
-                        val own = kind.get(plan.rests)
-                        val seconds = Fmt.clock((own ?: kind.global(settings)).toLong())
-                        ListRow(
-                            kind.label,
-                            detail = if (own == null) "Global de Ajustes" else "Solo en este ejercicio",
-                            trailing = {
-                                Text(seconds, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
-                            },
-                            onClick = { editingRest = kind },
-                        )
-                    }
+                    RestRows(
+                        plan.rests, settings, row.exercise.unilateral,
+                        onUnilateral = { vm.app.scope.launch { vm.app.db.exercises().setUnilateral(row.exercise.id, it) } },
+                        onEdit = { editingRest = it },
+                    )
                 }
             }
             item { SectionTitle("Registro") }
@@ -256,7 +233,9 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
     }
 
     editingRest?.let { kind ->
-        PlanRestDialog(kind, plan, settings, { editingRest = null }) { save { copy(rests = it) } }
+        RestPickerDialog(kind.label, kind.get(plan.rests) ?: kind.global(settings), "Usar el global", { editingRest = null }) {
+            save { copy(rests = kind.set(rests, it)) }
+        }
     }
     if (editingTracks) TracksDialog(plan.tracks, { editingTracks = false }) { save { copy(tracks = it) } }
     if (removing) RemovePlanDialog(row.exercise.name, { removing = false }) {

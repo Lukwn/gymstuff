@@ -1,6 +1,8 @@
 package dev.appgym.domain
 
 import java.text.Normalizer
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val marks = Regex("\\p{Mn}+")
@@ -42,3 +44,22 @@ class SearchText(vararg texts: String?) {
 
 /** Todas las palabras, en cualquier orden; sin palabras coincide todo. */
 fun SearchText.matches(words: List<String>): Boolean = words.all { it in this }
+
+private val shortDate = Regex("(\\d{1,2})[/.-](\\d{1,2})(?:[/.-](\\d{4}|\\d{2}))?")
+
+/** Un entreno que buscar por su nombre o su día: «torso», «viernes», «25 dic», «diciembre 2025», «25/12». */
+class SessionText(name: String, private val date: LocalDate) {
+    private val name = SearchText(name)
+    private val day = SearchText(DateTimeFormatter.ofPattern("EEEE 'de' MMMM", Fmt.locale).format(date))
+
+    /** Todas las palabras, en cualquier orden. Los números de la fecha, enteros: «2 dic» no es el 12 ni el 22. */
+    fun matches(query: String): Boolean = query.trim().split(spaces).all { part ->
+        val numbers = shortDate.matchEntire(part)?.groupValues
+        if (numbers != null) isDate(numbers[1].toInt(), numbers[2].toInt(), numbers[3])
+        else searchWords(part).all { it in name || it in day || it.toIntOrNull().let { n -> n == date.dayOfMonth || n == date.year } }
+    }
+
+    /** [year] vacío, con dos cifras o con cuatro. */
+    private fun isDate(day: Int, month: Int, year: String): Boolean =
+        day == date.dayOfMonth && month == date.monthValue && date.year.toString().endsWith(year)
+}

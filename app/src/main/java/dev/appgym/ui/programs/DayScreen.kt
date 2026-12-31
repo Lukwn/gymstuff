@@ -133,7 +133,7 @@ internal fun DayScreen(nav: NavController, id: Long) {
             }
             add(MenuItem("Resultados anteriores", Icons.Outlined.Insights) { nav.navigate(ExerciseStatsRoute(row.exercise.id)) })
             add(MenuItem("Técnica", Icons.Outlined.Info) { nav.navigate(ExerciseRoute(row.exercise.id)) })
-            add(MenuItem("Descanso entre series", Icons.Outlined.Timer) { resting = id })
+            add(MenuItem("Descansos", Icons.Outlined.Timer) { resting = id })
             // La fila puede seguir aquí un instante después de salir de la lista.
             if (plans.any { it.id == id }) {
                 nextToLink(plans, id)?.let { next ->
@@ -167,6 +167,7 @@ internal fun DayScreen(nav: NavController, id: Long) {
                         dragging = dragging,
                         inSuperset = row.plan.superset != null && items.count { it.plan.superset == row.plan.superset } > 1,
                         rest = row.plan.rests.work ?: settings.restWorkSec,
+                        sides = row.plan.rests.sides ?: settings.restSidesSec,
                         handle = {
                             IconButton(
                                 {},
@@ -189,7 +190,7 @@ internal fun DayScreen(nav: NavController, id: Long) {
     }
 
     data.exercises.find { it.plan.id == resting }?.let { row ->
-        PlanRestDialog(RestKind.WORK, row.plan, settings, { resting = null }) {
+        RestsDialog(vm.app, row.plan.rests, row.exercise, settings, { resting = null }) {
             val updated = row.plan.copy(rests = it)
             vm.app.scope.launch { vm.app.db.programs().upsertPlan(updated) }
         }
@@ -243,7 +244,7 @@ private fun DayFields(app: App, day: ProgramDay) {
 
 @Composable
 private fun PlanRow(
-    row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolean, rest: Int, handle: @Composable () -> Unit,
+    row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolean, rest: Int, sides: Int, handle: @Composable () -> Unit,
     menu: () -> List<MenuItem>, onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -251,6 +252,7 @@ private fun PlanRow(
     val detail = listOfNotNull(
         "Sin objetivo".takeIf { target.isBlank() },
         "Descanso ${Fmt.clock(rest.toLong())}",
+        "Entre lados ${Fmt.clock(sides.toLong())}".takeIf { row.exercise.unilateral },
         "Superserie".takeIf { inSuperset },
     ).joinToString(" · ")
     ListRow(

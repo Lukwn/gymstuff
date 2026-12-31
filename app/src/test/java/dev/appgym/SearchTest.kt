@@ -4,9 +4,11 @@ import dev.appgym.domain.Equipment
 import dev.appgym.domain.MeasureType
 import dev.appgym.domain.Muscle
 import dev.appgym.domain.SearchText
+import dev.appgym.domain.SessionText
 import dev.appgym.domain.matches
 import dev.appgym.domain.search
 import dev.appgym.domain.searchWords
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -53,5 +55,28 @@ class SearchTest {
         Equipment.E_Z_CURL_BAR.search.both("barra z", "e-z bar")
         MeasureType.THIGH_L.search.both("muslo izq.", "left thigh")
         assertFalse(Muscle.ABDUCTORS.search.matches(searchWords("adductors")))
+    }
+
+    private val session = SessionText("Torso Tracción", LocalDate.of(2025, 12, 25))
+
+    @Test
+    fun `un entreno se encuentra por su nombre y por su dia`() {
+        val queries = listOf(
+            "traccion", "TORSO", "jue", "jueves", "25 dic", "25 de diciembre", "dic 2025", "25/12", "25-12-25", "25.12.2025",
+            "25/12/2025", "torso dic",
+        )
+        for (query in queries) assertTrue(query, session.matches(query))
+    }
+
+    @Test
+    fun `los numeros de la fecha cuentan enteros`() {
+        for (query in listOf("2 dic", "viernes", "25/11", "25/12/24", "torso nov", "pierna dic")) assertFalse(query, session.matches(query))
+        assertFalse(SessionText("Torso", LocalDate.of(2025, 12, 12)).matches("25 dic"))
+    }
+
+    @Test
+    fun `una consulta vacia encuentra cualquier entreno`() {
+        assertTrue(session.matches(""))
+        assertTrue(session.matches("   "))
     }
 }

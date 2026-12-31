@@ -131,6 +131,17 @@ class WorkoutNoticeTest {
     }
 
     @Test
+    fun `a marked exercise keeps the series number without a reference`() {
+        fun text(vararg today: WorkoutSet): String {
+            val row = exercise(1, "Curl", sets = today.toList())
+            return notice(listOf(row.copy(exercise = row.exercise.copy(unilateral = true)))).text
+        }
+        assertEquals("Serie 1 de 3", text(set(0)))
+        assertEquals("Serie 2 de 3", text(set(0, group = 1), set(1, group = 1)))
+        assertEquals("Serie 1 de 3", text(set(0, effort = Effort.WARMUP.value)))
+    }
+
+    @Test
     fun `an exercise is not complete until its last arm`() {
         val last = listOf(set(0, group = 1), set(1, group = 1))
         fun text(vararg today: WorkoutSet) = noticeOf(

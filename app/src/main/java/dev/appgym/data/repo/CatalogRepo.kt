@@ -51,6 +51,7 @@ internal fun refreshed(old: Exercise, fresh: Exercise, english: String?): Exerci
         id = old.id, alias = old.alias, tracks = old.tracks, isFavorite = old.isFavorite, isArchived = old.isArchived,
         note = old.note, photoPath = old.photoPath, importKey = old.importKey,
         weightStepKg = old.weightStepKg, stallMutedAt = old.stallMutedAt, barKg = old.barKg,
+        unilateral = old.unilateral,
     )
     old.instructions == english -> old.copy(instructions = fresh.instructions)
     else -> old
