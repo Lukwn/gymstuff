@@ -32,6 +32,10 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
   elegida a mano va en `WorkoutExercise.referenceId` y dura solo ese entreno.
 - Comparar con ella: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
   Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
+- Un lado cada vez: con `Exercise.unilateral` el segundo lado se agrupa aunque no haya referencia; sin marcarlo, solo si
+  la referencia iba agrupada. `otherSideNext` lo decide para la pantalla, el descanso y la notificación.
+- Con el otro lado pendiente se descansa «entre lados» (`Rests.sides` o el de Ajustes; 0 = sin cuenta atrás), también en
+  calentamientos, y en superserie no se salta al otro ejercicio.
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
 - Progresión (`domain/Progression.kt`): la sugerencia parte de la misma serie de la sesión de referencia y mira solo esa y
@@ -136,9 +140,10 @@ JSON para importar y compartir rutinas. Las plantillas de `assets/programs.json`
 
 - Rutina: `name`, `description`, `goal`, `days`. Día: `name`, `note`, `exercises`.
 - Ejercicio: `key` (clave del catálogo), `name`, `alias` (otros nombres, solo en los propios), `muscle`, `secondary`, `equipment`,
-  `target`, `superset`, `note`, `tracks` (`weight`, `reps`, `time`, `distance`) y `rests` (`work`, `warmup`, `afterExercise`).
+  `target`, `superset`, `note`, `tracks` (`weight`, `reps`, `time`, `distance`), `rests` (`work`, `warmup`, `afterExercise`,
+  `sides`) y `unilateral` (solo en los propios).
 - `muscle`, `secondary`, `equipment` y `goal` son nombres de los enums de `domain/Enums.kt`.
-- `target` es texto como el del plan: "NxA-B". Los descansos van en segundos (1 a 3600); sin ellos, los de Ajustes.
+- `target` es texto como el del plan: "NxA-B". Los descansos van en segundos (1 a 3600; `sides`, de 0 a 3600); sin ellos, los de Ajustes.
 - Cada ejercicio se busca por `key` y luego por nombre (sin mayúsculas ni tildes). Si no existe y trae `name` y
   `muscle`, se crea como propio; si no, se omite y se avisa.
 

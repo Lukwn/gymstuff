@@ -129,6 +129,7 @@ private class HomeData(
     val unit: WeightUnit,
     val firstDay: Int,
     val restSec: Int,
+    val restSidesSec: Int,
 )
 
 private class PeriodData(
@@ -180,6 +181,7 @@ private class HomeVm(private val app: App) : ViewModel() {
             unit = settings.weightUnit,
             firstDay = settings.firstDayOfWeek,
             restSec = settings.restWorkSec,
+            restSidesSec = settings.restSidesSec,
         )
     }.flowOn(Dispatchers.Default).state(null)
 
@@ -308,7 +310,7 @@ private fun Today(nav: NavController, data: HomeData) {
                         "Siguiente · ${suggestion.program}",
                         style = type.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(dayDetail(suggestion.day.exercises, data.restSec), style = type.bodySmall, color = colors.onSurfaceVariant)
+                    Text(dayDetail(suggestion.day.exercises, data.restSec, data.restSidesSec), style = type.bodySmall, color = colors.onSurfaceVariant)
                 }
                 else -> Text(
                     "Crea una rutina o elige una plantilla y aquí verás qué toca cada día.",
@@ -353,10 +355,13 @@ private fun Today(nav: NavController, data: HomeData) {
 private const val SET_SECONDS = 40
 
 /** Ejercicios, series y lo que se viene a tardar, a cinco minutos. */
-private fun dayDetail(exercises: List<PlanExerciseFull>, restSec: Int): String {
+private fun dayDetail(exercises: List<PlanExerciseFull>, restSec: Int, sidesSec: Int): String {
     if (exercises.isEmpty()) return "Este día aún no tiene ejercicios"
     val sets = exercises.associateWith { Calc.targetSets(it.plan.target) ?: 3 }
-    val seconds = sets.entries.sumOf { (e, n) -> n * (SET_SECONDS + (e.plan.rests.work ?: restSec)) }
+    val seconds = sets.entries.sumOf { (e, n) ->
+        val work = if (e.exercise.unilateral) 2 * SET_SECONDS + (e.plan.rests.sides ?: sidesSec) else SET_SECONDS
+        n * (work + (e.plan.rests.work ?: restSec))
+    }
     val total = sets.values.sum()
     return listOf(
         if (exercises.size == 1) "1 ejercicio" else "${exercises.size} ejercicios",

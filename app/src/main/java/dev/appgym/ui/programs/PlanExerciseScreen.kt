@@ -28,11 +28,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import dev.appgym.App
 import dev.appgym.data.db.PlanExercise
-import dev.appgym.data.db.Rests
 import dev.appgym.data.db.Tracks
-import dev.appgym.data.repo.AppSettings
 import dev.appgym.data.repo.ProgramRepo
-import dev.appgym.domain.Fmt
 import dev.appgym.domain.planKey
 import dev.appgym.ui.components.AccentZone
 import dev.appgym.ui.components.BigNumber
@@ -77,12 +74,6 @@ private class PlanExerciseVm(val app: App, id: Long) : ViewModel() {
 }
 
 private val targets = listOf("3x8-12", "4x8-10", "3x12-15", "4x6-8", "5x5", "3x10", "3x30 s")
-
-private enum class RestKind(val label: String, val get: (Rests) -> Int?, val set: (Rests, Int?) -> Rests, val global: (AppSettings) -> Int) {
-    WORK("Entre series", { it.work }, { r, v -> r.copy(work = v) }, { it.restWorkSec }),
-    WARMUP("Tras calentamiento", { it.warmup }, { r, v -> r.copy(warmup = v) }, { it.restWarmupSec }),
-    AFTER("Al terminar el ejercicio", { it.afterExercise }, { r, v -> r.copy(afterExercise = v) }, { it.restAfterExerciseSec }),
-}
 
 internal fun Tracks.describe(): String = listOfNotNull(
     "peso".takeIf { weight }, "repeticiones".takeIf { reps }, "tiempo".takeIf { time }, "distancia".takeIf { distance },
@@ -170,18 +161,11 @@ internal fun PlanExerciseScreen(nav: NavController, id: Long) {
             item { SectionTitle("Descansos") }
             item {
                 Ruled {
-                    RestKind.entries.forEach { kind ->
-                        val own = kind.get(plan.rests)
-                        val seconds = Fmt.clock((own ?: kind.global(settings)).toLong())
-                        ListRow(
-                            kind.label,
-                            detail = if (own == null) "Global de Ajustes" else "Solo en este ejercicio",
-                            trailing = {
-                                Text(seconds, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
-                            },
-                            onClick = { editingRest = kind },
-                        )
-                    }
+                    RestRows(
+                        plan.rests, settings, row.exercise.unilateral,
+                        onUnilateral = { vm.app.scope.launch { vm.app.db.exercises().setUnilateral(row.exercise.id, it) } },
+                        onEdit = { editingRest = it },
+                    )
                 }
             }
             item { SectionTitle("Registro") }
