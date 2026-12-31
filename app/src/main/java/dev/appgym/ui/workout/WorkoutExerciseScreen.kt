@@ -434,17 +434,17 @@ private fun EntryPage(
                 Row(Modifier.fillMaxWidth().ruleTop(line).ruleBottom(line).height(ExerciseArtSize)) {
                     ExercisePanel(row.exercise, illustration, photo, scene, values.weightKg, onIllustration)
                     Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = Gutter, top = 8.dp, bottom = 8.dp),
+                        Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = Gutter, top = 4.dp, bottom = 6.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Column {
                             // Alto fijo: la línea del campo mide más que las cifras y aplastaría los botones.
-                            Box(Modifier.height(62.dp).wrapContentHeight(unbounded = true)) {
+                            Box(Modifier.height(52.dp).wrapContentHeight(unbounded = true)) {
                                 when (primary) {
-                                    PrimaryMetric.WEIGHT -> HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 78.dp)
-                                    PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 78.dp)
-                                    PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 78.dp)
-                                    PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 78.dp)
+                                    PrimaryMetric.WEIGHT -> HeroNumberField(weight, unit.label, "Peso, ${unit.label}", { weight = it }, size = 67.dp)
+                                    PrimaryMetric.REPS -> HeroNumberField(reps, "reps", "Repeticiones", { reps = it }, prefix = "×", size = 67.dp)
+                                    PrimaryMetric.TIME -> HeroNumberField(minutes, "min", "Tiempo, min", { minutes = it }, size = 67.dp)
+                                    PrimaryMetric.DISTANCE -> HeroNumberField(distance, "m", "Distancia, m", { distance = it }, size = 67.dp)
                                 }
                             }
                             if (primary == PrimaryMetric.WEIGHT && scene != null) {
@@ -755,13 +755,13 @@ private fun SecondaryMetricRow(
     onChange: (Double?) -> Unit, onMinus: () -> Unit, onPlus: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Alto fijo, el de los botones: la línea del campo mide más que las cifras y estiraría la fila.
         Box(Modifier.weight(1f).height(48.dp).wrapContentHeight(unbounded = true)) {
-            HeroNumberField(value, unit, description, onChange, prefix = prefix, size = 58.dp)
+            HeroNumberField(value, unit, description, onChange, prefix = prefix, size = 54.dp)
         }
         StepSquare(Icons.Outlined.Remove, "Menos $description", onMinus)
         StepSquare(Icons.Outlined.Add, "Más $description", onPlus)
