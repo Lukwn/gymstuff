@@ -133,6 +133,13 @@ fun joinWithPrevious(sets: List<WorkoutSet>, set: WorkoutSet): List<WorkoutSet> 
         .map { it.copy(setGroup = number) }
 }
 
+/** [sets] tal como quedan al añadir [set], aún sin id; con [grouped], junta con la última. */
+fun withSet(sets: List<WorkoutSet>, set: WorkoutSet, grouped: Boolean): List<WorkoutSet> {
+    val all = sets + set
+    val changed = if (grouped) joinWithPrevious(all, set).associateBy { it.id } else emptyMap()
+    return all.map { changed[it.id] ?: it }
+}
+
 /** Las series que cambian al deshacer el grupo de [set]. */
 fun splitGroup(sets: List<WorkoutSet>, set: WorkoutSet): List<WorkoutSet> {
     val number = sets.firstOrNull { it.id == set.id }?.setGroup ?: return emptyList()

@@ -138,6 +138,7 @@ internal fun DayScreen(nav: NavController, id: Long) {
                         dragging = dragging,
                         inSuperset = row.plan.superset != null && items.count { it.plan.superset == row.plan.superset } > 1,
                         rest = row.plan.rests.work ?: settings.restWorkSec,
+                        sides = row.plan.rests.sides ?: settings.restSidesSec,
                         handle = {
                             IconButton(
                                 {},
@@ -200,12 +201,13 @@ private fun DayFields(app: App, day: ProgramDay) {
 }
 
 @Composable
-private fun PlanRow(row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolean, rest: Int, handle: @Composable () -> Unit, onClick: () -> Unit) {
+private fun PlanRow(row: PlanExerciseFull, dragging: Boolean, inSuperset: Boolean, rest: Int, sides: Int, handle: @Composable () -> Unit, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val target = row.plan.target
     val detail = listOfNotNull(
         "Sin objetivo".takeIf { target.isBlank() },
         "Descanso ${Fmt.clock(rest.toLong())}",
+        "Entre lados ${Fmt.clock(sides.toLong())}".takeIf { row.exercise.unilateral },
         "Superserie".takeIf { inSuperset },
     ).joinToString(" · ")
     ListRow(

@@ -48,6 +48,17 @@ fun <T : SetValues> matchSets(today: List<T>, last: List<T>): MatchedSets<T> {
 fun <T : SetValues> MatchedSets<T>.continuesGroup(next: T?): Boolean =
     previous.lastOrNull()?.let { next?.joins(it) } == true
 
+/** Si [next] es el otro lado de la última serie de [today]: las dos van en el mismo grupo. */
+fun <T : SetValues> MatchedSets<T>.otherSideNext(today: List<T>, unilateral: Boolean, next: T? = pending.firstOrNull()): Boolean =
+    continuesGroup(next) && next?.isWork == today.last().isWork || unilateral && openSide(today)
+
+/** Si a la última le falta el otro lado. Las sueltas van por parejas: marcar el ejercicio no junta las ya hechas. */
+private fun openSide(sets: List<SetValues>): Boolean {
+    val last = sets.lastOrNull() ?: return false
+    if (last.setGroup != null) return sets.count { it.setGroup == last.setGroup } < 2
+    return sets.takeLastWhile { it.setGroup == null && it.isWork == last.isWork }.size % 2 == 1
+}
+
 private fun SetValues.joins(other: SetValues) = setGroup != null && setGroup == other.setGroup
 
 /** Diferencia de una magnitud. [better] es null si más o menos no es mejor ni peor. */

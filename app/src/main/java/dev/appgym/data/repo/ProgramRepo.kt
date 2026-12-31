@@ -169,7 +169,10 @@ class ProgramRepo(private val app: App) {
 
     private fun valid(rests: Rests?): Rests {
         fun Int?.inRange() = this?.takeIf { it in 1..3600 }
-        return Rests(rests?.work.inRange(), rests?.warmup.inRange(), rests?.afterExercise.inRange())
+        return Rests(
+            rests?.work.inRange(), rests?.warmup.inRange(), rests?.afterExercise.inRange(),
+            rests?.sides?.takeIf { it in 0..3600 },
+        )
     }
 
     /** Ejercicio propio para una entrada sin equivalente; null si le faltan el nombre o el músculo. */
@@ -183,6 +186,7 @@ class ProgramRepo(private val app: App) {
             secondary = item.secondary.mapNotNull { enumOrNull<Muscle>(it) }.distinct() - muscle,
             equipment = enumOrNull<Equipment>(item.equipment) ?: Equipment.OTHER,
             tracks = item.tracks ?: Tracks(),
+            unilateral = item.unilateral,
         )
         return exercise.copy(id = db.exercises().insert(exercise))
     }

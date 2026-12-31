@@ -70,19 +70,22 @@ import java.time.DayOfWeek
 import java.time.format.TextStyle
 import kotlinx.coroutines.launch
 
-private enum class RestKind(val label: String) {
+private enum class RestKind(val label: String, val detail: String? = null) {
     WORK("Entre series"),
+    SIDES("Entre lados", "De un brazo o pierna al otro, en ejercicios de un lado cada vez"),
     WARMUP("Tras calentamiento"),
     AFTER("Al cambiar de ejercicio");
 
     fun read(s: AppSettings) = when (this) {
         WORK -> s.restWorkSec
+        SIDES -> s.restSidesSec
         WARMUP -> s.restWarmupSec
         AFTER -> s.restAfterExerciseSec
     }
 
     fun write(s: AppSettings, seconds: Int) = when (this) {
         WORK -> s.copy(restWorkSec = seconds)
+        SIDES -> s.copy(restSidesSec = seconds)
         WARMUP -> s.copy(restWarmupSec = seconds)
         AFTER -> s.copy(restAfterExerciseSec = seconds)
     }
@@ -158,6 +161,7 @@ internal fun SettingsScreen(onBack: () -> Unit) {
                 RestKind.entries.forEach { kind ->
                     ListRow(
                         kind.label,
+                        detail = kind.detail,
                         trailing = {
                             Text(
                                 Fmt.clock(kind.read(s).toLong()),

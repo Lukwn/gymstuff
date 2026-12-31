@@ -53,9 +53,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.appgym.app
 import dev.appgym.domain.Calc
 import dev.appgym.domain.Fmt
-import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
 import dev.appgym.domain.matchSets
+import dev.appgym.domain.otherSideNext
 import dev.appgym.domain.perSideText
 import dev.appgym.domain.seriesCount
 import dev.appgym.domain.workoutKey
@@ -208,7 +208,8 @@ private fun rememberNextSet(): NextSet? {
     val scene = scenes.resolve(row.exercise.id, row.exercise.catalogKey, workoutKey(row.entry.id))?.let { scenes.plates.scenes[it] }
     val load = rememberPlateLoad(scene.takeIf { row.entry.tracks.weight }, set?.weightKg, row.exercise.barKg)
     val planned = Calc.targetSets(row.entry.target)
-    val number = row.sets.seriesCount() + if (matched.continuesGroup(set)) 0 else 1
+    val otherSide = matched.otherSideNext(row.sets, row.exercise.unilateral)
+    val number = row.sets.seriesCount() + if (otherSide) 0 else 1
     val place = when {
         set?.isWork == false -> "calentamiento"
         planned != null && number <= planned -> "serie $number de $planned"
@@ -217,7 +218,7 @@ private fun rememberNextSet(): NextSet? {
     return NextSet(
         set?.let { Fmt.set(it, unit) },
         load?.takeIf { it.perSide.isNotEmpty() }?.let { "Discos" + (if (scene!!.sides > 1) " por lado" else "") + ": " + perSideText(it.perSide) },
-        "${row.exercise.name} · $place",
+        "${row.exercise.name} · $place" + if (otherSide && row.exercise.unilateral) " · otro lado" else "",
     )
 }
 
