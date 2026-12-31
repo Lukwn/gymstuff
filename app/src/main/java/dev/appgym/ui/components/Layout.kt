@@ -7,6 +7,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.TextAutoSize
@@ -241,7 +242,17 @@ fun Panel(
     else Surface(outer, shape = RectangleShape, color = color, content = body)
 }
 
-/** Fila de lista: insignia, título, detalle y algo al final, con filete abajo salvo que [rule] sea false. */
+/** Pulsable y, con [onLongClick] (el que da [ContextMenu]), también manteniendo. */
+fun Modifier.menuClickable(onLongClick: (() -> Unit)?, onClickLabel: String? = null, role: Role? = null, onClick: () -> Unit) =
+    if (onLongClick == null) clickable(onClickLabel = onClickLabel, role = role, onClick = onClick)
+    else combinedClickable(
+        onClickLabel = onClickLabel, role = role, onLongClickLabel = "Más opciones", onLongClick = onLongClick, onClick = onClick,
+    )
+
+/**
+ * Fila de lista: insignia, título, detalle y algo al final, con filete abajo salvo que [rule] sea false.
+ * Con [menu] se abre al mantenerla pulsada.
+ */
 @Composable
 fun ListRow(
     title: String,
@@ -249,35 +260,35 @@ fun ListRow(
     detail: String? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
+    menu: (() -> List<MenuItem>)? = null,
     rule: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     val line = MaterialTheme.colorScheme.outlineVariant
-    val click = when {
-        onClick == null -> Modifier
-        onLongClick == null -> Modifier.clickable(onClick = onClick)
-        else -> Modifier.combinedClickable(onLongClick = onLongClick, onClick = onClick)
-    }
-    Row(
-        modifier.fillMaxWidth().then(click).then(if (rule) Modifier.ruleBottom(line, Gutter) else Modifier)
-            .heightIn(min = 60.dp).padding(horizontal = Gutter, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        leading?.invoke()
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (!detail.isNullOrBlank()) Text(
-                detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+    val row = @Composable { rowModifier: Modifier, onLongClick: (() -> Unit)? ->
+        Row(
+            rowModifier.fillMaxWidth()
+                .then(if (onClick == null) Modifier else Modifier.menuClickable(onLongClick, onClick = onClick))
+                .then(if (rule) Modifier.ruleBottom(line, Gutter) else Modifier)
+                .heightIn(min = 60.dp).padding(horizontal = Gutter, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            leading?.invoke()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!detail.isNullOrBlank()) Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            trailing?.invoke(this)
         }
-        trailing?.invoke(this)
     }
+    if (menu == null) row(modifier, null) else ContextMenu(menu, modifier) { row(Modifier, it) }
 }
 
 /** Fila de índice: un destino con titular grande y flecha. */
@@ -454,7 +465,10 @@ class MenuItem(val label: String, val icon: ImageVector? = null, val danger: Boo
 
 /** Menú desplegable en bloque de tinta plana; sus `DropdownMenuItem` salen ya en el color que se lee encima. */
 @Composable
-fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun AppMenu(
+    expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, offset: DpOffset = DpOffset.Zero,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val gym = MaterialTheme.gym
     MaterialTheme(
         colorScheme = MaterialTheme.colorScheme.copy(
@@ -463,6 +477,7 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modif
     ) {
         DropdownMenu(
             expanded, onDismiss, modifier,
+            offset = offset,
             shape = RectangleShape,
             containerColor = gym.ink,
             tonalElevation = 0.dp,
@@ -476,19 +491,39 @@ fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modif
 @Composable
 fun OverflowMenu(items: List<MenuItem>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    val gym = MaterialTheme.gym
     Box(modifier) {
         IconButton({ open = true }) { Icon(Icons.Outlined.MoreVert, "Más opciones") }
-        AppMenu(open, { open = false }) {
-            items.forEach { item ->
-                val tint = if (item.danger) gym.dangerOnInk else gym.onInk
-                DropdownMenuItem(
-                    text = { Text(item.label, color = tint) },
-                    onClick = { open = false; item.onClick() },
-                    leadingIcon = item.icon?.let { { Icon(it, null, tint = tint) } },
-                )
-            }
-        }
+        AppMenu(open, { open = false }) { MenuItems(items) { open = false } }
+    }
+}
+
+@Composable
+private fun MenuItems(items: List<MenuItem>, close: () -> Unit) {
+    val gym = MaterialTheme.gym
+    items.forEach { item ->
+        val tint = if (item.danger) gym.dangerOnInk else gym.onInk
+        DropdownMenuItem(
+            text = { Text(item.label, color = tint) },
+            onClick = { close(); item.onClick() },
+            leadingIcon = item.icon?.let { { Icon(it, null, tint = tint) } },
+        )
+    }
+}
+
+/**
+ * Menú contextual de una fila: [content] recibe lo que hay que hacer al mantenerla pulsada, null sin [menu].
+ * [menu] solo se llama con el menú abierto.
+ */
+@Composable
+fun ContextMenu(
+    menu: (() -> List<MenuItem>)?,
+    modifier: Modifier = Modifier,
+    content: @Composable (onLongClick: (() -> Unit)?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        content(if (menu == null) null else ({ open = true }))
+        if (menu != null) AppMenu(open, { open = false }, offset = DpOffset(Gutter, 0.dp)) { MenuItems(menu()) { open = false } }
     }
 }
 

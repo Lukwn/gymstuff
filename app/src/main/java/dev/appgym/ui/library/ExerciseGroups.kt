@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.appgym.data.db.Exercise
 import dev.appgym.domain.Muscle
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.figure.MuscleBadge
 import kotlinx.coroutines.launch
@@ -48,6 +49,7 @@ internal fun GroupedList(
     isSelected: ((Exercise) -> Boolean)?,
     trailing: @Composable RowScope.(Exercise) -> Unit,
     onClick: (Exercise) -> Unit,
+    menu: ((Exercise) -> List<MenuItem>)? = null,
 ) {
     val open = vm.open
     val scope = rememberCoroutineScope()
@@ -96,6 +98,7 @@ internal fun GroupedList(
                         trailing,
                         onClick,
                         Modifier.animateItem(fadeInSpec = tween(180), placementSpec = null, fadeOutSpec = null),
+                        menu,
                     )
                 }
             }

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,9 +43,12 @@ import dev.appgym.domain.isWork
 import dev.appgym.domain.meanGapSec
 import dev.appgym.domain.seriesCount
 import dev.appgym.domain.setTotals
+import dev.appgym.ui.components.ContextMenu
 import dev.appgym.ui.components.Gutter
+import dev.appgym.ui.components.MenuItem
 import dev.appgym.ui.components.Rule
 import dev.appgym.ui.components.Tag
+import dev.appgym.ui.components.menuClickable
 import dev.appgym.ui.components.ruleBottom
 import dev.appgym.ui.components.ruleTop
 import dev.appgym.ui.theme.gym
@@ -62,35 +64,39 @@ internal fun groupBars(sets: List<WorkoutSet>): Map<Long, GroupBar> = sets.bySer
 @Composable
 private fun SetRowBase(
     groupBar: GroupBar?, background: Color, onClickLabel: String, onClick: () -> Unit,
-    modifier: Modifier = Modifier, minHeight: Int = 54, content: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier, minHeight: Int = 54, menu: (() -> List<MenuItem>)? = null,
+    content: @Composable RowScope.() -> Unit,
 ) {
     val bar = MaterialTheme.colorScheme.onSurfaceVariant
     val line = MaterialTheme.colorScheme.outlineVariant
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(background)
-            .drawBehind {
-                if (groupBar != null) {
-                    val top = if (groupBar == GroupBar.Start) 4.dp.toPx() else 0f
-                    drawRect(bar, Offset(0f, top), Size(4.dp.toPx(), size.height - top))
+    ContextMenu(menu) { onLongClick ->
+        Row(
+            modifier
+                .fillMaxWidth()
+                .background(background)
+                .drawBehind {
+                    if (groupBar != null) {
+                        val top = if (groupBar == GroupBar.Start) 4.dp.toPx() else 0f
+                        drawRect(bar, Offset(0f, top), Size(4.dp.toPx(), size.height - top))
+                    }
                 }
-            }
-            .clickable(onClickLabel = onClickLabel, onClick = onClick)
-            .ruleBottom(line)
-            .heightIn(min = minHeight.dp)
-            .padding(horizontal = Gutter, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
-    )
+                .menuClickable(onLongClick, onClickLabel = onClickLabel, onClick = onClick)
+                .ruleBottom(line)
+                .heightIn(min = minHeight.dp)
+                .padding(horizontal = Gutter, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+    }
 }
 
 /** Serie hecha, comparada con [last] si la hay. */
 @Composable
 internal fun SetRowView(
     number: Int?, set: WorkoutSet, last: WorkoutSet?, unit: WeightUnit,
-    groupBar: GroupBar?, record: Boolean, selected: Boolean, flash: Boolean = false, onClick: () -> Unit,
+    groupBar: GroupBar?, record: Boolean, selected: Boolean, flash: Boolean = false,
+    menu: (() -> List<MenuItem>)? = null, onClick: () -> Unit,
 ) {
     // Recién guardada: el acento barre la fila de lado a lado.
     val sweep = remember { Animatable(if (flash) 0f else 1f) }
@@ -112,6 +118,7 @@ internal fun SetRowView(
                 drawRect(accent, Offset(from, 0f), Size(size.width * (t / 0.4f).coerceAtMost(1f) - from, size.height))
             }
         },
+        menu = menu,
     ) {
         if (effort != null) {
             Box(Modifier.size(12.dp).background(MaterialTheme.gym.effort(effort)))
