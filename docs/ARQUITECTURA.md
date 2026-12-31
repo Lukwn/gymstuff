@@ -111,7 +111,8 @@ abiertos se guardan en `BrowserVm`.
 Se busca siempre en español y en inglés, sea cual sea el idioma de la app: nombre, `nameEn`, `alias` (ejercicios propios),
 músculo y material, con los términos de `domain/SearchTerms.kt`, aparte de las etiquetas; un valor nuevo de esos enums
 necesita los suyos. Tildes, guiones y espacios no cuentan (`SearchText`). Salen primero los que coinciden por nombre. El
-historial y el selector de objetivos usan lo mismo; el historial, solo nombres.
+historial y el selector de objetivos usan lo mismo; el historial, solo nombres. «Comparar con» busca por nombre del entreno
+y por fecha (`SessionText`).
 
 ## Instrucciones de los ejercicios
 
