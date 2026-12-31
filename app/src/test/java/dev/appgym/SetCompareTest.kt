@@ -7,6 +7,7 @@ import dev.appgym.domain.SetDiff
 import dev.appgym.domain.SetTotals
 import dev.appgym.domain.SetValues
 import dev.appgym.domain.WeightUnit
+import dev.appgym.domain.blocks
 import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.diffs
 import dev.appgym.domain.matchSets
@@ -131,6 +132,42 @@ class SetCompareTest {
     @Test
     fun `a group of three continues after two`() =
         assertTrue(continues(listOf(work("a", 1), work("b", 1)), listOf(work("1", 1), work("2", 1), work("3", 1))))
+
+    private fun checkBlocks(today: List<ComparedSet>, last: List<ComparedSet>, vararg expected: String) = assertEquals(
+        expected.toList(),
+        matchSets(today, last).blocks(today).map { b ->
+            "${b.number ?: "C"}:${b.done.joinToString(",") { it.name }}|${b.pending.joinToString(",") { it.name }}"
+        },
+    )
+
+    @Test
+    fun `pending pairs make one block each`() = checkBlocks(emptyList(), pairs, "1:|L1,R1", "2:|L2,R2")
+
+    @Test
+    fun `an ungrouped arm done shares the block with the other one`() =
+        checkBlocks(listOf(work("l")), pairs, "1:l|R1", "2:|L2,R2")
+
+    @Test
+    fun `a grouped pair done leaves the other pending`() =
+        checkBlocks(listOf(work("l", 5), work("r", 5)), pairs, "1:l,r|", "2:|L2,R2")
+
+    @Test
+    fun `a group of three with two done is one block`() = checkBlocks(
+        listOf(work("a", 1), work("b", 1)), listOf(work("1", 1), work("2", 1), work("3", 1)), "1:a,b|3",
+    )
+
+    @Test
+    fun `a warmup has no number and uses none`() {
+        checkBlocks(listOf(warm("w")), listOf(warm("W"), work("1"), work("2")), "C:w|", "1:|1", "2:|2")
+        checkBlocks(emptyList(), listOf(warm("W"), work("1")), "C:|W", "1:|1")
+    }
+
+    @Test
+    fun `loose sets without history`() = checkBlocks(listOf(work("a"), work("b")), emptyList(), "1:a|", "2:b|")
+
+    @Test
+    fun `more sets today than last time`() =
+        checkBlocks(listOf(work("a"), work("b")), listOf(work("1")), "1:a|", "2:b|")
 
     @Test
     fun `diffs keep sign and order`() = assertEquals(

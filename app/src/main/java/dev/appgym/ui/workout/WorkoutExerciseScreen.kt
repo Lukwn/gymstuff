@@ -25,10 +25,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,7 +107,9 @@ import dev.appgym.domain.Calc
 import dev.appgym.domain.Effort
 import dev.appgym.domain.Fmt
 import dev.appgym.domain.Records
+import dev.appgym.domain.SeriesBlock
 import dev.appgym.domain.WorkoutStatus
+import dev.appgym.domain.blocks
 import dev.appgym.domain.continuesGroup
 import dev.appgym.domain.isWork
 import dev.appgym.domain.matchSets
@@ -406,7 +411,9 @@ private fun EntryPage(
         saved = -1
     }
 
+    val blocks = remember(row.sets, matched) { matched.blocks(row.sets) }
     val list = rememberLazyListState()
+    val nextView = remember { BringIntoViewRequester() }
     var seen by remember { mutableIntStateOf(row.sets.size) }
     LaunchedEffect(row.sets.size) {
         if (row.sets.size == seen) return@LaunchedEffect
@@ -415,11 +422,14 @@ private fun EntryPage(
         if (row.sets.isEmpty()) return@LaunchedEffect
         withFrameNanos {}
         if (compact) return@LaunchedEffect list.animateScrollToItem(0)
-        val info = list.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.key == "g${next.id}" }
-        if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) {
-            list.animateScrollToItem(row.sets.size)
-        }
+        val index = blocks.indexOfFirst { b -> b.pending.any { it.id == next.id } }
+        if (index < 0) return@LaunchedEffect
+        fun hidden() = list.layoutInfo.visibleItemsInfo.none { it.key == blockKey(blocks[index]) }
+        // Primero el bloque anterior, para que se vea lo recién guardado; el elemento 0 es «referencia».
+        if (hidden()) list.animateScrollToItem(index)
+        if (hidden()) list.scrollToItem(1 + index)
+        withFrameNanos {}
+        nextView.bringIntoView()
     }
 
     val editor = @Composable {
@@ -533,37 +543,45 @@ private fun EntryPage(
                 }
             }
             val best = row.sets.filter { it.beats(history) }.maxByOrNull { it.weightKg?.let { w -> Calc.oneRepMax(w, it.reps ?: 0.0) } ?: 0.0 }
-            val bars = groupBars(row.sets)
-            itemsIndexed(row.sets, key = { _, s -> "s${s.id}" }) { i, set ->
-                val number = if (set.isWork) row.sets.take(i + 1).seriesCount() else null
-                SetRowView(
-                    number, set, matched.previous[i], unit,
-                    bars[set.id], set.id == best?.id, set.id == editing?.id,
-                    flash = i == row.sets.lastIndex && i == saved,
-                ) {
-                    picked = null
-                    editing = if (editing?.id == set.id) null else set
-                }
-            }
             val lastSets = last?.sets.orEmpty()
-            val lastBars = groupBars(lastSets)
             val suggestion = advice?.suggestion
             val nextWork = if (suggestion == null) null else matched.pending.firstOrNull { it.isWork }
-            itemsIndexed(matched.pending, key = { _, it -> "g${it.id}" }) { idx, set ->
-                val number = if (set.isWork) lastSets.take(lastSets.indexOfFirst { it.id == set.id } + 1).seriesCount() else null
-                val own = suggestion?.takeIf { set.id == nextWork?.id }
-                val applied = own != null && picked?.suggested == true && picked?.set?.id == set.id
-                val current = editing == null && (seed?.id == set.id || idx == 0 && picked == null)
-                GhostRowView(
-                    number, set, unit, lastBars[set.id], current = current,
-                    restLabel = if (current) restLabel else null,
-                    suggestion = own?.let { suggestionText(it, set, unit) },
-                    reason = own?.let { reason(it, unit) },
-                    applied = applied,
-                ) {
-                    editing = null
-                    picked = if (own == null || applied) Picked(set)
-                    else Picked(set.copy(weightKg = own.weightKg ?: set.weightKg, reps = own.reps.toDouble()), suggested = true)
+            val firstId = matched.pending.firstOrNull()?.id
+            fun isCurrent(set: WorkoutSet) = editing == null && (seed?.id == set.id || set.id == firstId && picked == null)
+            items(blocks, key = ::blockKey) { block ->
+                val strong = block.done.isNotEmpty() || block.pending.any { isCurrent(it) }
+                SeriesBlockView(block.number, block.done.size + block.pending.size, strong) {
+                    block.done.forEach { set ->
+                        key("s${set.id}") {
+                            val i = row.sets.indexOf(set)
+                            SetRowView(
+                                set, matched.previous[i], unit, set.id == best?.id, set.id == editing?.id,
+                                flash = i == row.sets.lastIndex && i == saved,
+                            ) {
+                                picked = null
+                                editing = if (editing?.id == set.id) null else set
+                            }
+                        }
+                    }
+                    block.pending.forEach { set ->
+                        key("g${set.id}") {
+                            val own = suggestion?.takeIf { set.id == nextWork?.id }
+                            val applied = own != null && picked?.suggested == true && picked?.set?.id == set.id
+                            val current = isCurrent(set)
+                            GhostRowView(
+                                set, unit, current = current,
+                                modifier = if (set.id == firstId) Modifier.bringIntoViewRequester(nextView) else Modifier,
+                                restLabel = if (current) restLabel else null,
+                                suggestion = own?.let { suggestionText(it, set, unit) },
+                                reason = own?.let { reason(it, unit) },
+                                applied = applied,
+                            ) {
+                                editing = null
+                                picked = if (own == null || applied) Picked(set)
+                                else Picked(set.copy(weightKg = own.weightKg ?: set.weightKg, reps = own.reps.toDouble()), suggested = true)
+                            }
+                        }
+                    }
                 }
             }
             if (matched.pending.isEmpty() && planned != null && workDone >= planned) {
@@ -674,6 +692,9 @@ private fun EntryPage(
         app, workout, row.entry, reference, unit, onDismiss = { choosing = false },
     ) { app.scope.launch { dao.setReference(row.entry.id, it) } }
 }
+
+private fun blockKey(block: SeriesBlock<WorkoutSet>): String =
+    block.done.firstOrNull()?.let { "s${it.id}" } ?: "g${block.pending.first().id}"
 
 private fun WorkoutSet.beats(old: Records?): Boolean {
     if (old == null || effort == Effort.WARMUP.value) return false

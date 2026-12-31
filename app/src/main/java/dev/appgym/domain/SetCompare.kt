@@ -50,6 +50,30 @@ fun <T : SetValues> MatchedSets<T>.continuesGroup(next: T?): Boolean =
 
 private fun SetValues.joins(other: SetValues) = setGroup != null && setGroup == other.setGroup
 
+/** Una serie o un grupo tal como se enseña: lo hecho hoy y lo que queda de él. [number] es null si es de calentamiento. */
+data class SeriesBlock<T>(val number: Int?, val done: List<T>, val pending: List<T>)
+
+/** Las series de hoy y las pendientes en bloques. Un grupo a medias es uno solo; los números siguen la cuenta de hoy. */
+fun <T : SetValues> MatchedSets<T>.blocks(today: List<T>): List<SeriesBlock<T>> {
+    val done = today.runs()
+    val left = pending.runs()
+    val first = pending.firstOrNull()
+    val half = continuesGroup(first) && done.isNotEmpty() && first?.isWork == today.last().isWork
+    val all = done.mapIndexed { i, run -> run to if (half && i == done.lastIndex) left.first() else emptyList() } +
+        left.drop(if (half) 1 else 0).map { emptyList<T>() to it }
+    var number = 0
+    return all.map { (made, rest) -> SeriesBlock(if ((made + rest).any { it.isWork }) ++number else null, made, rest) }
+}
+
+/** Trozos seguidos: cada serie suelta o cada grupo. */
+private fun <T : SetValues> List<T>.runs(): List<List<T>> {
+    val runs = mutableListOf<MutableList<T>>()
+    for (set in this) {
+        if (runs.lastOrNull()?.let { set.joins(it.last()) } == true) runs.last() += set else runs += mutableListOf(set)
+    }
+    return runs
+}
+
 /** Diferencia de una magnitud. [better] es null si más o menos no es mejor ni peor. */
 data class SetDiff(val metric: Metric, val amount: Double, val better: Boolean?)
 

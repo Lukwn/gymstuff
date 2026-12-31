@@ -31,7 +31,8 @@ descargar versiones de la app y, si el usuario lo conecta, para las copias en su
   La automática es la última vez que se hizo, en el entreno que fuera; la
   elegida a mano va en `WorkoutExercise.referenceId` y dura solo ese entreno.
 - Comparar con ella: `matchSets` empareja por orden, y los grupos enteros entre sí; `diffs` da la diferencia.
-  Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`).
+  Una serie nueva se agrupa sola si su equivalente iba agrupada (`continuesGroup`), y `blocks` junta lo hecho y lo
+  pendiente de cada grupo.
 - Hay datos reales: todo cambio de esquema sube `AppDatabase.VERSION` con su migración (`AutoMigration`).
 - Estadísticas: solo entrenos `DONE`, normalmente a partir de `WorkoutDao.setRows()`.
 - Progresión (`domain/Progression.kt`): la sugerencia parte de la misma serie de la sesión de referencia y mira solo esa y
@@ -299,6 +300,8 @@ recto. Sin diagonales, esquinas redondas, sombras, degradados ni tarjetas grises
 - **En horizontal** todo tiene que poder usarse: los botones de acción se quedan a la vista.
 - **Controles propios** en `ui/components`: `InkButton`, `GhostButton`, `SquareIconButton`, `AppChip`, `AppSwitch`, `AppDialog`,
   `AppMenu` y `appFieldColors`. Los de Material redondean por su cuenta: no usarlos directamente.
+- **Series:** un número grande por serie, a la izquierda; un grupo lleva uno solo para todas sus filas, sin filetes entre
+  ellas.
 - **Límites intactos:** contraste ≥ 4,5 legible en el gimnasio, zonas táctiles de 48 dp o más y colores de esfuerzo
   reconocibles (`gym.effort`). Textos en tuteo, mayúscula solo inicial, sin signos de exclamación. Los estados vacíos
   dicen qué hacer. Borrar datos pide confirmación.
